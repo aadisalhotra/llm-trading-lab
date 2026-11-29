@@ -24,14 +24,13 @@ ARMS = list(cl.REFRESHED_BOOK_KEYS)
 ENDPOINT = "2026-12-04"
 FIRST = "2026-12-07"
 SAT = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)          # Sat 10:00 ET
-# The shipped settings with the new account pinned, as the PI commits them
-# before the run (scripts/venue_account_pin.py).
-from src.execution.account_pin import account_fingerprint  # noqa: E402
+# The shipped settings with the new account's start committed, as the PI
+# commits it before the run; the identifier itself is the secret / .env value
+# VENUE_ACCOUNT_BROKER_PAPER (hub H-OPS-44), never in the repo.
 NEW_ACCOUNT = "PAFAKE00001"
-_PIN = '"broker_paper": {"account_sha256": null, "since": null}'
+_PIN = '"broker_paper": {"since": null}'
 SETTINGS_BYTES = (ROOT / "config" / "settings.json").read_bytes().replace(
-    _PIN.encode(), ('"broker_paper": {"account_sha256": "%s", "since": "2026-12-05T14:00:00+00:00"}'
-                    % account_fingerprint(NEW_ACCOUNT)).encode())
+    _PIN.encode(), b'"broker_paper": {"since": "2026-12-05T14:00:00+00:00"}')
 assert SETTINGS_BYTES != (ROOT / "config" / "settings.json").read_bytes()
 SETTINGS = json.loads(SETTINGS_BYTES)
 
@@ -243,12 +242,12 @@ def test_the_script_never_writes_to_the_venue():
 
 
 def test_refuses_an_unpinned_account(world):
-    _refused(world, "not pinned", venue=lambda s: {**good_venue(s), "account_pinned": False,
+    _refused(world, "VENUE_ACCOUNT_BROKER_PAPER is not set", venue=lambda s: {**good_venue(s), "account_pinned": False,
                                                    "account_matches_pin": False})
 
 
 def test_refuses_keys_that_reach_another_account(world):
-    _refused(world, "other than the pinned one", venue=lambda s: {**good_venue(s),
+    _refused(world, "other than VENUE_ACCOUNT_BROKER_PAPER", venue=lambda s: {**good_venue(s),
                                                                   "account_matches_pin": False})
 
 
@@ -256,16 +255,20 @@ def test_refuses_a_pin_without_since(world):
     _refused(world, "since is not set", venue=lambda s: {**good_venue(s), "pin_since": None})
 
 
-def test_the_venue_reading_compares_the_fingerprint_and_never_returns_the_number():
+def test_the_venue_reading_compares_the_secret_and_never_returns_the_number(monkeypatch):
     class Client:
         def _request(self, method, path, params=None):
             assert method == "GET"
             return {"/v2/positions": [], "/v2/orders": [],
                     "/v2/account": {"cash": "99999.99", "account_number": NEW_ACCOUNT}}[path]
     after = json.loads(ht.switch_cohort_text(SETTINGS_BYTES, SNAPS, ARMS))
+    monkeypatch.setenv("VENUE_ACCOUNT_BROKER_PAPER", NEW_ACCOUNT)
     r = ht.venue_reading(Client(), after)
     assert r["account_pinned"] and r["account_matches_pin"] and r["flat"] and r["cash_agrees"]
+    assert r["pin_since"] == "2026-12-05T14:00:00+00:00"
     assert NEW_ACCOUNT not in json.dumps(r)
-    other = json.loads(json.dumps(after))
-    other["venue_account"]["broker_paper"]["account_sha256"] = account_fingerprint("PAOTHER0002")
-    assert ht.venue_reading(Client(), other)["account_matches_pin"] is False
+    monkeypatch.setenv("VENUE_ACCOUNT_BROKER_PAPER", "PAOTHER0002")
+    assert ht.venue_reading(Client(), after)["account_matches_pin"] is False
+    monkeypatch.delenv("VENUE_ACCOUNT_BROKER_PAPER")
+    r = ht.venue_reading(Client(), after)
+    assert r["account_pinned"] is False and r["account_matches_pin"] is False

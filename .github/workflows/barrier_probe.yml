@@ -77,6 +77,9 @@ jobs:
           ALPACA_PAPER_SECRET: ${{ secrets.ALPACA_PAPER_SECRET }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          # The probe trades through Executor(), so the pinned-account check
+          # (account_pin.py; hub H-OPS-44) applies to it too.
+          VENUE_ACCOUNT_BROKER_PAPER: ${{ secrets.VENUE_ACCOUNT_BROKER_PAPER }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # CRITICAL on a stuck or unexplained probe position (hub ruling
           # 2026-11-02 ②) goes out by the same Gmail path as the pipeline's

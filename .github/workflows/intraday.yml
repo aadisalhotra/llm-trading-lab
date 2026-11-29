@@ -142,6 +142,10 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
           ALPACA_BASE_URL: ${{ secrets.ALPACA_BASE_URL }}
+          # The expected venue account (src/execution/account_pin.py; hub
+          # H-OPS-44). Checked only once venue_account.broker_paper.since is set;
+          # then an unset secret stops the tick. Never in the repo.
+          VENUE_ACCOUNT_BROKER_PAPER: ${{ secrets.VENUE_ACCOUNT_BROKER_PAPER }}
           # News intelligence (all optional — pipeline runs without them)
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
