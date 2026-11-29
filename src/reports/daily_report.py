@@ -343,7 +343,7 @@ def _previous_leaderboard(run_date: datetime,
     if not LEADERBOARD_DIR.exists():
         return None
     if model_keys is None:
-        model_keys = list(load_settings().get("models", {}))
+        model_keys = public_model_keys(load_settings(), run_date)
     today_str = run_date.strftime("%Y-%m-%d")
     candidates = sorted(
         ((fp.stem, fp) for fp in LEADERBOARD_DIR.glob("*.json") if fp.stem < today_str),
