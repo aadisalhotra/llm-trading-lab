@@ -355,3 +355,36 @@ def test_agreement_counts_stay_inside_each_cohort(monkeypatch):
     buy = [SimpleNamespace(executed=True, side="BUY", ticker="AAPL")]
     assert pipeline._compute_agreement_counts("cb_grok", buy, SHIPPED) == {"AAPL": 2}
     assert pipeline._compute_agreement_counts("claude", buy, SHIPPED) == {"AAPL": 3}
+
+
+# ---------------------------------------------- snapshot Gemini (hub H-OPS-44)
+
+@pytest.mark.parametrize("handover", [False, True])
+def test_snapshot_gemini_max_tokens_is_truncated_from_the_handover(monkeypatch, handover):
+    """From the handover a snapshot Gemini MAX_TOKENS stop is DECISION_TRUNCATED:
+    a failed decision, not parsed or executed, counted in completeness
+    (calibration_contingencies_ruling section 2; H-OPS-44). The reply here is
+    valid JSON, so only the finish rule can refuse it."""
+    from google import genai
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    text = json.dumps({"decisions": [{"ticker": "F", "action": "BUY", "weight": 0.1}],
+                       "overall_reasoning": "x"})
+    usage = SimpleNamespace(prompt_token_count=1000, candidates_token_count=100,
+                            thoughts_token_count=16000, cached_content_token_count=None)
+    cand = SimpleNamespace(finish_reason=SimpleNamespace(name="MAX_TOKENS"), finish_message=None)
+    resp = SimpleNamespace(text=text, model_version="gemini-3.1-pro-preview", usage_metadata=usage,
+                           candidates=[cand], prompt_feedback=None)
+
+    class _Models:
+        def generate_content(self, model, contents, config):
+            return resp
+    monkeypatch.setattr(genai, "Client", lambda **k: SimpleNamespace(models=_Models()))
+    a = get_adapter("google", "gemini-3.1-pro-preview")
+    assert not a.refreshed
+    a.handover_rules = handover
+    r = a.generate_decision("S", "U")
+    assert r.metadata["finish_reason"] == "MAX_TOKENS"
+    if handover:
+        assert not r.success and r.error_class == "DECISION_TRUNCATED" and not r.decisions
+    else:
+        assert r.error_class != "DECISION_TRUNCATED"
