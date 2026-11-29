@@ -381,6 +381,38 @@ def public_model_keys(settings: dict[str, Any] | None = None,
     return [k for k in (settings.get("models") or {}) if book_public(k, settings, at)]
 
 
+def book_public_from(model_key: str, settings: dict[str, Any] | None = None) -> datetime | None:
+    """models.<key>.public_from as an aware instant, or None when the book has
+    no shakedown (public from its first session)."""
+    settings = settings if settings is not None else load_settings()
+    raw = _model_cfg(model_key, settings).get("public_from")
+    if not raw:
+        return None
+    start = datetime.fromisoformat(raw)
+    if start.tzinfo is None:
+        raise ValueError(f"models.{model_key}.public_from must carry a UTC offset, got {raw!r}")
+    return start
+
+
+def window_public_keys(settings: dict[str, Any], window_end: date) -> list[str]:
+    """The books a period publication (the monthly layer and report) may show:
+    those public at the window's last close (16:00 ET of `window_end`).
+    Deterministic in the window, never the build's wall clock, so the November
+    report built on 12-01 does not list the books that start that day (hub
+    H-OPS-44: the shakedown exclusion binds builder payloads too)."""
+    close = datetime(window_end.year, window_end.month, window_end.day, 16, 0, tzinfo=EASTERN)
+    return public_model_keys(settings, close)
+
+
+def public_date_floor(model_key: str, settings: dict[str, Any] | None = None) -> str | None:
+    """The first ET date (YYYY-MM-DD) whose rows a public surface may show for
+    `model_key`, or None when unrestricted. Records, trades and EOD rows dated
+    before it are the shakedown and are filtered out (H-OPS-07 ruling 1,
+    H-OPS-44)."""
+    start = book_public_from(model_key, settings)
+    return start.astimezone(EASTERN).date().isoformat() if start else None
+
+
 def handover_date(settings: dict[str, Any] | None = None) -> date | None:
     settings = settings if settings is not None else load_settings()
     raw = (settings.get("handover") or {}).get("date")
