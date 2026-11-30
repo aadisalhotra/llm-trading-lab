@@ -2,7 +2,7 @@
 // Powered by TradingView's lightweight-charts (loaded as a global from CDN).
 //
 // Layout (top → bottom):
-//   1. Hero equity chart: 6 model lines (% return, rebased to 0 at window start)
+//   1. Hero equity chart: model lines (% return, rebased to 0 at window start)
 //      + dashed SPY benchmark line. Full width, 460px tall — the page hero.
 //   2. Hero mini cards: one per model, big colored return + sparkline.
 //   3. Leaderboard table with per-row 30d sparklines.
@@ -36,6 +36,95 @@ const GRID = "#1a2235";
 // Core 5 first, expansion at the end. The leaderboard sorts by performance
 // so this ordering only matters for the hero mini-card grid layout.
 const MODEL_ORDER = ["claude", "gpt", "gemini", "grok", "deepseek", "claude_opus"];
+
+// ===== December roles and names (December_dark_theme_tokens.md section 1, H-DES-08) =====
+// Display only, keyed by book key. Roles and names are NEVER read from the
+// `cohort` or `display_name` fields in settings: `cohort` is a provider
+// taxonomy that code reads, not a role. A key not in this map is not
+// displayed anywhere. On this (pilot) layout the TARGET keys are not
+// displayed either: the shakedown books run under them from 12-01 to 12-04
+// and nothing from those days is ever shown. The per-cohort layout that
+// shows them from the 2026-12-07 open is a separate build.
+const ROLE_MAP = {
+  cb_sonnet:     { name: "Claude Sonnet 5.5", short: "Sonnet 5.5", role: "TARGET" },
+  cb_opus:       { name: "Claude Opus 5.5",   short: "Opus 5.5",   role: "TARGET" },
+  cb_astra:      { name: "GPT-6 Astra",       short: "Astra",      role: "TARGET" },
+  cb_grok:       { name: "Grok 4.7",          short: "Grok 4.7",   role: "TARGET" },
+  cb_argon:      { name: "Gemini 4 Argon",    short: "Argon",      role: "TARGET" },
+  deepseek:      { name: "DeepSeek V4 Pro",   short: "DeepSeek",   role: "EXPLORATORY" },
+  claude:        { name: "Claude Sonnet 4.6", short: null,         role: "FALLBACK" },
+  claude_opus:   { name: "Claude Opus 4.6",   short: null,         role: "FALLBACK" },
+  gpt:           { name: "GPT-5.4",           short: null,         role: "FALLBACK" },
+  grok:          { name: "Grok 4.20",         short: null,         role: "FALLBACK" },
+  gemini:        { name: "Gemini 3.1 Pro",    short: null,         role: "FALLBACK" },
+  spy_benchmark: { name: "SPY",               short: null,         role: "BENCH" },
+};
+
+// The pilot layout shows every key in ROLE_MAP except the TARGET ones.
+function isShownKey(key) {
+  const r = ROLE_MAP[key];
+  return !!r && r.role !== "TARGET";
+}
+function roleOf(key) { return (ROLE_MAP[key] || {}).role || null; }
+function nameOf(key) { return (ROLE_MAP[key] || {}).name || ""; }
+function roleBadge(key) {
+  const r = roleOf(key);
+  return r ? `<span class="role-badge role-${r.toLowerCase()}">${r}</span>` : "";
+}
+
+// Drop every key the page may not show, from every part of the payload, before
+// anything renders (tokens section 11 check 5: not in any view, tooltip or
+// payload the page holds). The builder already withholds cb_* books until the
+// 12-07 open (config_loader.public_model_keys); this is the page's own guard.
+function applyPublicRoles(d) {
+  const byKey = (arr) => (arr || []).filter(r => isShownKey(r.model_key));
+  const pickKeys = (obj) => Object.fromEntries(
+    Object.entries(obj || {}).filter(([k]) => isShownKey(k)));
+  d.leaderboard = byKey(d.leaderboard);
+  d.portfolios = byKey(d.portfolios);
+  d.recent_trades = byKey(d.recent_trades);
+  d.cost_tracker = byKey(d.cost_tracker);
+  d.models = pickKeys(d.models);
+  d.equity_curves = pickKeys(d.equity_curves);
+  d.intraday_curves = pickKeys(d.intraday_curves);
+  d.confidence_calibration = pickKeys(d.confidence_calibration);
+  if (d.mvp_trade && !isShownKey(d.mvp_trade.model_key)) d.mvp_trade = null;
+  d.consensus_picks = (d.consensus_picks || [])
+    .filter(p => (p.models || []).every(isShownKey));
+  (d.ticker_tape || []).forEach(t => {
+    if (Array.isArray(t.holders)) t.holders = t.holders.filter(isShownKey);
+  });
+  const corr = d.correlation_matrix;
+  if (corr && Array.isArray(corr.model_keys)) {
+    const keep = corr.model_keys.map((k, i) => [k, i]).filter(([k]) => isShownKey(k));
+    if (keep.length !== corr.model_keys.length) {
+      const idx = keep.map(([, i]) => i);
+      corr.model_keys = keep.map(([k]) => k);
+      corr.matrix = idx.map(i => idx.map(j => ((corr.matrix || [])[i] || [])[j]));
+      if (corr.highest && !(corr.highest.pair || []).every(isShownKey)) corr.highest = null;
+      if (corr.lowest && !(corr.lowest.pair || []).every(isShownKey)) corr.lowest = null;
+    }
+  }
+  return d;
+}
+
+// ===== December banner (tokens section 5; public-text hand-off section 1e) =====
+// Shown 2026-12-01 through 2026-12-31 inclusive, by the Eastern date, then gone.
+const DECEMBER_BANNER_FIRST_ET = "2026-12-01";
+const DECEMBER_BANNER_LAST_ET = "2026-12-31";
+function etDateString(now) {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(now);
+}
+function decemberBannerVisible(etDate) {
+  return etDate >= DECEMBER_BANNER_FIRST_ET && etDate <= DECEMBER_BANNER_LAST_ET;
+}
+function renderDecemberBanner() {
+  const el = document.getElementById("december-banner");
+  if (el) el.hidden = !decemberBannerVisible(etDateString(new Date()));
+}
 
 // Window slice sizes in trading days. TODAY is special-cased — it sources
 // from intraday_curves rather than slicing equity_curves.
@@ -354,8 +443,7 @@ function renderLegend(modelLines, spyVisible) {
   legend.innerHTML = "";
 
   modelLines.forEach(s => {
-    const cfg = (state.data?.models || {})[s.key] || {};
-    const label = cfg.display_name || s.key.toUpperCase();
+    const label = nameOf(s.key);
     const item = document.createElement("div");
     item.className = "legend-item" + (state.mutedSeries.has(s.key) ? " muted" : "");
     item.innerHTML = `<span class="legend-swatch" style="background:${s.color}"></span><span>${label}</span>`;
@@ -391,11 +479,9 @@ function renderHeroMiniCards() {
   const linesByKey = Object.fromEntries(lines.map(s => [s.key, s]));
   const modelsCfg = state.data.models || {};
 
-  MODEL_ORDER.forEach(key => {
+  MODEL_ORDER.filter(isShownKey).forEach(key => {
     const series = linesByKey[key];
-    const cfg = modelsCfg[key] || {};
-    const cohort = cfg.cohort || "core";
-    const displayName = cfg.display_name || key.toUpperCase();
+    const displayName = nameOf(key);
 
     const lastVal = series && series.data.length
       ? series.data[series.data.length - 1].value
@@ -404,18 +490,13 @@ function renderHeroMiniCards() {
 
     const card = document.createElement("div");
     card.className = "hero-mini-card";
-    if (cohort === "expansion") card.classList.add("cohort-expansion");
-
-    const cohortBadge = cohort === "expansion"
-      ? `<span class="cohort-badge cohort-exp">EXP</span>`
-      : "";
 
     card.innerHTML = `
       <div class="hmc-name">
         <span class="hmc-name-text">
           <span class="swatch" style="background:${MODEL_COLORS[key]}"></span>${displayName}
         </span>
-        ${cohortBadge}
+        ${roleBadge(key)}
       </div>
       <div class="hmc-return" style="color:${color}">${fmtPct(lastVal)}</div>
       <canvas class="hmc-spark"></canvas>
@@ -439,9 +520,9 @@ function renderHeroMiniCards() {
   spyCard.innerHTML = `
     <div class="hmc-name">
       <span class="hmc-name-text">
-        <span class="swatch" style="background:${SPY_COLOR}"></span>SPY
+        <span class="swatch" style="background:${SPY_COLOR}"></span>${nameOf("spy_benchmark")}
       </span>
-      <span class="cohort-badge cohort-bench">BENCH</span>
+      ${roleBadge("spy_benchmark")}
     </div>
     <div class="hmc-return" style="color:${spyColor}">${fmtPct(spyLastVal)}</div>
     <canvas class="hmc-spark"></canvas>
@@ -620,7 +701,7 @@ function renderMvpTrade(d) {
   }
 
   content.innerHTML = `
-    <span class="mvp-model" style="color:${color}">${mvp.display_name}</span>
+    <span class="mvp-model" style="color:${color}">${nameOf(mvp.model_key)}</span>
     <span class="mvp-action ${sideClass}">${sideLabel}</span>
     <span class="mvp-ticker">${mvp.ticker}</span>
     <span class="mvp-prices">${entryPrice} <span class="mvp-arrow">\u2192</span> ${exitPrice} <span class="mvp-arrow">(${priceLabel})</span></span>
@@ -703,23 +784,22 @@ function renderLeaderboard(d) {
 
   // Split competing models from benchmark rows. Benchmarks are pinned to the
   // bottom regardless of sort order — they're not competing for rank.
-  const competing = lbAll.filter(r => (r.cohort || "core") !== "benchmark");
-  const benchmarks = lbAll.filter(r => (r.cohort || "core") === "benchmark");
+  const competing = lbAll.filter(r => roleOf(r.model_key) !== "BENCH");
+  const benchmarks = lbAll.filter(r => roleOf(r.model_key) === "BENCH");
 
-  const coreCount = competing.filter(r => (r.cohort || "core") === "core").length;
-  const expCount = competing.length - coreCount;
-  const benchLabel = benchmarks.length ? `  +  ${benchmarks.length} BENCHMARK` : "";
+  const countRole = (role) => competing.filter(r => roleOf(r.model_key) === role).length;
+  const benchLabel = benchmarks.length ? `  +  ${benchmarks.length} BENCH` : "";
   document.getElementById("lb-meta").textContent =
-    `${competing.length} MODELS  //  ${coreCount} CORE  //  ${expCount} EXPANSION${benchLabel}`;
+    `${competing.length} MODELS  //  ${countRole("FALLBACK")} FALLBACK  //  ${countRole("EXPLORATORY")} EXPLORATORY${benchLabel}`;
 
   const curves = d.equity_curves || {};
   const ordered = [...competing, ...benchmarks];
 
   ordered.forEach((row, i) => {
     const tr = document.createElement("tr");
-    const cohort = row.cohort || "core";
+    // "benchmark" here is the SPY row's styling hook, set from the role map.
+    const cohort = roleOf(row.model_key) === "BENCH" ? "benchmark" : "model";
     if (i === 0 && cohort !== "benchmark") tr.className = "rank-1";
-    if (cohort === "expansion") tr.classList.add("cohort-expansion");
     if (cohort === "benchmark") tr.classList.add("cohort-benchmark");
 
     const cfg = (d.models || {})[row.model_key] || {};
@@ -728,12 +808,8 @@ function renderLeaderboard(d) {
     const winRate = row.win_rate;
     const alpha = row.alpha_vs_spy;
     const dd = row.max_drawdown;
-    const displayName = row.display_name || cfg.display_name || row.model_key.toUpperCase();
-
-    let badge;
-    if (cohort === "benchmark") badge = `<span class="cohort-badge cohort-bench">BENCH</span>`;
-    else if (cohort === "expansion") badge = `<span class="cohort-badge cohort-exp">EXP</span>`;
-    else badge = `<span class="cohort-badge cohort-core">CORE</span>`;
+    const displayName = nameOf(row.model_key);
+    const badge = roleBadge(row.model_key);
 
     // Benchmarks render in neutral gray — no green/red coloring on the
     // return columns since they aren't competing for performance.
@@ -804,12 +880,8 @@ function renderPortfolios(d) {
   (d.portfolios || []).forEach(p => {
     const card = document.createElement("div");
     card.className = "portfolio-card";
-    if ((p.cohort || "core") === "expansion") card.classList.add("cohort-expansion");
     const halted = p.halted ? `<span class="halted-badge">HALTED</span>` : "";
-    const cohortBadge = (p.cohort || "core") === "expansion"
-      ? `<span class="cohort-badge cohort-exp">EXP</span>`
-      : "";
-    const displayName = p.display_name || p.model_key.toUpperCase();
+    const displayName = nameOf(p.model_key);
     let holdingsTbl = "";
     if (p.holdings && p.holdings.length) {
       // Sort by GROSS weight (|exposure|) so the largest position is first
@@ -852,7 +924,7 @@ function renderPortfolios(d) {
       <div class="card-header">
         <div>
           <span class="name">${displayName}</span>
-          ${cohortBadge}
+          ${roleBadge(p.model_key)}
           <span class="provider"> // ${p.provider || ""} ${p.model_id || ""}</span>
         </div>
         ${halted}
@@ -885,8 +957,7 @@ function renderTradeFeed(d) {
     const ts = fmtTime(t.timestamp);
     // Prefer the new one-sentence summary; fall back to truncated reasoning
     const summary = (t.summary || t.reasoning || "").trim();
-    const cfg = modelsCfg[t.model_key] || {};
-    const modelLabel = cfg.display_name || t.model_key.toUpperCase();
+    const modelLabel = nameOf(t.model_key);
     row.innerHTML = `
       <div class="trade-line">
         <span class="ts">[${ts}]</span>
@@ -916,7 +987,7 @@ function cashFlagMark(obj) {
   const f = obj && obj.cash_defect_flag;
   if (!f) return "";
   const tip = `Defect flag (${f.date} cash): ${f.text} (${f.ledger_ref})`;
-  return ` <span class="cash-defect-flag" title="${escapeHtml(tip)}">‡ ${escapeHtml(f.text)}</span>`;
+  return ` <span class="cash-defect-flag" title="${escapeHtml(tip)}">${escapeHtml(f.text)}</span>`;
 }
 
 // ===== Leaderboard hover tooltip — shows last 3 trade summaries =====
@@ -1015,16 +1086,10 @@ function renderCostTracker(d) {
 
   ordered.forEach(r => {
     const tr = document.createElement("tr");
-    const cfg = modelsCfg[r.model_key] || {};
-    const cohort = cfg.cohort || "core";
-    if (cohort === "expansion") tr.classList.add("cohort-expansion");
     if (r.is_profitable) tr.classList.add("profitable");
     else if (r.net_pnl_usd != null) tr.classList.add("unprofitable");
 
-    const displayName = cfg.display_name || r.model_key.toUpperCase();
-    const cohortBadge = cohort === "expansion"
-      ? `<span class="cohort-badge cohort-exp">EXP</span>`
-      : "";
+    const displayName = nameOf(r.model_key);
 
     const cost$ = (v) => v != null ? `$${Number(v).toFixed(4)}` : "—";
     const dollar = (v) => {
@@ -1036,7 +1101,7 @@ function renderCostTracker(d) {
     tr.innerHTML = `
       <td>
         <span class="model-name">${escapeHtml(displayName)}</span>
-        ${cohortBadge}
+        ${roleBadge(r.model_key)}
       </td>
       <td class="num">${cost$(r.cost_today_usd)}</td>
       <td class="num">${cost$(r.cost_week_usd)}</td>
@@ -1153,10 +1218,7 @@ function renderConsensusPicks(d) {
     else if (p.model_count >= total - 1) tr.className = "agreement-5";
     else if (p.model_count === 3) tr.className = "agreement-3";
 
-    const modelNames = (p.models || []).map(k => {
-      const cfg = modelsCfg[k] || {};
-      return cfg.display_name || k.toUpperCase();
-    }).join(", ");
+    const modelNames = (p.models || []).map(nameOf).join(", ");
 
     tr.innerHTML = `
       <td><span class="ticker-name">${escapeHtml(p.ticker)}</span>
@@ -1177,16 +1239,15 @@ function initH2HSelectors(d) {
   if (!selA || !selB) return;
 
   const models = d.models || {};
-  const lb = (d.leaderboard || []).filter(r => (r.cohort || "core") !== "benchmark");
+  const lb = (d.leaderboard || []).filter(r => roleOf(r.model_key) !== "BENCH");
 
   // Build options from leaderboard order (already sorted by rank)
   const buildOpts = (sel) => {
     sel.innerHTML = "";
     lb.forEach(row => {
-      const cfg = models[row.model_key] || {};
       const opt = document.createElement("option");
       opt.value = row.model_key;
-      opt.textContent = cfg.display_name || row.model_key.toUpperCase();
+      opt.textContent = nameOf(row.model_key);
       sel.appendChild(opt);
     });
   };
@@ -1229,8 +1290,8 @@ function renderHeadToHead(d) {
   const rowB = lb.find(r => r.model_key === keyB) || {};
   const cfgA = models[keyA] || {};
   const cfgB = models[keyB] || {};
-  const nameA = cfgA.display_name || keyA.toUpperCase();
-  const nameB = cfgB.display_name || keyB.toUpperCase();
+  const nameA = nameOf(keyA);
+  const nameB = nameOf(keyB);
   const colorA = MODEL_COLORS[keyA] || TEXT;
   const colorB = MODEL_COLORS[keyB] || TEXT;
 
@@ -1572,11 +1633,10 @@ function renderConfidenceCalibration(d) {
   const cal = d.confidence_calibration || {};
   const modelsCfg = d.models || {};
 
-  MODEL_ORDER.forEach(key => {
+  MODEL_ORDER.filter(isShownKey).forEach(key => {
     const data = cal[key];
     if (!data) return;
-    const cfg = modelsCfg[key] || {};
-    const displayName = cfg.display_name || key.toUpperCase();
+    const displayName = nameOf(key);
     const card = document.createElement("div");
     card.className = "cal-card";
 
@@ -1706,7 +1766,7 @@ function renderCorrelationMatrix(d) {
 
   // Short display names for headers
   const shortNames = keys.map(k => {
-    const full = (models[k] || {}).display_name || k.toUpperCase();
+    const full = nameOf(k);
     // Take first word only if too long, e.g. "Claude Sonnet 4.6" -> "Sonnet"
     const parts = full.split(" ");
     if (parts.length >= 2 && parts[0] === "Claude") return parts[1];
@@ -1758,12 +1818,12 @@ function renderCorrelationMatrix(d) {
   const lowest = corr.lowest;
   if (highest && lowest) {
     const hNames = highest.pair.map(k => {
-      const full = (models[k] || {}).display_name || k;
+      const full = nameOf(k);
       const parts = full.split(" ");
       return parts.length >= 2 && parts[0] === "Claude" ? parts[1] : parts[0];
     });
     const lNames = lowest.pair.map(k => {
-      const full = (models[k] || {}).display_name || k;
+      const full = nameOf(k);
       const parts = full.split(" ");
       return parts.length >= 2 && parts[0] === "Claude" ? parts[1] : parts[0];
     });
@@ -1813,11 +1873,10 @@ function renderHealth(d) {
 function renderVersionTicker(d) {
   const t = document.getElementById("version-ticker");
   t.innerHTML = "";
-  Object.entries(d.models || {}).forEach(([key, cfg]) => {
+  Object.entries(d.models || {}).filter(([key]) => isShownKey(key)).forEach(([key, cfg]) => {
     const div = document.createElement("div");
     div.className = "version-item";
-    if ((cfg.cohort || "core") === "expansion") div.classList.add("cohort-expansion");
-    const label = cfg.display_name || key.toUpperCase();
+    const label = nameOf(key);
     div.innerHTML = `<span class="k">${label}</span><span class="v">${cfg.model}</span>`;
     t.appendChild(div);
   });
@@ -1839,8 +1898,9 @@ function wireControls() {
 // ===== Refresh loop =====
 async function refresh() {
   const d = await loadData();
+  renderDecemberBanner();
   if (!d) return;
-  state.data = d;
+  state.data = applyPublicRoles(d);
   renderStatus(d);
   renderTickerTape(d);
   renderMarketBrief(d);

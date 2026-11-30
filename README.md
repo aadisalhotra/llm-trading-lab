@@ -1,12 +1,12 @@
 <p align="center">
   <strong>AUTONOMOUS LLM TRADING LAB</strong><br>
-  <em>6 frontier AI models. Identical data. Identical rules. Zero human intervention.</em>
+  <em>Frontier AI models. Identical data. Identical rules. Zero human intervention.</em>
 </p>
 
 <p align="center">
   <a href="https://aadisalhotra.github.io/llm-trading-lab"><img src="https://img.shields.io/badge/LIVE_DASHBOARD-000000?style=for-the-badge&logo=github&logoColor=white" alt="Live Dashboard"></a>
-  <a href="docs/PRE_REGISTRATION.md"><img src="https://img.shields.io/badge/study-pre--registered-7b2ff7?style=for-the-badge" alt="Pre-registered"></a>
-  <img src="https://img.shields.io/badge/models-6-2b8aff?style=for-the-badge" alt="6 Models">
+  <a href="docs/PRE_REGISTRATION.md"><img src="https://img.shields.io/badge/study-pre--registration_filing_Dec_2026-7b2ff7?style=for-the-badge" alt="Pre-registration filing Dec 2026"></a>
+  <img src="https://img.shields.io/badge/cohort-5_confirmatory_%2B_1_exploratory-2b8aff?style=for-the-badge" alt="5 confirmatory + 1 exploratory">
   <img src="https://img.shields.io/badge/universe-79_assets-00d488?style=for-the-badge" alt="79 Assets">
   <img src="https://img.shields.io/badge/phase-paper_trading-ffd23f?style=for-the-badge" alt="Paper Trading">
   <img src="https://img.shields.io/github/actions/workflow/status/aadisalhotra/llm-trading-lab/intraday.yml?style=for-the-badge&label=pipeline" alt="Pipeline Status">
@@ -14,7 +14,7 @@
 
 ---
 
-A 1.5-year research experiment that puts the world's leading frontier AI models head-to-head in fully autonomous stock trading. Each model manages its own $100K portfolio, makes its own buy/sell decisions every 30 minutes during market hours, and is evaluated on the same metrics: returns, risk-adjusted performance, cost efficiency, and whether it can beat a passive SPY benchmark. No human touches the trades. The models sink or swim on their own judgment.
+A research experiment of about 21 months that puts frontier AI models head-to-head in fully autonomous stock trading: a pilot of about nine months on paper (April 9 – December 31, 2026), then a one-year confirmatory phase with real capital (January 4, 2027 – January 3, 2028; 252 trading sessions). Each model makes its own buy/sell decisions every 30 minutes during market hours and is evaluated on the same metrics: returns, risk-adjusted performance, cost efficiency, and whether it can beat a passive SPY benchmark. No human touches the trades. The models sink or swim on their own judgment.
 
 ## The Research Question
 
@@ -24,9 +24,9 @@ This isn't a backtest or a simulation of past decisions. Every trade executes in
 
 ## Research Paper Track
 
-**This experiment is pre-registered.** The full research design (six research questions, their hypotheses, the exact metric each is operationalized as, the numeric predictions, and the decision rules that will resolve them) was locked on **2026-05-19**, *before* the live (confirmatory) phase generates any inferential data. A pre-registration written after seeing results is worthless; it lets you fit the hypothesis to the noise. Locking it first is what makes the eventual findings credible.
+**This experiment is being pre-registered.** The research design (six research questions, their hypotheses, the exact metric each is operationalized as, the numeric predictions, and the decision rules that will resolve them) was first committed on **2026-05-19** and has been amended since, with every amendment dated and logged. Several amendments were informed by the paper-trading pilot. None was made with confirmatory data, because none exists yet. The design will be frozen and deposited at OSF before the first confirmatory tick on **2027-01-04**, and is append-only from that deposit. A pre-registration written after seeing results is worthless; it lets you fit the hypothesis to the noise. Fixing the design before the confirmatory data exists is what makes the eventual findings credible.
 
-📋 **[Pre-Registration](docs/PRE_REGISTRATION.md)** (locked) · machine-readable [`v1.json`](data/pre_registration/v1.json) · living [Research Questions tracker](docs/RESEARCH_QUESTIONS.md) · [Backtest Harness Scope](docs/BACKTEST_HARNESS_SCOPE.md)
+📋 **[Pre-Registration](docs/PRE_REGISTRATION.md)** (amendment log in §5; to be frozen at the OSF deposit) · machine-readable [`v1.json`](data/pre_registration/v1.json) · living [Research Questions tracker](docs/RESEARCH_QUESTIONS.md) · [Backtest Harness Scope](docs/BACKTEST_HARNESS_SCOPE.md)
 
 The six pre-registered questions:
 
@@ -39,29 +39,37 @@ The six pre-registered questions:
 | **RQ5** | How does behavior shift in response to **portfolio drawdowns**? | Behavioral |
 | **RQ6** | How **non-deterministic** are decisions at temperature = 0? | Methodological |
 
-Methodology is locked across the whole family: every estimate is **regime-stratified** (bull-trending / range-bound / vol-spike / drawdown), multiple comparisons are controlled by **Benjamini-Hochberg FDR at q = 0.10**, risk-adjusted performance is reported as **Deflated Sharpe** alongside raw Sharpe, and all confidence intervals use a **block bootstrap (length 5, 10,000 resamples, BCa)**. **Inference uses live-phase data only**: the paper-trading phase is an explicit pilot. The analysis code lives in [`src/analytics/`](src/analytics/) (`research_metrics.py`, `regime_classifier.py`, `statistical_corrections.py`); regenerate every number with `python -m src.analytics.research_metrics`. A weekly [competitor monitor](scripts/competitor_monitor.py) scans arXiv and SSRN so we know the landscape before publishing. The methodology is locked and will be deposited to OSF before the live phase begins.
+One statistical framework is registered for the whole family: every estimate is **regime-stratified** (bull-trending / range-bound / vol-spike / drawdown), multiple comparisons are controlled by **Benjamini-Hochberg FDR at q = 0.10**, risk-adjusted performance is reported as **Deflated Sharpe** alongside raw Sharpe, and all confidence intervals use a **block bootstrap (length 5, 10,000 resamples, BCa)**. **Inference uses live-phase data only**: the paper-trading phase is an explicit pilot. The analysis code lives in [`src/analytics/`](src/analytics/) (`research_metrics.py`, `regime_classifier.py`, `statistical_corrections.py`); regenerate every number with `python -m src.analytics.research_metrics`. A weekly [competitor monitor](scripts/competitor_monitor.py) scans arXiv and SSRN so we know the landscape before publishing. The registration will be frozen and deposited at OSF before the first confirmatory tick.
 
 ## The Lineup
 
-| # | Portfolio | Provider | Model | Cohort |
-|---|-----------|----------|-------|--------|
-| 1 | **Claude Sonnet** | Anthropic | `claude-sonnet-4-6` | Core |
-| 2 | **GPT** | OpenAI | `gpt-5.4` | Core |
-| 3 | **Gemini** | Google | `gemini-3.1-pro-preview` | Core |
-| 4 | **Grok** | xAI | `grok-4.20-reasoning` | Core |
-| 5 | **DeepSeek** | DeepSeek | `deepseek-v4-pro` | Core |
-| 6 | **Claude Opus** | Anthropic | `claude-opus-4-6` | Expansion |
-| - | **SPY** | - | S&P 500 ETF (buy & hold) | Benchmark |
+| Portfolio | Provider | Confirmatory target (Phase B) | Registered fallback (pilot model) |
+|---|---|---|---|
+| **Claude Sonnet** | Anthropic | `claude-sonnet-5-5` | `claude-sonnet-4-6` |
+| **Claude Opus** | Anthropic | `claude-opus-5-5` | `claude-opus-4-6` |
+| **GPT** | OpenAI | `gpt-6-astra` | `gpt-5.4-2026-03-05` |
+| **Grok** | xAI | `grok-4.7` | `grok-4.20-0309-reasoning` |
+| **Gemini** | Google | `gemini-4-argon` | `gemini-3.1-pro-preview` |
+| **DeepSeek** | DeepSeek | `deepseek-v4-pro`, exploratory, paper only, never confirmatory | - |
+| **SPY** | - | Benchmark (buy & hold) | |
 
-Model lineup is reviewed on the first trading day of each month. Each provider's portfolio always runs on its latest flagship. New providers can join as expansion cohorts but never replace a core slot.
+**How the cohort is chosen.** The registered rule pins each confirmatory arm to its provider's newest generally available own-tier flagship as of 2026-10-26, the date the rule registered. Models released after that date are outside the rule. The pilot ran on the earlier models listed as fallbacks. Each target must pass the validation gates in December (decision completeness of at least 0.80, an uncorrupted book, stable identity, execution integrity, and 15 validated sessions). An arm that fails enters Phase B on its fallback. The final cohort is recorded before the first confirmatory session.
+
+**Pinned, not upgraded.** Model identifiers are pinned for the whole confirmatory window. There are no automatic upgrades and no server-side fallbacks. If a provider forces a model change during the window, that arm's series is truncated, not migrated, and the event is recorded in the integrity ledger.
+
+**Reasoning.** Reasoning is on for all five confirmatory models (none of them can disable it), each at its provider's documented default level. Those levels differ by provider and are not equal effort.
+
+New providers can join only as a separate expansion cohort; the five core providers are permanent.
 
 ## Three-Phase Structure
 
-| Phase | Period | Capital | Purpose |
-|-------|--------|---------|---------|
-| **Paper (pilot, ~7 months)** | Apr 9 - Nov 30, 2026 | $100K simulated per model | Validate pipeline, collect baseline data, tune risk controls; November is the broker-paper venue-validation month |
-| **Live (confirmatory, 12 months)** | Dec 1, 2026 - Dec 1, 2027 | $2,000 real per book, five books ($10,000 registered base) | Real execution with real slippage, fees, and consequences |
-| **Scale** | 2028+ (optional) | TBD | Increase capital if results warrant it |
+| Phase | Period | Duration | Capital | Purpose |
+|-------|--------|----------|---------|---------|
+| **A — Pilot (paper)** | Apr 9 – Dec 31, 2026 | About nine months; clean pilot window from Apr 23 | Five cohort books: $100K simulated per model through Nov 5, then $2,000 per book from the Nov 6 venue cutover. DeepSeek: one continuous $100K paper book since Apr 9 | Validate the pipeline and risk controls; collect pilot (exploratory) data. November: venue validation on the broker's paper account. December: validation of the refreshed confirmatory cohort (22 sessions). |
+| **B — Confirmatory (live)** | Jan 4, 2027 – Jan 3, 2028 | One year, 252 trading sessions | $2,000 real per book, five books ($10,000 registered base), plus a $500 reserve. DeepSeek stays on paper and is outside the capital base | Real execution with real slippage, fees and consequences. All confirmatory inference uses this phase only. |
+| **Scale** | 2028+ (optional) | - | TBD | Increase capital if results warrant it. |
+
+Capital bases are not comparable across phases.
 
 ## The 79-Asset Universe
 
@@ -141,13 +149,19 @@ An end-of-day pass at 5:30 PM ET writes daily performance snapshots, generates r
 ## Project Timeline
 
 ```
-Apr 9, 2026   Phase A - Paper trading begins ($100K per model)
-Nov 2026      Venue-validation month (broker-paper, five live books)
-Nov 30, 2026  Phase A ends - ~7-month pilot
-Late Nov 2026 Paper Trading Final Report - go/no-go for live
-Dec 1, 2026   Phase B - Live trading begins ($2,000 real per book, five books)
-Dec 1, 2027   Phase B ends - 12 months of live data
-Dec 2027      Final Capstone Report
+Apr 9, 2026        Phase A pilot begins (paper, $100K simulated per model)
+Apr 23, 2026       Clean pilot window begins
+Nov 6, 2026        Venue cutover: the five cohort books move to $2,000 broker-paper books
+Nov 2026           Venue-validation month
+Dec 2026           Validation month for the refreshed confirmatory cohort
+                   (15 validated sessions per arm required)
+Late Dec 2026      Pre-registration filed on OSF (before go-live)
+Dec 31, 2026       Phase A ends (about nine months)
+Dec 31 - Jan 2     Go/No-Go
+Jan 4, 2027        Phase B begins: live trading, $2,000 real per book, five books
+Jan 3, 2028        Phase B ends (one year, 252 trading sessions)
+Early 2028         Final capstone report
+After the window   Research paper
 ```
 
 ## Running Locally
