@@ -198,6 +198,67 @@ RATE_HISTORY: dict[str, list[dict]] = {
             "note": "Confirmed vs current Anthropic list 2026-08-02; unchanged over the lab window.",
         },
     ],
+    # Refreshed confirmatory arms (cohort_refresh_ruling.md rev. 2). Opus 5.5:
+    # "$4 USD per million input tokens and $20 USD per million output tokens"
+    # (what's-new page saved 2026-11-21, docs/ops/provider_pages_2026-11-21/
+    # anthropic_whats_new_opus_5_5.html). Sonnet 5.5: "the same prices as
+    # Claude Sonnet 5, except for prompt cache reads" (same folder,
+    # anthropic_whats_new_sonnet_5_5.html), $2/$10. Thinking tokens bill as
+    # output and are included in output_tokens.
+    # gpt-6-astra: "Price $10 / $50 Input / Output" (model page saved
+    # 2026-11-21, docs/ops/provider_pages_2026-11-21/openai_gpt_6_astra_model.html).
+    # Reasoning tokens bill inside completion_tokens. One tier: a long-context
+    # rate above some input size is reported by third parties but is not on the
+    # saved primary page, and lab prompts are about 10k tokens.
+    # grok-4.7: $2.00 input, $0.50 cached input, $6.00 output per 1M tokens
+    # (xAI language-models API, 2026-11-21: 20000 / 5000 / 60000 in 1e-4 USD
+    # per 1M; grok_4_7.html saved 2026-11-21: "Input price $2.00 / 1M tokens,
+    # Output price $6.00 / 1M tokens"). Reasoning bills as output.
+    # gemini-4-argon, Gemini API pricing page (read 2026-11-21, ai.google.dev/
+    # gemini-api/docs/pricing, Standard paid tier): input "$2.00 through November
+    # 30, 2026. $4.00 starting December 1, 2026."; output "(including thinking
+    # tokens)" "$10.00 through November 30, 2026. $20.00 starting December 1,
+    # 2026." The adapter prices thought tokens as output on this arm.
+    "gemini-4-argon": [
+        {
+            "effective_from": None,
+            "tiers": [{"max_input_tokens": None, "input": 2.00, "output": 10.00}],
+            "note": "$2/$10 through 2026-11-30 (Gemini API pricing, read 2026-11-21).",
+        },
+        {
+            "effective_from": "2026-12-01",
+            "tiers": [{"max_input_tokens": None, "input": 4.00, "output": 20.00}],
+            "note": "$4/$20 from 2026-12-01 (Gemini API pricing, read 2026-11-21).",
+        },
+    ],
+    "grok-4.7": [
+        {
+            "effective_from": None,
+            "tiers": [{"max_input_tokens": None, "input": 2.00, "output": 6.00}],
+            "note": "$2/$6; xAI API and provider page, 2026-11-21.",
+        },
+    ],
+    "gpt-6-astra": [
+        {
+            "effective_from": None,
+            "tiers": [{"max_input_tokens": None, "input": 10.00, "output": 50.00}],
+            "note": "$10/$50; provider page saved 2026-11-21.",
+        },
+    ],
+    "claude-sonnet-5-5": [
+        {
+            "effective_from": None,
+            "tiers": [{"max_input_tokens": None, "input": 2.00, "output": 10.00}],
+            "note": "$2/$10, same as Claude Sonnet 5; provider page saved 2026-11-21.",
+        },
+    ],
+    "claude-opus-5-5": [
+        {
+            "effective_from": None,
+            "tiers": [{"max_input_tokens": None, "input": 4.00, "output": 20.00}],
+            "note": "$4/$20; provider page saved 2026-11-21.",
+        },
+    ],
     # Opus 4.6 launched 2026-02-05 at $5/$25 ("Pricing remains the same at
     # $5/$25" — anthropic.com/news/claude-opus-4-6); the Opus line moved off
     # $15/$75 at Opus 4.5's launch, 2025-11-24. SINGLE tier: the provider page

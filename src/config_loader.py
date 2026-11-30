@@ -9,8 +9,10 @@ import json
 import logging
 import os
 import sys
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 try:
     from dotenv import load_dotenv
@@ -115,6 +117,45 @@ def starting_capital(settings: dict[str, Any] | None = None,
     return float(value)
 
 
+# Plumbing (f), hub H-OPS-37 Batch 4 (c). The registered Phase B book capital
+# (BOOK_CAPITAL_PHASE_B, $2,000, landed c693b91d) is the broker_paper figure of
+# starting_capital; it is read from there, through the guard, so there is one
+# number. A book whose settings carry
+#   "inception_capital": "registered_book_capital"
+# incepts at it even on internal paper: the five snapshot books' fresh
+# internal-paper books at the 2026-12-05/06 handover, and the refreshed arms'
+# shakedown books from 2026-12-01 (cohort_refresh_ruling.md section 3 item 8
+# and section 4 item 4: "at the registered Phase B book capital"). Without the
+# key, a book incepts at starting_capital(its mode), as before: DeepSeek's
+# paper book stays $100,000.
+REGISTERED_BOOK_CAPITAL_MODE = "broker_paper"
+INCEPTION_CAPITAL_BASES = ("registered_book_capital",)
+
+
+def registered_book_capital(settings: dict[str, Any] | None = None) -> float:
+    """The registered Phase B per-book capital, through the pending guard."""
+    return starting_capital(settings, REGISTERED_BOOK_CAPITAL_MODE)
+
+
+def book_inception_capital(model_key: str, settings: dict[str, Any] | None = None,
+                           mode: str | None = None) -> float:
+    """The capital `model_key`'s book incepts at.
+
+    `models.<key>.inception_capital` absent: starting_capital(mode), the
+    behaviour every book had before. "registered_book_capital": the registered
+    Phase B book capital whatever the mode. Any other value raises: a typo must
+    not fall back to a $100,000 paper book."""
+    settings = settings if settings is not None else load_settings()
+    mode = mode or effective_mode(model_key, settings)
+    basis = ((settings.get("models") or {}).get(model_key) or {}).get("inception_capital")
+    if basis is None:
+        return starting_capital(settings, mode)
+    if basis == "registered_book_capital":
+        return registered_book_capital(settings)
+    raise ValueError(f"models.{model_key}.inception_capital is {basis!r}; "
+                     f"expected one of {INCEPTION_CAPITAL_BASES} or absent")
+
+
 class PendingCohortError(RuntimeError):
     """The live cohort's composition has not been confirmed.
 
@@ -202,6 +243,20 @@ def live_cohort_keys(settings: dict[str, Any] | None = None) -> list[str]:
 # imports this module.
 _VENUE_MODES = frozenset({"broker_paper", "live"})
 
+# Book keys of the five refreshed confirmatory arms (cohort_refresh_ruling.md
+# rev. 2), fixed by the hub on 2026-11-21. A book key names the state file, the
+# decision log and every per-book glob, so no key may be a prefix of another:
+# the proposed claude_opus_5_5 / grok_4_7 began with existing keys, the shape
+# of the April 2026 state-file commingling. Not wired to any book here; the
+# December plumbing adds them to the configuration.
+REFRESHED_BOOK_KEYS: dict[str, str] = {
+    "cb_sonnet": "claude-sonnet-5-5",
+    "cb_opus": "claude-opus-5-5",
+    "cb_astra": "gpt-6-astra",
+    "cb_grok": "grok-4.7",
+    "cb_argon": "gemini-4-argon",
+}
+
 
 def effective_mode(model_key: str, settings: dict[str, Any] | None = None) -> str:
     """The execution mode `model_key`'s book actually runs under.
@@ -224,6 +279,153 @@ def effective_mode(model_key: str, settings: dict[str, Any] | None = None) -> st
     if mode not in _VENUE_MODES:
         return mode
     return mode if model_key in live_cohort_keys(settings) else "paper"
+
+
+def tick_deadline_seconds(settings: dict[str, Any] | None = None) -> float | None:
+    """The decision deadline D in seconds from the pipeline's start, or None
+    when no deadline is configured. A configured value must be a positive
+    multiple of 30 (the formula rounds down to 30 s)."""
+    settings = settings if settings is not None else load_settings()
+    block = settings.get("tick_deadline")
+    if not block:
+        return None
+    seconds = float(block["seconds"])
+    if seconds <= 0 or seconds % 30:
+        raise ValueError(f"tick_deadline.seconds must be a positive multiple of 30, got {seconds}")
+    return seconds
+
+
+# ---------------------------------------------------------------- December
+# plumbing (a)/(c), cohort_refresh_ruling.md rev. 2 sections 3 and 4.
+#
+# Three dates govern a book, each read here and nowhere else:
+#   models.<key>.active_from  ET date of the book's first session. Before it the
+#       book is not run, valued, reconciled, reported or watched: it does not
+#       exist yet. The refreshed arms' shakedown starts 2026-12-01 (section 3
+#       item 8). Absent: active whenever enabled (every pre-December book).
+#   models.<key>.public_from  ISO instant from which the book may appear on a
+#       public surface (dashboard, leaderboard, daily report). Hub H-OPS-07
+#       ruling 1: no cb_* book is public before the open of 2026-12-07; the
+#       shakedown books never are. Absent: public whenever active.
+#   handover.date             ET date from which the snapshots and DeepSeek
+#       come under the tick deadline D and the finish-reason rule (H-OPS-14),
+#       as the refreshed arms are from their first session. The venue cohort
+#       itself moves by the transition script (capital_structure.
+#       live_cohort_keys), which archives the state files the epoch guard
+#       would otherwise refuse; this date only switches the call rules.
+EASTERN = ZoneInfo("America/New_York")
+
+
+def _et_date(on: datetime | date | None) -> date:
+    if isinstance(on, date) and not isinstance(on, datetime):
+        return on
+    now = on or datetime.now(EASTERN)
+    now = now.replace(tzinfo=EASTERN) if now.tzinfo is None else now.astimezone(EASTERN)
+    return now.date()
+
+
+def _model_cfg(model_key: str, settings: dict[str, Any]) -> dict[str, Any]:
+    return (settings.get("models") or {}).get(model_key) or {}
+
+
+def book_active_from(model_key: str, settings: dict[str, Any] | None = None) -> date | None:
+    """The book's first session date (models.<key>.active_from), or None."""
+    settings = settings if settings is not None else load_settings()
+    raw = _model_cfg(model_key, settings).get("active_from")
+    return date.fromisoformat(raw) if raw else None
+
+
+def book_active(model_key: str, settings: dict[str, Any] | None = None,
+                on: datetime | date | None = None) -> bool:
+    """True if `model_key` is enabled and its first session (active_from) is
+    on or before the ET date of `on` (default: now)."""
+    settings = settings if settings is not None else load_settings()
+    cfg = _model_cfg(model_key, settings)
+    if not cfg.get("enabled", True):
+        return False
+    start = book_active_from(model_key, settings)
+    return start is None or _et_date(on) >= start
+
+
+def active_model_keys(settings: dict[str, Any] | None = None,
+                      on: datetime | date | None = None) -> list[str]:
+    """Every active book on the ET date of `on`, in settings order. The one
+    answer to "which books run today": the pipeline, the EOD sweep, the slot
+    watch and the reports all read it, so a book cannot be run but unwatched."""
+    settings = settings if settings is not None else load_settings()
+    return [k for k in (settings.get("models") or {}) if book_active(k, settings, on)]
+
+
+def book_public(model_key: str, settings: dict[str, Any] | None = None,
+                at: datetime | None = None) -> bool:
+    """True if `model_key` may appear on a public surface at `at` (default
+    now): active, and at or after models.<key>.public_from when set."""
+    settings = settings if settings is not None else load_settings()
+    at = at or datetime.now(EASTERN)
+    at = at.replace(tzinfo=EASTERN) if at.tzinfo is None else at
+    if not book_active(model_key, settings, at):
+        return False
+    raw = _model_cfg(model_key, settings).get("public_from")
+    if not raw:
+        return True
+    start = datetime.fromisoformat(raw)
+    if start.tzinfo is None:
+        raise ValueError(f"models.{model_key}.public_from must carry a UTC offset, got {raw!r}")
+    return at >= start
+
+
+def public_model_keys(settings: dict[str, Any] | None = None,
+                      at: datetime | None = None) -> list[str]:
+    """Every book a public surface may show at `at`, in settings order."""
+    settings = settings if settings is not None else load_settings()
+    return [k for k in (settings.get("models") or {}) if book_public(k, settings, at)]
+
+
+def book_public_from(model_key: str, settings: dict[str, Any] | None = None) -> datetime | None:
+    """models.<key>.public_from as an aware instant, or None when the book has
+    no shakedown (public from its first session)."""
+    settings = settings if settings is not None else load_settings()
+    raw = _model_cfg(model_key, settings).get("public_from")
+    if not raw:
+        return None
+    start = datetime.fromisoformat(raw)
+    if start.tzinfo is None:
+        raise ValueError(f"models.{model_key}.public_from must carry a UTC offset, got {raw!r}")
+    return start
+
+
+def window_public_keys(settings: dict[str, Any], window_end: date) -> list[str]:
+    """The books a period publication (the monthly layer and report) may show:
+    those public at the window's last close (16:00 ET of `window_end`).
+    Deterministic in the window, never the build's wall clock, so the November
+    report built on 12-01 does not list the books that start that day (hub
+    H-OPS-44: the shakedown exclusion binds builder payloads too)."""
+    close = datetime(window_end.year, window_end.month, window_end.day, 16, 0, tzinfo=EASTERN)
+    return public_model_keys(settings, close)
+
+
+def public_date_floor(model_key: str, settings: dict[str, Any] | None = None) -> str | None:
+    """The first ET date (YYYY-MM-DD) whose rows a public surface may show for
+    `model_key`, or None when unrestricted. Records, trades and EOD rows dated
+    before it are the shakedown and are filtered out (H-OPS-07 ruling 1,
+    H-OPS-44)."""
+    start = book_public_from(model_key, settings)
+    return start.astimezone(EASTERN).date().isoformat() if start else None
+
+
+def handover_date(settings: dict[str, Any] | None = None) -> date | None:
+    settings = settings if settings is not None else load_settings()
+    raw = (settings.get("handover") or {}).get("date")
+    return date.fromisoformat(raw) if raw else None
+
+
+def handover_rules_apply(settings: dict[str, Any] | None = None,
+                         on: datetime | date | None = None) -> bool:
+    """True from handover.date (ET): the snapshots and DeepSeek then run under
+    the tick deadline and the finish-reason rule (hub H-OPS-14)."""
+    settings = settings if settings is not None else load_settings()
+    start = handover_date(settings)
+    return start is not None and _et_date(on) >= start
 
 
 def venue_book_keys(enabled_keys: list[str],

@@ -56,6 +56,157 @@ API_CALL_TIMEOUT_SECONDS = 300
 ERROR_CLASS_TIMEOUT = "TIMEOUT"              # client-side deadline hit in _call_api
 ERROR_CLASS_API_ERROR = "API_ERROR"          # any other exception from _call_api
 ERROR_CLASS_PARSE_FAILURE = "PARSE_FAILURE"  # response unparseable after the retry
+# A response whose stop reason is a refusal (cohort_refresh_ruling.md rev. 2
+# section 6 item 2): its own class, a failed decision for the completeness
+# gate, never retried -- not on this model and never on another one.
+ERROR_CLASS_REFUSAL = "REFUSAL"
+
+
+# A streamed response that ended without its terminal event
+# (reasoning_allowance_limit_ruling.md section 3 item 5): a failed call of its
+# own class, never parsed or repaired as a success, never retried.
+ERROR_CLASS_STREAM_INCOMPLETE = "STREAM_INCOMPLETE"
+# A call not returned at the tick's decision deadline D
+# (tick_deadline_and_calibration_rulings_2026-11-21.md section 1.5): its own
+# class, distinct from TIMEOUT; a failed decision, never attempted again.
+ERROR_CLASS_TICK_DEADLINE = "TICK_DEADLINE"
+# The finish-reason rule (send_omit_measure_and_finish_reason_ruling_2026-11-21.md
+# section 3; calibration_contingencies_ruling_2026-11-21.md section 1): only a
+# normal completion is parsed. A stop on the output limit is a failed decision
+# flagged decision_truncated; every finish reason that is neither normal, a
+# budget stop nor a refusal is ABNORMAL_FINISH. All are classified before the
+# parser runs, their text is discarded, and none is retried.
+ERROR_CLASS_DECISION_TRUNCATED = "DECISION_TRUNCATED"
+ERROR_CLASS_ABNORMAL_FINISH = "ABNORMAL_FINISH"
+# A response that names a model not on its arm's accepted list
+# (xai_probe_followup_ruling_2026-11-22.md section 2): a failed decision, not
+# parsed, executed or retried, on either leg; a candidate identity event
+# reported to the hub the same day.
+ERROR_CLASS_IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
+
+FINISH_NORMAL = "normal"
+FINISH_TRUNCATED = "truncated"
+FINISH_REFUSAL = "refusal"
+FINISH_ABNORMAL = "abnormal"
+
+
+class CallFailed(RuntimeError):
+    """A provider call that failed in a classified way. Carries the metadata
+    read from the response (finish reason, usage), so the failed decision's
+    row still records them."""
+
+    def __init__(self, message: str, metadata: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.metadata = dict(metadata or {})
+
+
+class StreamIncomplete(CallFailed):
+    """A stream that ended without its terminal event."""
+
+
+class IdentityMismatch(CallFailed):
+    """The response named a model that is not on its arm's accepted list."""
+
+
+class TickDeadlineExceeded(CallFailed):
+    """The call had not returned at the tick's decision deadline D. Not a
+    TimeoutError on purpose: it is TICK_DEADLINE, never TIMEOUT."""
+
+
+class WallClockTimeout(TimeoutError):
+    """The adapter's total wall-clock deadline for one call passed
+    (reasoning_allowance_limit_ruling.md section 3 item 4). A TimeoutError,
+    so is_client_timeout() classifies it as TIMEOUT."""
+
+
+class StreamDeadline:
+    """Total wall-clock deadline for a streamed call, enforced by the adapter.
+
+    A transport timeout bounds each read, not the call: a stream that keeps
+    delivering chunks never trips it. At the deadline this closes the stream
+    from a timer thread (`close`), which ends the consuming loop; `expired`
+    then tells the caller to raise WallClockTimeout instead of reading a
+    truncated stream as complete.
+    """
+
+    def __init__(self, seconds: float, close) -> None:
+        import threading
+        self.seconds = float(seconds)
+        self._expired = threading.Event()
+        self._timer = threading.Timer(self.seconds, self._fire, args=(close,))
+        self._timer.daemon = True
+
+    def _fire(self, close) -> None:
+        self._expired.set()
+        try:
+            close()
+        except Exception:  # noqa: BLE001 -- the flag is what the caller reads
+            logger.exception("closing a stream at its deadline failed")
+
+    @property
+    def expired(self) -> bool:
+        return self._expired.is_set()
+
+    def __enter__(self) -> "StreamDeadline":
+        self._timer.start()
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        self._timer.cancel()
+        return False
+
+
+class FinishClassError(CallFailed):
+    """A response whose finish reason is not a normal completion, on an arm
+    under the finish-reason rule. Raised by _call_api before any text is
+    returned, so the parser never sees it; never retried."""
+
+
+class ModelRefusal(FinishClassError):
+    """Raised by an adapter's _call_api when the provider reports a refusal.
+
+    generate_decision returns it as a failed DecisionResult with error_class
+    REFUSAL on the first attempt: a refusal is not a parse failure, so the
+    parse-retry does not apply, and no other model is ever asked."""
+
+
+class AbnormalFinish(FinishClassError):
+    """Any finish reason that is neither normal, a budget stop nor a refusal,
+    unknown values included (ABNORMAL_FINISH)."""
+
+
+class BudgetStop(FinishClassError):
+    """The response ended on its output limit: a failed decision, flagged
+    decision_truncated, not parsed, repaired or executed (DECISION_TRUNCATED)."""
+
+
+def finish_error_class(exc: BaseException) -> str | None:
+    """The registered class of a classified call failure, else None."""
+    if isinstance(exc, TickDeadlineExceeded):
+        return ERROR_CLASS_TICK_DEADLINE
+    if isinstance(exc, IdentityMismatch):
+        return ERROR_CLASS_IDENTITY_MISMATCH
+    if isinstance(exc, ModelRefusal):
+        return ERROR_CLASS_REFUSAL
+    if isinstance(exc, BudgetStop):
+        return ERROR_CLASS_DECISION_TRUNCATED
+    if isinstance(exc, AbnormalFinish):
+        return ERROR_CLASS_ABNORMAL_FINISH
+    if isinstance(exc, StreamIncomplete):
+        return ERROR_CLASS_STREAM_INCOMPLETE
+    return None
+
+
+def raise_for_finish(finish_class: str, message: str, metadata: dict[str, Any]) -> None:
+    """Raise the exception for a non-normal finish class; return on normal."""
+    metadata = {**metadata, "finish_class": finish_class}
+    if finish_class == FINISH_NORMAL:
+        return
+    if finish_class == FINISH_REFUSAL:
+        raise ModelRefusal(message, metadata)
+    if finish_class == FINISH_TRUNCATED:
+        raise BudgetStop(message, metadata)
+    raise AbnormalFinish(message, metadata)
 # The lab's own account standing at the provider (an exhausted balance, credit
 # or spending limit, or an exhausted per-day quota):
 # docs/registrations/rossi_review_rulings.md section 2.4. Keyed on the error
@@ -273,6 +424,21 @@ class DecisionResult:
     no_trade_reason: str | None = None
 
 
+def identity_failure_result(adapter: "BaseAdapter", exc: IdentityMismatch,
+                            leg: str) -> DecisionResult:
+    """The failed decision for an IDENTITY_MISMATCH caught on the screening
+    leg: no decision call is made for the tick (xai_probe_followup_ruling
+    section 2). The decision leg's own mismatch comes back from
+    generate_decision with the same class and identity_leg "decision"."""
+    named = exc.metadata.get("model_named")
+    return DecisionResult(
+        provider=adapter.provider_name, model_id_configured=adapter.model,
+        model_id_returned=named or adapter.model, decisions=[], overall_reasoning="",
+        raw_response="", latency_seconds=0.0, success=False,
+        error=f"{leg} leg: {exc}", error_class=ERROR_CLASS_IDENTITY_MISMATCH,
+        metadata={**exc.metadata, "attempt": 0, "identity_leg": leg})
+
+
 class BaseAdapter(ABC):
     """All provider adapters subclass this and implement `_call_api`.
 
@@ -287,12 +453,105 @@ class BaseAdapter(ABC):
 
     def __init__(self, model: str, temperature: float | None = None):
         self.model = model
+        # The tick's decision deadline D as a time.monotonic() instant, set by
+        # the pipeline (tick_deadline_and_calibration_rulings_2026-11-21.md
+        # section 1.5). It binds an arm under the tick rules (`tick_rules`).
+        # None: no deadline.
+        self.deadline_at: float | None = None
+        # True from the venue-path handover (settings handover.date; hub
+        # H-OPS-14): the snapshots and DeepSeek then come under D and the
+        # finish-reason rule, as the refreshed arms are from their first
+        # session. Set by the pipeline; identity checks and level fields stay
+        # refreshed-only.
+        self.handover_rules: bool = False
+        # Whether a refreshed arm's level field is sent. Production always
+        # sends it (the ruled default level, sent explicitly). Only the
+        # calibration tool sets False: calibration runs with the level omitted
+        # (streaming_and_send_omit_ruling_2026-11-21.md section 2.3 item 1),
+        # and the send/omit test compares the two settings.
+        self.level_sent: bool = True
         # Optional sampling temperature. ``None`` (the default for the live
         # pipeline) leaves the provider default untouched — adapters omit the
         # parameter entirely. The determinism probe (RQ6) sets this to 0.0 to
         # request greedy decoding for its reruns. Only the probe ever sets it,
         # so the production decision path is unchanged.
         self.temperature = temperature
+
+    @property
+    def refreshed(self) -> bool:
+        """True for a refreshed confirmatory arm. Each provider adapter keys
+        this on its REFRESHED_ARMS table; the base has none."""
+        return False
+
+    @property
+    def tick_rules(self) -> bool:
+        """True when D and the finish-reason rule bind this arm: a refreshed
+        arm always, any other arm from the handover."""
+        return self.refreshed or self.handover_rules
+
+    def accepted_names(self) -> tuple[str, ...]:
+        """The response model names this arm accepts. Each provider adapter
+        keys this on its ACCEPTED_NAMES table; the base accepts none."""
+        return ()
+
+    def check_identity(self, named: str | None, metadata: dict[str, Any]) -> None:
+        """Raise IdentityMismatch when a refreshed arm's response names a model
+        not on its accepted list, or names none. Exact names only: no pattern,
+        prefix or case folding. Names are added only by hub ruling."""
+        if not self.refreshed:
+            return
+        if named not in self.accepted_names():
+            raise IdentityMismatch(
+                f"response names {named!r}; {self.model} accepts {list(self.accepted_names())}",
+                {**metadata, "model_named": named, "finish_class": None})
+
+    def remaining(self) -> float | None:
+        """Seconds left before D for this arm's calls, or None without a
+        deadline. May be zero or negative once D has passed."""
+        if self.deadline_at is None or not self.tick_rules:
+            return None
+        return self.deadline_at - time.monotonic()
+
+    def transport_timeout(self, default: float) -> float:
+        """A call's transport timeout: the configured figure, cut to the time
+        left before D so an abandoned call's connection closes at D too."""
+        left = self.remaining()
+        return default if left is None else max(1.0, min(float(default), left))
+
+    def _bounded_call(self, system_prompt: str, user_prompt: str,
+                      images: list[bytes] | None = None) -> tuple[str, str, dict[str, Any]]:
+        """_call_api, cancelled at D. Without a deadline this is _call_api.
+
+        With one, the call runs on a daemon thread and the tick waits for it
+        only until D. A call not returned by then raises TickDeadlineExceeded;
+        whatever it returns afterwards is discarded. This holds for streaming
+        and non-streaming calls alike; the adapters also close a stream at D
+        and give a non-streaming transport the remaining time as its timeout.
+        """
+        left = self.remaining()
+        if left is None:
+            return self._call_api(system_prompt, user_prompt, images)
+        if left <= 0:
+            raise TickDeadlineExceeded("the decision deadline had passed before the call",
+                                       {"deadline_cut": "before_call"})
+        import threading
+        box: dict[str, Any] = {}
+
+        def run() -> None:
+            try:
+                box["value"] = self._call_api(system_prompt, user_prompt, images)
+            except BaseException as e:  # noqa: BLE001 -- re-raised in the caller
+                box["error"] = e
+        worker = threading.Thread(target=run, name=f"call-{self.model}", daemon=True)
+        worker.start()
+        worker.join(timeout=left)
+        if worker.is_alive():
+            raise TickDeadlineExceeded(f"call not returned at the decision deadline "
+                                       f"({left:.0f}s left when it started)",
+                                       {"deadline_cut": "in_call"})
+        if "error" in box:
+            raise box["error"]
+        return box["value"]
 
     @abstractmethod
     def _call_api(
@@ -324,9 +583,12 @@ class BaseAdapter(ABC):
         response schema differs from the trading-decision format.
         """
         start = time.perf_counter()
-        raw, _returned_id, metadata = self._call_api(system_prompt, user_prompt)
+        raw, returned_id, metadata = self._bounded_call(system_prompt, user_prompt)
         latency = time.perf_counter() - start
-        return raw, latency, metadata or {}
+        # The model named in the screening response, kept so the screening
+        # leg's identity is observed as the decision leg's is
+        # (lifecycle_and_identity_ruling_2026-11-22.md section 2.3).
+        return raw, latency, {**(metadata or {}), "model_returned": returned_id}
 
     def generate_decision(
         self,
@@ -353,9 +615,10 @@ class BaseAdapter(ABC):
         last_raw: str = ""
         last_metadata: dict[str, Any] = {}
 
+        first_parse_error: str | None = None
         for attempt in range(1, _MAX_ATTEMPTS + 1):
             try:
-                raw, returned_id, call_meta = self._call_api(
+                raw, returned_id, call_meta = self._bounded_call(
                     system_prompt, user_prompt, images,
                 )
             except Exception as e:
@@ -377,13 +640,20 @@ class BaseAdapter(ABC):
                     error=str(e),
                     # Logging only: the fail-fast return above is identical
                     # for every class; the class changes attribution, never flow.
-                    error_class=(ERROR_CLASS_TIMEOUT if is_client_timeout(e)
-                                 else ERROR_CLASS_ACCOUNT_STATE
-                                 if is_account_state(self.provider_name, str(e))
-                                 else ERROR_CLASS_API_ERROR),
-                    error_reason=(None if is_client_timeout(e)
+                    error_class=(finish_error_class(e)
+                                 or (ERROR_CLASS_TIMEOUT if is_client_timeout(e)
+                                     else ERROR_CLASS_ACCOUNT_STATE
+                                     if is_account_state(self.provider_name, str(e))
+                                     else ERROR_CLASS_API_ERROR)),
+                    error_reason=(None if is_client_timeout(e) or finish_error_class(e)
                                   else account_state_reason(self.provider_name, str(e))),
-                    metadata={"attempt": attempt},
+                    metadata={**getattr(e, "metadata", {}), "attempt": attempt,
+                              **({"identity_leg": "decision"}
+                                 if isinstance(e, IdentityMismatch) else {}),
+                              **({"first_parse_error": first_parse_error,
+                                  "parse_retry": "cut_at_deadline"}
+                                 if first_parse_error and isinstance(e, TickDeadlineExceeded)
+                                 else {})},
                 )
 
             last_raw = raw
@@ -394,11 +664,35 @@ class BaseAdapter(ABC):
             except ValueError as e:
                 last_error = str(e)
                 if attempt < _MAX_ATTEMPTS:
+                    left = self.remaining()
+                    if left is not None and left <= _RETRY_DELAY_SECONDS:
+                        # A parse retry starts only before D (tick ruling
+                        # section 1.5 item 3); the record keeps the parse
+                        # failure and that the retry was not started.
+                        latency = time.perf_counter() - start
+                        logger.error("%s parse failure on attempt %d; retry not started: "
+                                     "the decision deadline is %.0fs away",
+                                     self.provider_name, attempt, max(left, 0.0))
+                        return DecisionResult(
+                            provider=self.provider_name,
+                            model_id_configured=self.model,
+                            model_id_returned=self.model,
+                            decisions=[],
+                            overall_reasoning="",
+                            raw_response=raw,
+                            latency_seconds=latency,
+                            success=False,
+                            error=last_error,
+                            error_class=ERROR_CLASS_PARSE_FAILURE,
+                            metadata={**last_metadata, "attempt": attempt,
+                                      "parse_retry": "not_started_deadline"},
+                        )
                     logger.warning(
                         "%s parse failure on attempt %d/%d: %s — retrying in %ds",
                         self.provider_name, attempt, _MAX_ATTEMPTS, e,
                         _RETRY_DELAY_SECONDS,
                     )
+                    first_parse_error = last_error
                     time.sleep(_RETRY_DELAY_SECONDS)
                     continue
                 latency = time.perf_counter() - start

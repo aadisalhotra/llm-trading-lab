@@ -39,6 +39,8 @@ from typing import Any, Callable, Iterable
 import numpy as np
 
 from ..config_loader import (
+    active_model_keys,
+    public_date_floor,
     DATA_DIR,
     PERFORMANCE_DIR,
     TRADES_DIR,
@@ -116,7 +118,7 @@ _ACTION_CODE = {"BUY": 0, "SELL": 1, "HOLD": 2}
 
 def get_model_keys(settings: dict[str, Any] | None = None) -> list[str]:
     settings = settings or load_settings()
-    return [k for k, cfg in settings["models"].items() if cfg.get("enabled", True)]
+    return active_model_keys(settings)
 
 
 def _parse_ts(ts: str) -> datetime | None:
@@ -1878,11 +1880,23 @@ def compute_all_research_metrics(
     with_regime: bool = True,
     n_permutations: int = 500,
     n_resamples: int = DEFAULT_N_RESAMPLES,
+    model_keys: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Compute all six RQ metrics + the BH-FDR family. One regime fetch."""
+    """Compute all six RQ metrics + the BH-FDR family. One regime fetch.
+
+    `model_keys` given (a published report): those books only, each from its
+    first public date (config_loader.public_date_floor; hub H-OPS-44), so a
+    shakedown never reaches a public surface. None: every active book, all
+    records (the research CLI)."""
     settings = settings or load_settings()
-    model_keys = get_model_keys(settings)
-    all_records = {k: load_decision_records(k) for k in model_keys}
+    if model_keys is None:
+        model_keys = get_model_keys(settings)
+        all_records = {k: load_decision_records(k) for k in model_keys}
+    else:
+        floors = {k: public_date_floor(k, settings) for k in model_keys}
+        all_records = {k: [r for r in load_decision_records(k)
+                           if not floors[k] or r.get("date", "") >= floors[k]]
+                       for k in model_keys}
     dates = _collect_dates(all_records)
     regime_map, regime_summary = _build_regime_map(dates, with_regime)
 

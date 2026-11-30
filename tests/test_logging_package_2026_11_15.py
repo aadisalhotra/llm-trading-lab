@@ -457,3 +457,31 @@ def test_each_annotation_binds_to_the_unchanged_source_line():
         assert "read timeout=120" in rec["api_error"]
         assert "api_error_class" not in rec
         assert a["completeness_denominator_change"] == 0
+
+
+def test_gemini_usage_counts_reach_the_record(tmp_path, monkeypatch):
+    """H-OPS-45: the adapter's total/prompt/candidates counts and the screening
+    call's reasoning count are written to the decision record, None when absent."""
+    monkeypatch.setattr(decision_log, "TRADES_DIR", tmp_path)
+    decision_log.log_decision_run(
+        model_key="grok", run_date=datetime(2026, 12, 1, 14, 35),
+        decision_result=_result(metadata={"thoughts_tokens": None, "total_token_count": 4100,
+                                          "prompt_token_count": 1000,
+                                          "candidates_token_count": 100}),
+        accepted_decisions=[], violations=[], execution_results=[],
+        portfolio_snapshot_after={}, prompt_version="v4", data_inputs_hash="h",
+        execution_mode="paper", inception_date="2026-12-01",
+        screening_metadata={"thoughts_tokens": 0, "total_token_count": 900,
+                            "prompt_token_count": 800, "candidates_token_count": 100})
+    (line,) = (tmp_path / "grok_2026-12.jsonl").read_text(encoding="utf-8").splitlines()
+    rec = json.loads(line)
+    assert rec["thoughts_tokens"] is None
+    assert (rec["total_token_count"], rec["prompt_token_count"], rec["candidates_token_count"]) \
+        == (4100, 1000, 100)
+    assert rec["screening_thoughts_tokens"] == 0 and rec["screening_total_token_count"] == 900
+    assert rec["screening_prompt_token_count"] == 800
+    assert rec["screening_candidates_token_count"] == 100
+    empty = _write(tmp_path, monkeypatch, _result())
+    for k in ("total_token_count", "prompt_token_count", "candidates_token_count",
+              "screening_thoughts_tokens", "screening_total_token_count"):
+        assert k in empty and empty[k] is None
