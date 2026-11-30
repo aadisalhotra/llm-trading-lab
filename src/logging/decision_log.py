@@ -167,6 +167,14 @@ def log_decision_run(
         "response_model_named": md.get("model_named"),
         "identity_leg": md.get("identity_leg"),
         "thoughts_tokens": md.get("thoughts_tokens"),
+        # Gemini's usage counts as reported, None when absent (hub H-OPS-45;
+        # grok_cap_and_argon_reasoning_ruling_2026-11-27.md section 2 item 4):
+        # reasoning = total - prompt - candidates when thoughts_tokens is
+        # missing. Null on other providers. Absent keys = a row from before
+        # 2026-11-30.
+        "total_token_count": md.get("total_token_count"),
+        "prompt_token_count": md.get("prompt_token_count"),
+        "candidates_token_count": md.get("candidates_token_count"),
         # Provider-substitution telemetry (added 2026-09-09, DeepSeek today).
         # model_id_returned is only the alias echo, so it cannot see a provider
         # swapping the model BEHIND a constant alias — the 2026-09-10T04:00Z
@@ -280,6 +288,13 @@ def log_decision_run(
         "screening_system_fingerprint": (screening_metadata or {}).get("system_fingerprint"),
         "screening_model_version_raw": (screening_metadata or {}).get("model_version_raw"),
         "screening_finish_reason": (screening_metadata or {}).get("finish_reason"),
+        # The screening call's reasoning count and, on Gemini, its usage
+        # counts (H-OPS-45): the 12-04 recomputation covers screening calls,
+        # where 193 of Argon's 242 unknown counts fell in calibration.
+        "screening_thoughts_tokens": (screening_metadata or {}).get("thoughts_tokens"),
+        "screening_total_token_count": (screening_metadata or {}).get("total_token_count"),
+        "screening_prompt_token_count": (screening_metadata or {}).get("prompt_token_count"),
+        "screening_candidates_token_count": (screening_metadata or {}).get("candidates_token_count"),
         # Rolling memory impact — True when the model's reasoning on this
         # tick explicitly cites a prior decision ("already positioned",
         # "previously exited", etc.). Drives the monthly report's memory
