@@ -27,11 +27,11 @@ REFRESHED_ARMS: dict[str, dict[str, str]] = {
 }
 # Reasoning counts against max_completion_tokens (probe: a 64-token cap ended
 # on "length" with 64 reasoning tokens). Calibration runs at the provider
-# maximum, 128,000 output tokens (model page saved 2026-11-21); the frozen cap,
-# 16,384 plus the measured allowance, replaces it before the first validated
-# session. Non-streaming: the request shape changes only if the allowance
+# maximum, 128,000 output tokens (model page saved 2026-11-21). The frozen cap
+# replaced it (hub H-OPS-47; calibration_outcomes_record_2026-11-26.md section 3): R 232, allowance
+# 4,096 (the floor), rung 1, cap 20,480. Non-streaming: the request shape changes only if the allowance
 # ladder reaches rung 3 (reasoning_allowance_limit_ruling.md).
-REFRESHED_MAX_COMPLETION_TOKENS = 128_000
+REFRESHED_MAX_COMPLETION_TOKENS = 20_480
 # The response model names each refreshed arm accepts
 # (xai_probe_followup_ruling_2026-11-22.md section 2): the configured
 # identifier, plus any build string the provider returns for it once recorded
@@ -70,7 +70,11 @@ class OpenAIAdapter(BaseAdapter):
         if not api_key:
             raise RuntimeError("OPENAI_API_KEY not set")
 
-        client = OpenAI(api_key=api_key, timeout=self.transport_timeout(_base.API_CALL_TIMEOUT_SECONDS))
+        # max_retries=0: the SDK default (2) retries on its own, against the
+        # registered no-retry policy (calibration_outcomes_record_2026-11-26.md
+        # section 5; hub H-OPS-46). One call is one request.
+        client = OpenAI(api_key=api_key, timeout=self.transport_timeout(_base.API_CALL_TIMEOUT_SECONDS),
+                        max_retries=0)
 
         # Build user content. With images, content becomes a list of typed
         # blocks (text + image_url). Without images, we keep the simple

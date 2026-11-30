@@ -30,9 +30,10 @@ REFRESHED_ARMS: dict[str, dict[str, str]] = {
 # these models (adapter probe 2026-11-21: a 64-token cap ended on max_tokens
 # with 64 thinking tokens). Section 5 item 1 runs the calibration with the cap
 # at the provider maximum, 128,000 for both identifiers (Models API,
-# 2026-11-21); the frozen cap, 16,384 plus the measured allowance, replaces
-# this value before the first validated session.
-REFRESHED_MAX_TOKENS = 128_000
+# 2026-11-21). The frozen cap replaced it (hub H-OPS-47; calibration_outcomes_record_2026-11-26.md section 3):
+# R 537 (Sonnet) and 649 (Opus), allowance 4,096 (the floor), rung 1, cap
+# 16,384 + 4,096 = 20,480 for both.
+REFRESHED_MAX_TOKENS = 20_480
 # The response model names each refreshed arm accepts
 # (xai_probe_followup_ruling_2026-11-22.md section 2): the configured
 # identifier, plus any build string the provider returns for it once recorded
@@ -143,7 +144,12 @@ class AnthropicAdapter(BaseAdapter):
         if not api_key:
             raise RuntimeError("ANTHROPIC_API_KEY not set")
 
-        client = anthropic.Anthropic(api_key=api_key, timeout=API_CALL_TIMEOUT_SECONDS)
+        # max_retries=0: the SDK's default (2) retries connection errors, 408,
+        # 409, 429 and 5xx on its own, against the registered no-retry policy
+        # (calibration_outcomes_record_2026-11-26.md section 5; hub H-OPS-46).
+        # One call is one request; a failure is a failed decision.
+        client = anthropic.Anthropic(api_key=api_key, timeout=API_CALL_TIMEOUT_SECONDS,
+                                     max_retries=0)
 
         # Build content blocks. If images are present, send them BEFORE the
         # text so the model has chart context loaded when it reads the

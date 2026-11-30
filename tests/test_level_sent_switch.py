@@ -81,7 +81,7 @@ def test_astra(monkeypatch, sent):
     a = get_adapter("openai", "gpt-6-astra")
     a.level_sent = sent
     a.generate_decision("S", "U")
-    assert ("reasoning_effort" in seen[0]) is sent and seen[0]["max_completion_tokens"] == 128_000
+    assert ("reasoning_effort" in seen[0]) is sent and seen[0]["max_completion_tokens"] == 20_480
 
 
 @pytest.mark.parametrize("sent", [True, False])
@@ -112,4 +112,4 @@ def test_argon(monkeypatch, sent):
     a = get_adapter("google", "gemini-4-argon")
     a.level_sent = sent
     a.generate_decision("S", "U")
-    assert (seen[0].thinking_config is not None) is sent and seen[0].max_output_tokens == 32768
+    assert (seen[0].thinking_config is not None) is sent and seen[0].max_output_tokens == 20_480

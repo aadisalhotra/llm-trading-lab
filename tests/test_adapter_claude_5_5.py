@@ -113,7 +113,7 @@ def fake(monkeypatch):
 def test_the_levels_are_the_ruled_defaults():
     assert aa.REFRESHED_ARMS == {"claude-sonnet-5-5": {"effort": "high"},
                                  "claude-opus-5-5": {"effort": "medium"}}
-    assert aa.REFRESHED_MAX_TOKENS == 128_000
+    assert aa.REFRESHED_MAX_TOKENS == 20_480
 
 
 @pytest.mark.parametrize("model,effort", [("claude-sonnet-5-5", "high"),
@@ -124,7 +124,7 @@ def test_refreshed_arm_request(fake, model, effort):
     assert r.success and r.model_id_returned == model
     ((kind, kw),) = rec.calls
     assert kind == "stream"
-    assert kw["model"] == model and kw["max_tokens"] == 128_000 and kw["system"] == "SYS"
+    assert kw["model"] == model and kw["max_tokens"] == 20_480 and kw["system"] == "SYS"
     assert kw["thinking"] == {"type": "adaptive"}
     assert kw["output_config"] == {"effort": effort}
     assert set(kw) == {"model", "max_tokens", "system", "messages", "thinking", "output_config",
@@ -136,7 +136,7 @@ def test_refreshed_arm_request(fake, model, effort):
         assert absent not in kw
     md = r.metadata
     assert md["thoughts_tokens"] == 1234 and md["reasoning_effort_sent"] == effort
-    assert md["max_tokens_sent"] == 128_000 and md["finish_reason"] == "end_turn"
+    assert md["max_tokens_sent"] == 20_480 and md["finish_reason"] == "end_turn"
 
 
 @pytest.mark.parametrize("model", ["claude-sonnet-4-6", "claude-opus-4-6"])
