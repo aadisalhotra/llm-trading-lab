@@ -34,7 +34,7 @@ OK = {"pandas", "pandas_market_calendars", "numpy", "pytz", "dateutil", "exchang
       "tzdata", "six", "korean_lunar_calendar", "pyluach", "toolz", "src", "scripts"}
 def imp(name, globals=None, locals=None, fromlist=(), level=0):
     top = name.split(".")[0]
-    if level == 0 and (name.startswith("src.data") or (top not in OK and top not in sys.stdlib_module_names)):
+    if level == 0 and (name.startswith("src.data") or (top not in OK and top not in sys.stdlib_module_names and not top.startswith("_sysconfigdata"))):
         raise ImportError(f"refused in the gate environment: {name}")
     return real(name, globals, locals, fromlist, level)
 builtins.__import__ = imp
