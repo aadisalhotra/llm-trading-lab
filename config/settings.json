@@ -3,9 +3,9 @@
   "mode": "broker_paper",
   "phase": "Phase A - Paper Trading",
   "experiment_start_date": "2026-04-09",
-  "experiment_end_date": "2027-12-01",
-  "phase_a_end_date": "2026-11-30",
-  "phase_b_start_date": "2026-12-01",
+  "experiment_end_date": "2028-01-03",
+  "phase_a_end_date": "2026-12-31",
+  "phase_b_start_date": "2027-01-04",
   "starting_capital": {
     "_note": "Per-book starting capital, by execution mode. Read ONLY through config_loader.starting_capital(), which raises PendingCapitalError for any mode listed in _pending_confirmation. broker_paper and live were CONFIRMED by the hub on 2026-09-11 at 2000 USD per book (BOOK_CAPITAL_PHASE_B) and _pending_confirmation is now empty. The two live-path modes carry the same figure deliberately: The validation month (November 2026; October before the 2026-09-30 boundary move) validates the live configuration in the venue's broker-paper mode, so a broker-paper book that sized differently from its live self would not be validating the configuration that runs.",
     "_pending_confirmation": [],
