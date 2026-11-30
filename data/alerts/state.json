@@ -41,13 +41,33 @@
   },
   "daily": {
     "date": "2026-11-30",
-    "sent_count": 1,
+    "sent_count": 2,
     "dedup_keys": [
-      "macro_event:Geopolitical shock"
+      "macro_event:Geopolitical shock",
+      "state_cash:gpt",
+      "budget:critical"
     ],
     "overflow": [],
-    "continuing": [],
-    "digest_sent": false,
+    "continuing": [
+      {
+        "kind": "state_anomaly",
+        "severity": "WARN",
+        "title": "State anomaly (cash): GPT-5.4",
+        "body": "GPT-5.4 has negative cash of $-0.29, explained by recorded fill slippage of $0.29.",
+        "context": {
+          "model": "gpt",
+          "models": [
+            "GPT-5.4"
+          ],
+          "numbers": {
+            "Cash": "$-0.29"
+          }
+        },
+        "fired_at_et": "2026-11-30 17:07 ET",
+        "timestamp": "2026-11-30T22:07:53.061389+00:00"
+      }
+    ],
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "macro_event",
@@ -64,6 +84,21 @@
         },
         "disposition": "sent",
         "dispatch_id": "d75d6424a4ab"
+      },
+      {
+        "kind": "state_anomaly",
+        "severity": "WARN",
+        "title": "State anomaly (cash): GPT-5.4",
+        "timestamp": "2026-11-30T22:07:53.061389+00:00",
+        "disposition": "continuing"
+      },
+      {
+        "kind": "budget",
+        "severity": "CRITICAL",
+        "title": "Monthly API budget exceeded",
+        "timestamp": "2026-11-30T22:07:58.188451+00:00",
+        "disposition": "sent",
+        "dispatch_id": "97716b37d87c"
       }
     ]
   },
