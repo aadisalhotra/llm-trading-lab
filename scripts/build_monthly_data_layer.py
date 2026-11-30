@@ -41,7 +41,7 @@ import os
 import subprocess
 import sys
 from collections import OrderedDict, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 
@@ -68,7 +68,6 @@ from src.analytics.research_metrics import (  # noqa: E402
     compute_rq4,
     compute_rq5,
     compute_rq6,
-    get_model_keys,
     load_decision_records,
 )
 from src.analytics.short_metrics import (  # noqa: E402
@@ -88,6 +87,8 @@ from src.config_loader import (  # noqa: E402
     TRADES_DIR,
     configure_logging,
     load_settings,
+    public_date_floor,
+    window_public_keys,
 )
 from src.portfolio.portfolio import Portfolio  # noqa: E402
 from src.reports.cash_defect_flag import window_flags  # noqa: E402
@@ -967,6 +968,7 @@ def _data_integrity(model_keys, win_start, win_end, settings, ledger):
 
     for key in model_keys:
         fp = TRADES_DIR / f"{key}_{month_tag}.jsonl"
+        floor = public_date_floor(key, settings)   # shakedown rows are not published
         n = succ = fail = 0
         if fp.exists():
             with open(fp, "r", encoding="utf-8") as f:
@@ -978,7 +980,7 @@ def _data_integrity(model_keys, win_start, win_end, settings, ledger):
                         r = json.loads(line)
                     except json.JSONDecodeError:
                         continue
-                    if not _inwin(r.get("date", "")):
+                    if not _inwin(r.get("date", "")) or (floor and r.get("date", "") < floor):
                         continue
                     # G-COMPLETE is a model-call population: an administrative
                     # row records no call (eod_stop_record_and_evaluation_ruling
@@ -1232,6 +1234,7 @@ def _pinned_snapshots(model_keys, win_start, win_end, settings):
     out = {}
     for key in model_keys:
         fp = TRADES_DIR / f"{key}_{month_tag}.jsonl"
+        floor = public_date_floor(key, settings)   # shakedown rows are not published
         seen = OrderedDict()  # snapshot id -> [first_date, last_date, count]
         if fp.exists():
             with open(fp, "r", encoding="utf-8") as f:
@@ -1244,6 +1247,8 @@ def _pinned_snapshots(model_keys, win_start, win_end, settings):
                     except json.JSONDecodeError:
                         continue
                     if not (_inwin(r.get("date", "")) and r.get("api_success")):
+                        continue
+                    if floor and r.get("date", "") < floor:
                         continue
                     if is_administrative_row(r):   # "n/a" is no identifier echo
                         continue
@@ -2095,7 +2100,13 @@ def _derive_regime_label(month: str, win_start: str, records_by_model: dict,
 
 def build(month: str) -> dict:
     settings = load_settings()
-    model_keys = get_model_keys(settings)
+    import calendar as _cal
+    _yy, _mm = (int(x) for x in month.split("-"))
+    # Public books only, as of the month's last close (hub H-OPS-44: the
+    # shakedown exclusion binds builder payloads). A book public later in the
+    # month shows from its public date: its earlier rows are dropped below.
+    model_keys = window_public_keys(settings, date(_yy, _mm, _cal.monthrange(_yy, _mm)[1]))
+    public_floor = {k: public_date_floor(k, settings) for k in model_keys}
     risk_free_rate = settings.get("risk_free_rate")  # annualized; None => Sharpe stays null
 
     # Phase-A integrity ledger (carried facts). Loaded once at the top and reused
@@ -2119,7 +2130,8 @@ def build(month: str) -> dict:
     # later-month logs accrue. (Pre-window history is retained for cost-basis
     # replay; only post-month records are dropped.) Calendar-month windows are
     # unaffected — they already restrict to [win_start, win_end].
-    full_records = {k: [r for r in load_decision_records(k) if r.get("date", "") <= win_end]
+    full_records = {k: [r for r in load_decision_records(k) if r.get("date", "") <= win_end
+                        and (public_floor[k] is None or r.get("date", "") >= public_floor[k])]
                     for k in model_keys}
     may_records = {k: [r for r in full_records[k] if win_start <= r.get("date", "") <= win_end]
                    for k in model_keys}
@@ -2154,6 +2166,8 @@ def build(month: str) -> dict:
     leaderboard_rows = []
     for key in model_keys:
         series = _eod_series(key, cap=win_end)
+        if public_floor[key]:
+            series = [(d, v) for d, v in series if d >= public_floor[key]]
         if not series:
             perf[key] = None
             continue
