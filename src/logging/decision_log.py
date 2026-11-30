@@ -154,6 +154,18 @@ def log_decision_run(
         # thought tokens bill against the output cap, so together they make
         # a truncated response explainable from the log alone.
         "api_finish_reason": md.get("finish_reason"),
+        # The finish-reason rule and the decision deadline (refreshed arms;
+        # absent key = a row from before them, null = not under them):
+        # finish_class normal / truncated / refusal / abnormal; the D in force;
+        # where a deadline cut fell; what became of a parse retry.
+        "finish_class": md.get("finish_class"),
+        "tick_deadline_seconds": md.get("tick_deadline_seconds"),
+        "deadline_cut": md.get("deadline_cut"),
+        "parse_retry": md.get("parse_retry"),
+        # IDENTITY_MISMATCH (xai_probe_followup_ruling section 2): the model the
+        # response named, and the leg it was named on.
+        "response_model_named": md.get("model_named"),
+        "identity_leg": md.get("identity_leg"),
         "thoughts_tokens": md.get("thoughts_tokens"),
         # Provider-substitution telemetry (added 2026-09-09, DeepSeek today).
         # model_id_returned is only the alias echo, so it cannot see a provider
@@ -258,6 +270,16 @@ def log_decision_run(
         # directly retires that dependency for all records from here forward.
         # All five adapters already return input_tokens in call metadata.
         "screening_input_tokens": (screening_metadata or {}).get("input_tokens"),
+        # Screening-leg identity (hub H-OPS-12; lifecycle_and_identity_ruling
+        # section 2.3: the two fields on both legs). The model the screening
+        # response names; system_fingerprint where the provider sends one
+        # (OpenAI, xAI, DeepSeek; null for Anthropic, which exposes the model
+        # only, and Google, whose equivalent is model_version_raw); and the
+        # screening finish reason. Absent keys = a row from before 2026-11-22.
+        "screening_model_returned": (screening_metadata or {}).get("model_returned"),
+        "screening_system_fingerprint": (screening_metadata or {}).get("system_fingerprint"),
+        "screening_model_version_raw": (screening_metadata or {}).get("model_version_raw"),
+        "screening_finish_reason": (screening_metadata or {}).get("finish_reason"),
         # Rolling memory impact — True when the model's reasoning on this
         # tick explicitly cites a prior decision ("already positioned",
         # "previously exited", etc.). Drives the monthly report's memory

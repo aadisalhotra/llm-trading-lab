@@ -4,13 +4,92 @@ from __future__ import annotations
 import os
 from typing import Any
 
+import logging
+
 from ..analytics.cost_rates import compute_call_cost_usd
-from .base import API_CALL_TIMEOUT_SECONDS, BaseAdapter
+from . import base as _base
+from .base import (API_CALL_TIMEOUT_SECONDS, FINISH_ABNORMAL, FINISH_NORMAL, FINISH_REFUSAL,
+                   FINISH_TRUNCATED, BaseAdapter, raise_for_finish)
+
+logger = logging.getLogger("llmlab.adapters.gemini")
+
+# The refreshed confirmatory arm (cohort_refresh_ruling.md rev. 2, section 5).
+# gemini-4-argon's documented default thinking_level is MEDIUM (Google Cloud
+# thinking table, google_cloud_thinking.html saved 2026-11-21), sent
+# explicitly as thinking_level, never as a thinking budget (a budget returns
+# 400 on Gemini 4). Keyed by the exact identifier; gemini-3.1-pro-preview (the
+# Phase A snapshot) keeps its request byte for byte: no thinking_config.
+REFRESHED_ARMS: dict[str, dict[str, str]] = {
+    "gemini-4-argon": {"thinking_level": "MEDIUM"},
+}
+# Thinking counts against max_output_tokens on Argon (probe 2026-11-21: a
+# 64-token cap ended MAX_TOKENS with 61 thought tokens). The provider limit for
+# this request shape (non-streaming) is 32,768 (Models API outputTokenLimit;
+# release notes: 65,536 per streaming segment). Calibration runs at 32,768;
+# reasoning_allowance_limit_ruling.md then decides the cap: rung 1 or 2 keeps
+# this shape (L = 32,768, H = 16,384, so rung 1 needs R <= 8,192); rung 3 moves
+# to streaming under that ruling's section 3 conditions. The frozen cap
+# (hub H-OPS-47; calibration_outcomes_record_2026-11-26.md section 3;
+# grok_cap_and_argon_reasoning_ruling_2026-11-27.md section 2): R 858,
+# allowance 4,096 (the floor), rung 1, cap 20,480 within the 32,768 limit.
+REFRESHED_MAX_OUTPUT_TOKENS = 20_480
+# The finish-reason rule for Argon (send_omit_measure_and_finish_reason_ruling
+# section 3): STOP is the normal completion; MAX_TOKENS is a budget stop; a
+# blocked prompt (any block reason) and every content-rule stop are refusals;
+# every other value -- OTHER, LANGUAGE, NO_IMAGE, IMAGE_OTHER, the tool-call
+# stops and unknown ones included -- is ABNORMAL_FINISH. The content-rule stops
+# are the ruling's five plus the image siblings (hub H-OPS-14: the section 3.4
+# definition governs over its example list).
+# The response model names each refreshed arm accepts
+# (xai_probe_followup_ruling_2026-11-22.md section 2): the configured
+# identifier, plus any build string the provider returns for it once recorded
+# in calibration and the configuration verification. Listed by name, matched
+# exactly. Names are added only by hub ruling.
+ACCEPTED_NAMES: dict[str, tuple[str, ...]] = {
+    "gemini-4-argon": ("gemini-4-argon",),
+}
+REFUSAL_FINISH_REASONS = frozenset({"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII",
+                                    "RECITATION", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT",
+                                    "IMAGE_RECITATION"})
+
+
+def finish_class(finish_reason: str | None, blocked: bool) -> str:
+    if blocked or finish_reason in REFUSAL_FINISH_REASONS:
+        return FINISH_REFUSAL
+    if finish_reason == "STOP":
+        return FINISH_NORMAL
+    if finish_reason == "MAX_TOKENS":
+        return FINISH_TRUNCATED
+    return FINISH_ABNORMAL
+
+
+
+def reported_thoughts(usage: Any) -> int | None:
+    """usage_metadata.thoughts_token_count as reported: an int (0 included),
+    or None when usage or the field is missing (hub H-OPS-40: absent is not
+    zero). Argon's 242 calibration zeros could not be told from absent
+    because the old code wrote int(... or 0)."""
+    if usage is None:
+        return None
+    raw = getattr(usage, "thoughts_token_count", None)
+    return int(raw) if raw is not None else None
+
+def _reported_int(usage: Any, field: str) -> int | None:
+    """A usage_metadata count as reported: an int (0 included), or None."""
+    raw = getattr(usage, field, None) if usage is not None else None
+    return int(raw) if raw is not None else None
 
 
 class GeminiAdapter(BaseAdapter):
     provider_name = "google"
     supports_vision = True
+
+    @property
+    def refreshed(self) -> bool:
+        return self.model in REFRESHED_ARMS
+
+    def accepted_names(self) -> tuple[str, ...]:
+        return ACCEPTED_NAMES.get(self.model, ())
 
     def _call_api(
         self,
@@ -25,7 +104,9 @@ class GeminiAdapter(BaseAdapter):
         if not api_key:
             raise RuntimeError("GOOGLE_API_KEY not set")
 
-        client = genai.Client(api_key=api_key)
+        # No automatic retry at the client either (retry_options=None; H-OPS-46).
+        client = genai.Client(api_key=api_key,
+                              http_options=genai_types.HttpOptions(retry_options=None))
         config = genai_types.GenerateContentConfig(
             system_instruction=system_prompt,
             response_mime_type="application/json",
@@ -54,8 +135,12 @@ class GeminiAdapter(BaseAdapter):
             # metadata at all -- a stall, not a slow generation. HttpOptions
             # takes milliseconds; API_CALL_TIMEOUT_SECONDS is the shared
             # cross-adapter constant in seconds.
+            # retry_options=None, stated: google-genai retries only when it is
+            # set, and the registered policy is no automatic retry
+            # (calibration_outcomes_record_2026-11-26.md section 5; H-OPS-46).
             http_options=genai_types.HttpOptions(
                 timeout=API_CALL_TIMEOUT_SECONDS * 1000,
+                retry_options=None,
             ),
         )
 
@@ -72,6 +157,24 @@ class GeminiAdapter(BaseAdapter):
             contents = parts
         else:
             contents = user_prompt
+
+        refreshed = REFRESHED_ARMS.get(self.model)
+        if refreshed:
+            if self.temperature is not None:
+                # Nothing is sent to a refreshed arm until Research rules
+                # (hub 2026-11-21).
+                logger.warning("[%s] temperature %s not sent to a refreshed arm",
+                               self.model, self.temperature)
+            config = genai_types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                response_mime_type="application/json",
+                max_output_tokens=REFRESHED_MAX_OUTPUT_TOKENS,
+                thinking_config=(genai_types.ThinkingConfig(
+                    thinking_level=refreshed["thinking_level"]) if self.level_sent else None),
+                http_options=genai_types.HttpOptions(
+                    timeout=int(self.transport_timeout(_base.API_CALL_TIMEOUT_SECONDS) * 1000),
+                    retry_options=None),
+            )
 
         response = client.models.generate_content(
             model=self.model,
@@ -114,7 +217,16 @@ class GeminiAdapter(BaseAdapter):
             in_tok = int(getattr(usage, "prompt_token_count", 0) or 0)
             out_tok = int(getattr(usage, "candidates_token_count", 0) or 0)
         # Cost stays keyed on the configured id (unchanged) — pricing is out of scope.
-        cost = compute_call_cost_usd(self.model, in_tok, out_tok)
+        # On the refreshed arm thought tokens, billed as output but reported
+        # outside candidates_token_count, are priced too; the snapshot's cost
+        # line is left as it was.
+        thought_tok = int(getattr(usage, "thoughts_token_count", 0) or 0) if usage else 0
+        # What the provider REPORTED (hub H-OPS-40): an int, 0 included, or None
+        # when usage_metadata carries no thoughts_token_count. thought_tok above
+        # stays 0 for the cost line; the logged field must not turn absent into 0.
+        thoughts_reported = reported_thoughts(usage)
+        cost = compute_call_cost_usd(self.model, in_tok,
+                                     out_tok + (thought_tok if refreshed else 0))
         metadata: dict[str, Any] = {
             "input_tokens": in_tok,
             "output_tokens": out_tok,
@@ -137,9 +249,16 @@ class GeminiAdapter(BaseAdapter):
             if fr is not None:
                 metadata["finish_reason"] = getattr(fr, "name", str(fr))
         if usage:
-            thoughts = int(getattr(usage, "thoughts_token_count", 0) or 0)
-            if thoughts:
-                metadata["thoughts_tokens"] = thoughts
+            # Was: set only when non-zero, so a reported 0 logged as absent.
+            # Now the reported value, 0 included; None when the field is missing.
+            metadata["thoughts_tokens"] = thoughts_reported
+            # The total and the prompt count as reported (hub H-OPS-45;
+            # grok_cap_and_argon_reasoning_ruling_2026-11-27.md section 2 item
+            # 4): reasoning = total - prompt - candidates is then recoverable
+            # whether or not thoughts_token_count is present. None when absent.
+            metadata["total_token_count"] = _reported_int(usage, "total_token_count")
+            metadata["prompt_token_count"] = _reported_int(usage, "prompt_token_count")
+            metadata["candidates_token_count"] = _reported_int(usage, "candidates_token_count")
 
         # --- retention audit 2026-09-09 -------------------------------------
         # Gemini exposes no build fingerprint; model_version above is the
@@ -166,8 +285,25 @@ class GeminiAdapter(BaseAdapter):
         br = getattr(feedback, "block_reason", None) if feedback else None
         metadata["block_reason"] = getattr(br, "name", str(br)) if br is not None else None
         cached = getattr(usage, "cached_content_token_count", None) if usage else None
+        if refreshed:
+            metadata["thoughts_tokens"] = thoughts_reported
+            metadata["reasoning_effort_sent"] = (refreshed["thinking_level"]
+                                                 if self.level_sent else None)
+            metadata["max_tokens_sent"] = REFRESHED_MAX_OUTPUT_TOKENS
+            metadata["transport"] = "non-streaming"
         metadata["cache_hit_tokens"] = cached
         metadata["cache_miss_tokens"] = (
             max(0, in_tok - int(cached)) if cached is not None else None
         )
+        if refreshed:
+            # The raw model_version, never the configured id it falls back to.
+            self.check_identity(model_version_raw, metadata)
+            # The finish-reason rule, before any text leaves the adapter.
+            fr_name = metadata.get("finish_reason")
+            blocked = metadata.get("block_reason") is not None
+            fc = finish_class(fr_name, blocked)
+            metadata["finish_class"] = fc
+            raise_for_finish(fc, f"{fc} finish: finish_reason={fr_name} "
+                                 f"block_reason={metadata.get('block_reason')} model={returned_id}",
+                             metadata)
         return text, returned_id, metadata

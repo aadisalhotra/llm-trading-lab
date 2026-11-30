@@ -43,6 +43,8 @@ from zoneinfo import ZoneInfo
 EASTERN = ZoneInfo("America/New_York")
 
 from .adapters import get_adapter
+from .adapters.base import IdentityMismatch, identity_failure_result
+from .analytics.fingerprint_transitions import record_transitions as record_fingerprint_transitions
 from .alerts import scan_macro_events, send_alert, send_daily_summary, send_heartbeat
 from .alerts import preflight
 from .alerts.preflight import assert_configured as alert_preflight
@@ -56,6 +58,7 @@ from .config_loader import (
     load_env,
     load_settings,
     load_universe,
+    tick_deadline_seconds,
     universe_symbols,
     venue_book_keys,
 )
@@ -414,6 +417,8 @@ def run_one_model(
     marks_by_book: dict[str, dict[str, tuple[float, str]]] | None = None,
     eod_stops_suspended: str | None = None,
     prompt_frame: PromptFrame | None = None,
+    tick_deadline_at: float | None = None,
+    tick_deadline_s: float | None = None,
 ) -> dict[str, Any]:
     logger.info("=== Running model: %s (%s/%s) ===", model_key, cfg["provider"], cfg["model"])
     # The prompt builders see the prompt frame (daily history + today's partial
@@ -464,6 +469,10 @@ def run_one_model(
 
     snapshot_before = portfolio.snapshot(prices)
     adapter = get_adapter(cfg["provider"], cfg["model"])
+    # The decision deadline D (time.monotonic() instant). The adapter applies
+    # it to the refreshed arms only (H-OPS-00); the snapshots and DeepSeek are
+    # unchanged through December.
+    adapter.deadline_at = tick_deadline_at
     # data_inputs_hash: the sha256 of the frame the models see (daily history
     # ruling 3); the guard's intraday frame is hashed as execution_frame_hash.
     data_hash = (prompt_frame.data_inputs_hash if prompt_frame is not None
@@ -527,6 +536,7 @@ def run_one_model(
     shortlisted: list[str] = []
     screening_metadata: dict[str, Any] = {}
     _scr_latency: float | None = None
+    screen_identity: IdentityMismatch | None = None
     try:
         screening_raw, _scr_latency, screening_metadata = adapter.generate_raw(
             screening_sys, screening_user,
@@ -538,6 +548,12 @@ def run_one_model(
         logger.info("[%s] Screening shortlist (%d): %s",
                     model_key, len(shortlisted), ", ".join(shortlisted))
     except Exception as e:
+        if isinstance(e, IdentityMismatch):
+            # xai_probe_followup_ruling section 2: the screening response named
+            # another model, so this tick's decision for the arm has failed.
+            # No decision call is made; the row records the screening leg.
+            screen_identity = e
+            screening_metadata = {**e.metadata}
         logger.warning("[%s] Screening failed: %s — falling back to full universe", model_key, e)
         shortlisted = _universe_symbols()[:20]
 
@@ -592,7 +608,24 @@ def run_one_model(
     # Only send images to vision-capable models. Text-only adapters can
     # accept the kwarg but it's wasteful to base64-encode for nothing.
     images_for_call = images if (cfg.get("vision_capable", False) and adapter.supports_vision) else None
-    decision_result = adapter.generate_decision(system_prompt, user_prompt, images=images_for_call)
+    if screen_identity is not None:
+        decision_result = identity_failure_result(adapter, screen_identity, "screening")
+    else:
+        decision_result = adapter.generate_decision(system_prompt, user_prompt, images=images_for_call)
+    md = decision_result.metadata or {}
+    if md.get("identity_leg"):                       # set only on an IDENTITY_MISMATCH
+        send_alert("WARN", f"Candidate identity event: {model_key}",
+                   "A response named a model that is not on this arm's accepted list. The "
+                   "decision failed and was not executed (IDENTITY_MISMATCH, "
+                   "xai_probe_followup_ruling_2026-11-22.md section 2). Hub: rule on the name.",
+                   {"model": model_key, "configured": cfg["model"],
+                    "named": str(md.get("model_named")), "leg": md.get("identity_leg"),
+                    "cycle_id": executor.cycle_id},
+                   kind="identity_mismatch",
+                   dedup_key=f"identity_mismatch:{model_key}:{session_date_str}")
+    if getattr(adapter, "refreshed", False) and tick_deadline_at is not None:
+        decision_result.metadata = {**(decision_result.metadata or {}),
+                                    "tick_deadline_seconds": tick_deadline_s}
 
     # Call-input retention and response flags (logging class; 2026-11-21).
     # Written from the very objects just handed to the adapter, so the file
@@ -964,6 +997,10 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
         force = True
 
     pipeline_start = time.monotonic()
+    # The decision deadline D runs from here, the pipeline's own start after
+    # the runner's setup (calibration_contingencies_ruling section 3 item 1).
+    tick_deadline_s = None if is_eod else tick_deadline_seconds(settings)
+    tick_deadline_at = (pipeline_start + tick_deadline_s) if tick_deadline_s else None
     logger.info("==== Pipeline start: %s | mode=%s | session=%s | exec_mode=%s | phase=%s | force=%s | force_trade=%s ====",
                 run_date.strftime("%Y-%m-%d %H:%M ET"),
                 mode,
@@ -1311,6 +1348,8 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                 marks_by_book=marks_by_book,
                 eod_stops_suspended=eod_stops_suspended,
                 prompt_frame=prompt_frame,
+                tick_deadline_at=tick_deadline_at,
+                tick_deadline_s=tick_deadline_s,
             )
         except Exception as e:
             logger.exception("[%s] unhandled error: %s", model_key, e)
@@ -1371,6 +1410,18 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                       str(e), {"cycle_id": executor.cycle_id},
                       kind="gbook_reconciliation_error",
                       dedup_key=f"gbook_reconciliation_error:{executor.cycle_id}")
+
+    # Fingerprint transitions, every arm (fingerprint_rotation_ruling 2026-11-22;
+    # hub H-OPS-19). Derived from the rows just written; a stable field's
+    # transition in this cycle WARNs as a candidate identity event.
+    try:
+        record_fingerprint_transitions(executor.cycle_id, [mk for mk, _ in enabled_models],
+                                       run_date, alert=send_alert)
+    except Exception as e:
+        logger.exception("Fingerprint transition record failed: %s", e)
+        send_alert("WARN", "Fingerprint transition record failed", str(e),
+                   {"cycle_id": executor.cycle_id}, kind="fingerprint_transition_error",
+                   dedup_key=f"fingerprint_transition_error:{run_date.strftime('%Y-%m-%d')}")
 
     # The standing intended-vs-expressed descriptor (ruling 5.4). Recomputed
     # from the decision logs every cycle, so it is current whenever the run ends.
