@@ -40,12 +40,12 @@
     ]
   },
   "daily": {
-    "date": "2026-11-30",
+    "date": "2026-12-01",
     "sent_count": 2,
     "dedup_keys": [
-      "macro_event:Geopolitical shock",
       "state_cash:gpt",
-      "budget:critical"
+      "news:META:2597631f0b",
+      "news:COP:3fd0fab1d4"
     ],
     "overflow": [],
     "continuing": [
@@ -63,42 +63,34 @@
             "Cash": "$-0.29"
           }
         },
-        "fired_at_et": "2026-11-30 17:07 ET",
-        "timestamp": "2026-11-30T22:07:53.061389+00:00"
+        "fired_at_et": "2026-12-01 17:07 ET",
+        "timestamp": "2026-12-01T22:07:50.871066+00:00"
       }
     ],
     "digest_sent": true,
     "fired_log": [
       {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-11-30T18:33:30.446110+00:00",
-        "trigger": {
-          "headline": "OPEC, Allies Extend Oil Output Review to 2027 Amid Disputes, War Uncertainty - WSJ",
-          "source": "The Wall Street Journal",
-          "headline_time": "2026-11-29T17:58:00Z",
-          "category": "Geopolitical shock",
-          "matched_term": "War",
-          "score": -0.7783
-        },
-        "disposition": "sent",
-        "dispatch_id": "d75d6424a4ab"
-      },
-      {
         "kind": "state_anomaly",
         "severity": "WARN",
         "title": "State anomaly (cash): GPT-5.4",
-        "timestamp": "2026-11-30T22:07:53.061389+00:00",
+        "timestamp": "2026-12-01T22:07:50.871066+00:00",
         "disposition": "continuing"
       },
       {
-        "kind": "budget",
-        "severity": "CRITICAL",
-        "title": "Monthly API budget exceeded",
-        "timestamp": "2026-11-30T22:07:58.188451+00:00",
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on META (held by 8)",
+        "timestamp": "2026-12-01T22:07:51.270880+00:00",
         "disposition": "sent",
-        "dispatch_id": "97716b37d87c"
+        "dispatch_id": "622aff85b142"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on COP (held by 5)",
+        "timestamp": "2026-12-01T22:07:51.272306+00:00",
+        "disposition": "sent",
+        "dispatch_id": "f6b9607d7fd9"
       }
     ]
   },
