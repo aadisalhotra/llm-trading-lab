@@ -265,6 +265,35 @@
       "commit": "e66710302 + 2cb205646",
       "changes_that_affect_fills": "A full exit (target 0) on the simulator path (_execute_one SELL and COVER) now books the exact holding instead of a 4-dp re-derivation that could fall 0.0001 short. The simulator applies no venue minimum to sells (unchanged), so a pre-existing sub-$1 remainder also exits in full on a target-0 SELL. Partial sells and BUYs are unchanged.",
       "cross_ref": "operational_events.2026-11[full_quantity_exits_executor_change_2026_11_10]"
+    },
+
+    "sdk_automatic_retries_off_2026_12_01": {
+      "date": "2026-11-30",
+      "first_effective_cycle": "20261201T143319Z, the 09:33 ET slot of 2026-12-01 (the first tick of 2026-12-01; tick commit 3cde50bd5). No tick ran between the landing and it.",
+      "type": "regime_boundary",
+      "series": "every pilot series of failures, timeouts, latency and completeness, every arm, the snapshots included",
+      "authority": {
+        "ruling": {
+          "path": "docs/ops/research_rulings/h_res_24_rulings_2026-11-30.md",
+          "sha256": "6a1bdf6b906be26442148b2b87220d9e34d1f923962f8ac3baa13b24d47756bf",
+          "bytes": 10275,
+          "section": "§1 Automatic retries switched off: a regime event for the pilot series"
+        },
+        "hub": "H-OPS-60 (2026-12-01): one ledger entry, by surgical insertion, recording automatic retries off from the first tick of 2026-12-01 as a regime boundary for the pilot's failure, latency and completeness series. The change itself: H-OPS-46 and H-OPS-47, applying calibration_outcomes_record_2026-11-26.md section 5."
+      },
+      "commit": "5ef0b2a6d, landed on main in a68a78142 (2026-11-30, after the end-of-day tick)",
+      "change": "No arm's SDK retries automatically. anthropic.Anthropic and OpenAI clients are built with max_retries=0 (the SDK default of 2 had sent up to 3 requests on a connection error or 5xx); Gemini states retry_options=None on the client and on both request configs. Request bodies are unchanged. tests/test_no_automatic_retry.py pins one request per call for all 11 configured identifiers.",
+      "affected": {
+        "retried_before": [
+          "claude-sonnet-4-6",
+          "claude-opus-4-6",
+          "gpt-5.4-2026-03-05"
+        ],
+        "never_retried": "The other three pilot arms (Gemini, Grok, DeepSeek). The boundary marks no change in their behaviour and is recorded for them only for completeness (ruling §1 item 2)."
+      },
+      "analysis_rule": "Failure counts of the three retried arms may step up at the boundary, because failures the SDK used to absorb are now recorded. Analyses of these series are split at the boundary and never pooled across it (ruling §1 item 1).",
+      "pilot_disclosure": "The pilot disclosure's end date moves to the first tick of 2026-12-01, not the handover (ruling §1 item 3; supersedes Research 2026-11-28).",
+      "cross_ref": "Gemini reasoning-count split at 2026-12-01: ruling §2 (0ddabed9b)."
     }
   },
 
