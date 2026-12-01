@@ -485,9 +485,6 @@ body {
   gap: 4px;
   min-width: 0;       /* allow shrinking inside grid */
 }
-.hero-mini-card.cohort-expansion {
-  border-left: 2px solid var(--accent-dim);
-}
 .hero-mini-card.cohort-benchmark {
   border-left: 2px dashed var(--m-spy);
   opacity: 0.85;
@@ -746,33 +743,49 @@ body {
   letter-spacing: 1.5px;
 }
 
-/* ===== Cohort badges ===== */
-.cohort-badge {
+/* ===== Role badges (December_dark_theme_tokens.md section 4) =====
+   Every badge comes from the role map in app.js only. */
+.role-badge {
   display: inline-block;
-  padding: 1px 6px;
   margin-left: 6px;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  border-radius: 0;
+  padding: 3px 7px;
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  border-radius: 2px;
   vertical-align: 1px;
 }
-.cohort-badge.cohort-core {
-  background: transparent;
-  color: var(--text-dim);
-  border: 1px solid var(--border-bright);
+.role-badge.role-target      { background: #10261C; color: #81D3AD; }
+.role-badge.role-fallback    { background: #141A24; color: #A3ACBB; border: 1px solid #2A3344; }
+.role-badge.role-exploratory { background: #2A1E0B; color: #F0BC6E; }
+.role-badge.role-bench       { background: #DAD9E2; color: #05070B; }
+
+/* ===== December banner (tokens section 5) ===== */
+.december-banner {
+  background: #1A140A;
+  border-left: 3px solid #C99A55;
+  padding: 14px 20px;
+  margin: 0 0 14px;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #D9D3C4;
 }
-.cohort-badge.cohort-exp {
-  background: var(--accent-glow);
-  color: var(--accent-bright);
-  border: 1px solid var(--accent-dim);
-  text-shadow: 0 0 6px var(--accent-glow);
+.december-banner[hidden] { display: none; }
+.december-banner-lead {
+  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #F0BC6E;
 }
-.cohort-badge.cohort-bench {
-  background: rgba(154, 164, 184, 0.10);
-  color: var(--text-dim);
-  border: 1px solid var(--text-dim);
-}
+
+/* Reports-archive notice list */
+.notice-list { margin: 4px 0 4px 18px; padding: 0; }
+.notice-list li { margin: 2px 0; }
 /* ===== Per-model portfolio panels ===== */
 .portfolios-panel { margin-bottom: 12px; }
 .portfolio-grid {
@@ -788,9 +801,6 @@ body {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   padding: 12px 14px;
-}
-.portfolio-card.cohort-expansion {
-  border-left: 2px solid var(--accent-dim);
 }
 .portfolio-card .card-header {
   display: flex;
@@ -850,13 +860,6 @@ body {
   border-radius: 0;
   vertical-align: 1px;
 }
-/* Subtle visual differentiation for expansion-cohort rows/cards */
-.leaderboard tr.cohort-expansion td {
-  border-left: 1px dotted var(--accent-dim);
-}
-.leaderboard tr.cohort-expansion td:first-child {
-  border-left: 2px solid var(--accent-dim);
-}
 
 /* Benchmark row — neutral gray, dotted top separator from competing models,
    no hover highlight (it's not a competing entry, it's a reference line) */
@@ -876,15 +879,6 @@ body {
 }
 .leaderboard tr.cohort-benchmark:hover td {
   background: rgba(154, 164, 184, 0.06);
-}
-.portfolio-card.cohort-expansion {
-  border-left: 2px solid var(--accent-dim);
-}
-.mini-chart-card.cohort-expansion {
-  border-left: 2px solid var(--accent-dim);
-}
-.version-item.cohort-expansion .k {
-  color: var(--accent-bright);
 }
 
 /* ===== Consensus Picks panel ===== */
@@ -1282,7 +1276,6 @@ body {
 .cost-table .model-name { color: var(--text-bright); font-weight: 700; }
 .cost-table tr.profitable .net-cell { color: var(--green); font-weight: 700; }
 .cost-table tr.unprofitable .net-cell { color: var(--red); font-weight: 700; }
-.cost-table tr.cohort-expansion td:first-child { border-left: 2px solid var(--accent-dim); }
 
 /* ROI vs cost mini bar — two stacked tiny bars per row showing
    gross P&L $ vs total API cost $. Green outline if P&L exceeds cost. */

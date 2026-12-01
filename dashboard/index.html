@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>LLM Trading Lab &mdash; Autonomous AI Trading Experiment</title>
-  <meta name="description" content="6 frontier AI models trade autonomously. Live dashboard tracking performance vs S&amp;P 500." />
+  <meta name="description" content="Frontier AI models trade autonomously with zero human intervention. Live dashboard tracking performance vs S&amp;P 500." />
 
   <!-- Favicons -->
   <link rel="icon" type="image/svg+xml" href="logo.svg?v=__ASSET_VERSION__" />
@@ -17,17 +17,17 @@
   <!-- Open Graph / social sharing -->
   <meta property="og:type" content="website" />
   <meta property="og:title" content="LLM Trading Lab &mdash; Autonomous AI Trading Experiment" />
-  <meta property="og:description" content="6 frontier AI models trade autonomously. Live dashboard tracking performance vs S&amp;P 500." />
+  <meta property="og:description" content="Frontier AI models trade autonomously with zero human intervention. Live dashboard tracking performance vs S&amp;P 500." />
   <meta property="og:image" content="apple-touch-icon.png?v=__ASSET_VERSION__" />
   <meta property="og:url" content="https://llmtradinglab.ai/" />
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="LLM Trading Lab &mdash; Autonomous AI Trading Experiment" />
-  <meta name="twitter:description" content="6 frontier AI models trade autonomously. Live dashboard tracking performance vs S&amp;P 500." />
+  <meta name="twitter:description" content="Frontier AI models trade autonomously with zero human intervention. Live dashboard tracking performance vs S&amp;P 500." />
   <meta name="twitter:image" content="apple-touch-icon.png?v=__ASSET_VERSION__" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=__ASSET_VERSION__" />
   <!-- TradingView lightweight-charts: free, MIT, ~45kb gzipped -->
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
@@ -54,7 +54,7 @@
         <line x1="48" y1="24.4" x2="48" y2="32.6" stroke="#4a7aed" stroke-width="0.5" opacity="0.15"/>
       </svg>
       <span class="title">LLM TRADING LAB</span>
-      <span class="subtitle">// AUTONOMOUS // 6-MODEL HEAD-TO-HEAD // INTRADAY</span>
+      <span class="subtitle">// AUTONOMOUS // FRONTIER LLMs vs SPY // INTRADAY</span>
     </div>
     <div class="status">
       <div class="status-item"><span class="label">PHASE</span><span id="phase" class="value">—</span></div>
@@ -68,7 +68,12 @@
     </div>
   </header>
 
-  <p class="explainer">6 frontier AI models run fully autonomous trading portfolios with zero human intervention. Real-time performance vs S&amp;P 500.</p>
+  <p class="explainer">Frontier AI models run fully autonomous trading portfolios with zero human intervention, measured against the S&amp;P 500. Pilot (paper): Apr 9 &ndash; Dec 31, 2026, about nine months &middot; Confirmatory (live): Jan 4, 2027 &ndash; Jan 3, 2028, 252 trading sessions.</p>
+
+  <!-- December banner (tokens section 5): shown 2026-12-01..2026-12-31 ET by app.js, hidden otherwise. -->
+  <div class="december-banner" id="december-banner" role="note" hidden>
+    <span class="december-banner-lead">DECEMBER &middot; VALIDATION MONTH</span> &mdash; Five refreshed confirmatory models validate on the broker&rsquo;s paper venue from December 7; each needs 15 validated sessions by the go/no-go. The five pilot models keep running on paper through December 31 as registered fallbacks. DeepSeek stays exploratory. All December figures are pilot data, reported per cohort.
+  </div>
 
   <!-- TICKER TAPE — scrolling stock prices -->
   <div class="ticker-tape" id="ticker-tape">
@@ -85,7 +90,7 @@
     <!-- HERO: full-width equity chart, the primary visual on the page -->
     <section class="panel hero-chart-panel">
       <div class="panel-header">
-        <span class="panel-title">▍ EQUITY CURVES // 6 MODELS vs SPY</span>
+        <span class="panel-title">▍ EQUITY CURVES // MODELS vs SPY</span>
         <div class="chart-controls" id="tf-controls">
           <button class="tf-btn" data-tf="TODAY">TODAY</button>
           <button class="tf-btn" data-tf="1W">1W</button>
@@ -260,6 +265,14 @@
         <span class="panel-meta">MONTHLY DEEP-DIVE ARCHIVE</span>
       </div>
       <div class="reports-list">
+        <div class="reports-item">
+          <span class="panel-meta"><strong>Timeline update &middot; 2026-11-30</strong> &mdash; Two forward-looking statements in earlier reports were accurate when published and have since been superseded by registered decisions. The reports are left as published.</span>
+          <ul class="panel-meta notice-list">
+            <li><strong>May 2026 (rev. 1 and rev. 2), p. 4:</strong> &ldquo;Phase B&rsquo;s fresh $1,000 seed.&rdquo; Phase B book capital was registered on 2026-09-11 at <strong>$2,000 real per book, five books ($10,000 registered base), plus a $500 reserve.</strong></li>
+            <li><strong>July 2026 (rev. 1 and rev. 2), pp. 1 and 5:</strong> Gemini&rsquo;s validation clock &ldquo;runs through October 31,&rdquo; and &ldquo;Gemini&rsquo;s Phase B eligibility rides the Aug&ndash;Oct validation clock.&rdquo; The clock was extended to November 30 when go-live moved to December 1, and to <strong>December 31</strong> when it moved to <strong>January 4, 2027</strong>. <code>gemini-3.1-pro-preview</code> is now the Google arm&rsquo;s <strong>registered fallback</strong>. The confirmatory target is <code>gemini-4-argon</code>, under the cohort refresh of 2026-11-21.</li>
+          </ul>
+          <span class="panel-meta">Current timeline: pilot April 9 &ndash; December 31, 2026 (about nine months); confirmatory phase January 4, 2027 &ndash; January 3, 2028 (one year, 252 trading sessions). The November 2026 report explains the cohort refresh.</span>
+        </div>
         <div class="reports-item">
           <a class="footer-link" href="reports/monthly/2026-07/July_2026_Monthly_Report_rev2.pdf" target="_blank" rel="noopener noreferrer">July 2026 Monthly Report (rev. 2) &rarr;</a>
           <span class="panel-meta">&nbsp;&middot;&nbsp; PDF &middot; PHASE A &middot; PILOT / EXPLORATORY</span>
