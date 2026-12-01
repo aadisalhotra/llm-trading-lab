@@ -26,6 +26,14 @@ slot and the EOD dispatch from it. FAIL-OPEN to "16:00", a full session, which
 was the chain's behaviour before this flag existed; the pipeline's own
 is_market_open_now() stays the authority on whether a tick trades.
 
+CALENDAR UNAVAILABLE (hub H-OPS-43, H-OPS-57). Failing open is not silent any
+more: on any failure either mode also writes `calendar=unavailable` and a
+one-line `calendar_detail` to $GITHUB_OUTPUT. The workflow's
+`calendar-alert` job reads that after the tick's own commit and sends the one
+CRITICAL "Market calendar unavailable" for the ET day, under the dedup key the
+pipeline uses (src.nyse_calendar.calendar_dedup_key). The gate itself sends
+nothing, so its fail-open path stays dependency-free.
+
 Run:  python scripts/check_trading_day.py [--date YYYY-MM-DD]
       python scripts/check_trading_day.py --close [--date YYYY-MM-DD]
 """
@@ -54,6 +62,21 @@ def _reference() -> datetime:
     return datetime.now(et)
 
 
+def _report_unavailable(exc: BaseException) -> None:
+    """Hand the failure to the workflow (the calendar-alert job). Never raises:
+    the value contract on stdout must survive whatever happens here."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if not path:
+        return
+    detail = f"{type(exc).__name__}: {exc}".replace("\n", " ").replace("\r", " ")[:300]
+    try:
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("calendar=unavailable\n")
+            fh.write(f"calendar_detail={detail}\n")
+    except OSError:
+        logger.exception("Could not write the calendar-unavailable output")
+
+
 def close_main() -> int:
     try:
         from src.nyse_calendar import session
@@ -63,8 +86,9 @@ def close_main() -> int:
         logger.info("ET date %s -> NYSE close: %s%s", et_now.date(), close,
                     "" if bounds else " (no session; default)")
         print(close)
-    except Exception:
+    except Exception as exc:
         logger.exception("Session-close lookup failed — failing OPEN (16:00)")
+        _report_unavailable(exc)
         print("16:00")
     return 0
 
@@ -78,8 +102,9 @@ def main() -> int:
         open_today = bool(is_session_day(et_now))
         logger.info("ET date %s -> NYSE session: %s", et_now.date(), open_today)
         print("true" if open_today else "false")
-    except Exception:
+    except Exception as exc:
         logger.exception("Trading-day gate failed — failing OPEN (true)")
+        _report_unavailable(exc)
         print("true")
     return 0
 

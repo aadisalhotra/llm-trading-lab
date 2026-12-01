@@ -242,6 +242,10 @@ jobs:
       # The day's NYSE close, ET "HH:MM" (13:00 on an early close). The chain
       # schedules its last slot and the EOD dispatch from it; fail-open "16:00".
       close_et: ${{ steps.close.outputs.close_et }}
+      # "unavailable" when either check could not read the calendar (it still
+      # failed open). The calendar-alert job pages once per ET day.
+      calendar: ${{ steps.check.outputs.calendar || steps.close.outputs.calendar }}
+      calendar_detail: ${{ steps.check.outputs.calendar_detail || steps.close.outputs.calendar_detail }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -258,6 +262,38 @@ jobs:
       - name: Session close
         id: close
         run: echo "close_et=$(python scripts/check_trading_day.py --close)" >> "$GITHUB_OUTPUT"
+
+  # Calendar-unavailable page for the chain gate (hub H-OPS-43, H-OPS-57 (b)).
+  # The gate keeps dispatching when it cannot read the NYSE calendar; this job
+  # makes that loud, ONCE per ET day, under the dedup key the pipeline uses when
+  # its own market check finds the calendar unavailable. It runs after `run`, so
+  # the tick's commit (and any key the pipeline recorded in
+  # data/alerts/state.json) is already on origin. The script claims the key by
+  # committing it to main before it sends: a claim that loses a push race is
+  # re-read, so two runs cannot both send. Only data/alerts/state.json changes.
+  # Standalone like probe-dispatch: nothing needs it, notify-failure does not
+  # watch it, and it never touches the order path.
+  calendar-alert:
+    needs: [gate, run]
+    if: ${{ always() && needs.gate.outputs.calendar == 'unavailable' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Page once per ET day
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
+          CALENDAR_DETAIL: ${{ needs.gate.outputs.calendar_detail }}
+        run: |
+          git config user.name "llm-trading-lab-bot"
+          git config user.email "actions@github.com"
+          python scripts/calendar_unavailable_alert.py --source gate --detail "$CALENDAR_DETAIL"
 
   # Barrier-probe trigger (PRIMARY since 2026-11-03). The probe ran on bare
   # cron, and GitHub delayed both 2026-11-03 firings by over five hours (16:23

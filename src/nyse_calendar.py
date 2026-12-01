@@ -57,3 +57,36 @@ def session(reference: datetime | date | None = None) -> tuple[time, time] | Non
 
 def is_session_day(reference: datetime | date | None = None) -> bool:
     return session(reference) is not None
+
+
+# ------------------------------------------------------- calendar unavailable
+# Hub H-OPS-43 / H-OPS-57. When the calendar cannot be read, nothing may trade
+# on a guess. The pipeline's market-open check raises CalendarUnavailable and
+# the tick is skipped (no model call, no order) with a TICK_SKIPPED admission
+# record; the chain gate keeps dispatching (fail-open) so the backup path stays
+# alive. Both send ONE CRITICAL per ET day under CALENDAR_DEDUP_KEY.
+
+class CalendarUnavailable(RuntimeError):
+    """The NYSE calendar could not be read: the package does not import, or it
+    raised. Never a holiday and never a weekday guess."""
+
+
+SKIP_CALENDAR_UNAVAILABLE = "calendar_unavailable"
+CALENDAR_ALERT_TITLE = "Market calendar unavailable"
+
+
+def calendar_dedup_key(reference: datetime | date | None = None) -> str:
+    """The one dedup key the pipeline and the chain gate share: at most one
+    CRITICAL "calendar unavailable" per ET day, whichever of the two sees it
+    first."""
+    return f"{SKIP_CALENDAR_UNAVAILABLE}:{et_date(reference).isoformat()}"
+
+
+def checked_session(reference: datetime | date | None = None) -> tuple[time, time] | None:
+    """session(), but any failure to read the calendar raises
+    CalendarUnavailable. None still means a day with no session."""
+    try:
+        return session(reference)
+    except Exception as e:  # noqa: BLE001 — every failure mode is the same fact
+        raise CalendarUnavailable(f"{type(e).__name__}: {e}") from e
+
