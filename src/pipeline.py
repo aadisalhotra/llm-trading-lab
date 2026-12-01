@@ -76,6 +76,8 @@ from .data import (
     is_market_open_today,
 )
 from .data.market_data import session_bounds
+from .nyse_calendar import (CALENDAR_ALERT_TITLE, SKIP_CALENDAR_UNAVAILABLE, CalendarUnavailable,
+                            calendar_dedup_key)
 from .data.prompt_frame import PromptFrame, build_prompt_frame
 from .data.sentiment import compute_sentiment_dict
 from .logging import (
@@ -99,6 +101,7 @@ from .logging.tick_admission import (
     SCOPE_EOD,
     SCOPE_INTRADAY,
     TICK_WITHHELD_GUARD_UNREADABLE,
+    build_skip_event,
     build_withhold_event,
     record_withhold,
 )
@@ -922,6 +925,40 @@ def _withhold_tick(settings: dict[str, Any], run_date: datetime, *, guard: str,
     send_heartbeat(success=False, settings=settings)
 
 
+def _skip_tick_calendar_unavailable(settings: dict[str, Any], run_date: datetime, *,
+                                    is_eod: bool, error: str) -> None:
+    """Record a deliberate skip and page once per ET day (hub H-OPS-57 (a), (b)).
+
+    Called before any book loads, so the caller's `return 0` exits with no model
+    prompted and no order possible. Exit 0 is deliberate, as for a withhold:
+    the workflow commits data/ only after a successful pipeline step, and the
+    skip record must reach origin for the slot watcher to read it. Never
+    raises."""
+    log = logging.getLogger("llmlab")
+    log.error("Market calendar unavailable — skipping the %s tick, nothing trades: %s",
+              "EOD" if is_eod else "intraday", error)
+    try:
+        row = build_skip_event(
+            skip_reason=SKIP_CALENDAR_UNAVAILABLE, now_utc=run_date.astimezone(timezone.utc),
+            books=active_model_keys(settings, run_date), detail=error,
+            scope=SCOPE_EOD if is_eod else SCOPE_INTRADAY)
+        record_withhold(row)
+    except Exception as e:  # noqa: BLE001 — the tick is skipped regardless
+        log.error("Skip record could not be built or written (tick still skipped): %s", e)
+    try:
+        send_alert(
+            "CRITICAL", CALENDAR_ALERT_TITLE,
+            (f"The NYSE calendar could not be read at {run_date:%Y-%m-%d %H:%M} ET "
+             f"({'EOD pass' if is_eod else 'intraday tick'}): {error}. The pipeline "
+             f"skipped the tick: no model was called and no order was placed. Every tick "
+             f"skips until the calendar reads again. The chain keeps dispatching. "
+             f"This alert is sent once per ET day."),
+            {"numbers": {"Scope": "EOD" if is_eod else "intraday", "Source": "pipeline"}},
+            kind="calendar_unavailable", dedup_key=calendar_dedup_key(run_date))
+    except Exception as e:  # noqa: BLE001
+        log.error("Calendar-unavailable alert could not be dispatched: %s", e)
+
+
 def _eod_admission(settings: dict[str, Any], run_date: datetime, force_trade: bool,
                    logger: logging.Logger) -> tuple[str | None, bool]:
     """EOD admission (tick_admission_guards_ruling.md rev. 5 section 2).
@@ -1038,19 +1075,30 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # is_market_open_today() catches NYSE holidays via pandas-market-calendars;
     # is_market_open_now() additionally enforces the day's own session window
     # from the NYSE calendar (09:30-16:00 ET, or the early close, e.g. 13:00).
-    if is_eod:
-        if not is_market_open_today(run_date) and not force_trade:
-            logger.info("Not a trading day — skipping EOD pass (use --force-trade to override)")
-            return 0
-        if not force_trade:
-            eod_skip = _eod_skip_reason(settings, run_date)
-            if eod_skip:
-                logger.info("Skipping EOD pass: %s (no book loaded)", eod_skip)
+    #
+    # FAIL-CLOSED on the calendar (hub H-OPS-43, H-OPS-57). If the calendar
+    # cannot be read, the tick is skipped before any book loads: no model call,
+    # no order, no stop sweep. A TICK_SKIPPED admission record (skip_reason
+    # calendar_unavailable) tells the slot watcher and the EOD sweep it was
+    # deliberate, and one CRITICAL per ET day goes out under the key the chain
+    # gate shares. --force-trade never reaches the calendar, as before.
+    try:
+        if is_eod:
+            if not force_trade and not is_market_open_today(run_date):
+                logger.info("Not a trading day — skipping EOD pass (use --force-trade to override)")
                 return 0
-    else:
-        if not is_market_open_now(run_date) and not force_trade:
-            logger.info("Market closed (or outside today's NYSE session) — skipping intraday tick (use --force-trade to override)")
-            return 0
+            if not force_trade:
+                eod_skip = _eod_skip_reason(settings, run_date)
+                if eod_skip:
+                    logger.info("Skipping EOD pass: %s (no book loaded)", eod_skip)
+                    return 0
+        else:
+            if not force_trade and not is_market_open_now(run_date):
+                logger.info("Market closed (or outside today's NYSE session) — skipping intraday tick (use --force-trade to override)")
+                return 0
+    except CalendarUnavailable as e:
+        _skip_tick_calendar_unavailable(settings, run_date, is_eod=is_eod, error=str(e))
+        return 0
 
     # --- Per-boundary idempotency guard (intraday only) ----------------------
     # Exactly-once per 30-min decision tick. Stops a duplicate intraday run — a

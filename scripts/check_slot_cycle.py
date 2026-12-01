@@ -55,7 +55,7 @@ from src.alerts.events import render_event_html  # noqa: E402
 from src.config_loader import active_model_keys, force_utf8_console, load_env, load_settings  # noqa: E402
 from src.cycle_watch import (  # noqa: E402
     SLOT, admission_log_name, books_in_slot, classify_slot, month_log_name, parse_utc,
-    slot_label, withhold_in_slot,
+    skip_in_slot, slot_label, withhold_in_slot,
 )
 
 logger = logging.getLogger("check_slot_cycle")
@@ -196,6 +196,14 @@ def watch(slot: datetime, books: list[str], reader: Reader, send: Sender,
             if not ever_read:
                 summary(f"UNVERIFIED slot {label} ET: origin/main unreadable through {t:%H:%M:%S}Z")
                 return 1
+            # A deliberate skip (hub H-OPS-57 (a)): the tick ran, made no model
+            # call and placed no order, and paged its own cause once for the
+            # day (calendar unavailable). Not a missed cycle: no page here.
+            skipped = skip_in_slot((admission(slot) or []) if admission else [], slot)
+            if skipped is not None:
+                summary(f"SKIPPED slot {label} ET: deliberate skip "
+                        f"({skipped.get('skip_reason')}) at {skipped.get('timestamp')}; no page")
+                return 0
             title = f"Slot {label} produced no cycle"
             # If the slot's admission record is visible, say so: the miss has a
             # registered cause (hub ruling 2026-11-17). The page itself stays.
