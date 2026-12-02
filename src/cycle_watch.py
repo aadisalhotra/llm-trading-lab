@@ -52,6 +52,10 @@ PARTIAL_CYCLE = "PARTIAL_CYCLE"    # some books did, some did not
 # cohort-wide TICK_WITHHELD_* classes qualify: a per-book withhold leaves the
 # other books' records, so its slot is never a MISSED_CYCLE.
 WITHHELD_PREFIX = "TICK_WITHHELD_"
+# A deliberate skip (src/logging/tick_admission.TICK_SKIPPED, hub H-OPS-57):
+# the slot ran no cycle on purpose. Recorded under this kind with its
+# skip_reason, never as MISSED_CYCLE, and the slot watcher does not page it.
+TICK_SKIPPED = "TICK_SKIPPED"
 
 
 def admission_log_name(slot_utc: datetime) -> str:
@@ -65,6 +69,28 @@ def read_admission_log(admission_dir: Path, slot_utc: datetime) -> list[str]:
     """Raw lines of the slot's admission file. A missing file reads as no lines."""
     p = admission_dir / admission_log_name(slot_utc)
     return p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+
+
+def skip_in_slot(admission_lines: Iterable[str], slot_utc: datetime) -> dict | None:
+    """The first intraday TICK_SKIPPED admission record whose timestamp falls
+    inside the slot, or None. Malformed lines are skipped, never fatal."""
+    lo, hi = slot_utc, slot_utc + SLOT
+    for line in admission_lines:
+        if not line.strip():
+            continue
+        try:
+            rec = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(rec, dict) or rec.get("event") != TICK_SKIPPED or rec.get("scope") == "EOD":
+            continue
+        try:
+            t = parse_utc(str(rec.get("timestamp", "")))
+        except ValueError:
+            continue
+        if lo <= t < hi:
+            return rec
+    return None
 
 
 def withhold_in_slot(admission_lines: Iterable[str], slot_utc: datetime) -> dict | None:
@@ -211,10 +237,16 @@ def day_events(trades_dir: Path, books: list[str], session_date: date, close_et:
         if kind is None:
             continue
         cause = None
+        skipped = None
         if kind == MISSED_CYCLE and admission_dir is not None:
-            cause = withhold_in_slot(read_admission_log(admission_dir, slot), slot)
+            lines = read_admission_log(admission_dir, slot)
+            cause = withhold_in_slot(lines, slot)
             if cause is not None:
                 kind = str(cause["event"])
+            else:
+                skipped = skip_in_slot(lines, slot)
+                if skipped is not None:
+                    kind = TICK_SKIPPED
         event = {
             "kind": kind,
             "date": session_date.isoformat(),
@@ -228,6 +260,9 @@ def day_events(trades_dir: Path, books: list[str], session_date: date, close_et:
         if cause is not None:
             event["admission_record"] = {k: cause.get(k) for k in
                                          ("timestamp", "guard", "reason", "files")}
+        if skipped is not None:
+            event["skip_reason"] = skipped.get("skip_reason")
+            event["admission_record"] = {k: skipped.get(k) for k in ("timestamp", "skip_reason", "detail")}
         events.append(event)
     return events
 

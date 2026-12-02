@@ -115,6 +115,35 @@ def build_withhold_event(
     return row
 
 
+# A deliberate skip (hub H-OPS-57 condition (a)). Not a withhold class: it is
+# not registered under ruling section 4 and is not counted with them. The slot
+# watcher and the EOD sweep read it as a deliberate skip, never as a missed
+# cycle. One reason exists today.
+TICK_SKIPPED = "TICK_SKIPPED"
+SKIP_REASONS = frozenset({"calendar_unavailable"})
+
+
+def build_skip_event(*, skip_reason: str, now_utc: datetime, books: Iterable[str],
+                     detail: str = "", scope: str = SCOPE_INTRADAY) -> dict[str, Any]:
+    """One TICK_SKIPPED row: the tick made no model call and placed no order."""
+    if skip_reason not in SKIP_REASONS:
+        raise ValueError(f"unknown skip reason {skip_reason!r}")
+    if scope not in _SCOPES:
+        raise ValueError(f"unknown admission scope {scope!r}")
+    row: dict[str, Any] = {
+        "event": TICK_SKIPPED,
+        "skip_reason": skip_reason,
+        "timestamp": now_utc.astimezone(timezone.utc).isoformat(),
+        "books": sorted(set(books)),
+        "models_prompted": 0,
+        "orders_submitted": 0,
+        "scope": scope,
+    }
+    if detail:
+        row["detail"] = detail
+    return row
+
+
 def record_withhold(row: dict[str, Any], *, path: Path | None = None) -> bool:
     """Append a withhold row. Returns True when it was written.
 

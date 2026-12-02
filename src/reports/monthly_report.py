@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +37,8 @@ from ..config_loader import (
     MONTHLY_REPORTS_DIR,
     TRADES_DIR,
     load_settings,
+    public_date_floor,
+    window_public_keys,
 )
 from ..portfolio import load_portfolio
 from ..record_class import is_administrative_row
@@ -135,8 +137,20 @@ def _month_bounds(month: datetime) -> tuple[datetime, datetime]:
     return start, end
 
 
+def _public_start(model_key: str, start: datetime) -> datetime:
+    """`start`, moved forward to the book's first public date when it has a
+    shakedown (config_loader.public_date_floor; hub H-OPS-44): shakedown rows
+    never reach a published report."""
+    floor = public_date_floor(model_key)
+    if not floor:
+        return start
+    f = datetime.fromisoformat(floor).replace(tzinfo=timezone.utc)
+    return max(start, f)
+
+
 def _month_perf_slice(model_key: str, start: datetime, end: datetime) -> pd.DataFrame:
     """Slice the EOD perf log to the rows whose date falls in [start, end)."""
+    start = _public_start(model_key, start)
     df = load_eod_history(model_key)
     if df.empty:
         return df
@@ -155,6 +169,7 @@ def _walk_trades_for_month(
     Walks the {model_key}_YYYY-MM.jsonl files. Returns a flat list of execution
     dicts, each with the parent record's timestamp attached.
     """
+    start = _public_start(model_key, start)
     pattern = re.compile(rf"^{re.escape(model_key)}_(\d{{4}})-(\d{{2}})\.jsonl$")
     out: list[dict[str, Any]] = []
     if not TRADES_DIR.exists():
@@ -207,6 +222,7 @@ def _walk_records_for_month(
     this one keeps whole records so callers can read top-level fields
     like `api_success` and `memory_hit`.
     """
+    start = _public_start(model_key, start)
     pattern = re.compile(rf"^{re.escape(model_key)}_(\d{{4}})-(\d{{2}})\.jsonl$")
     out: list[dict[str, Any]] = []
     if not TRADES_DIR.exists():
@@ -1005,6 +1021,7 @@ def _section_research_questions(
         # used for the published numbers via `python -m src.analytics.research_metrics`.
         m = compute_all_research_metrics(
             settings=settings, n_permutations=300, n_resamples=4000,
+            model_keys=model_keys,
         )
     except Exception as e:  # never let the research section break the report
         logger.exception("research questions section failed")
@@ -1154,7 +1171,12 @@ def generate_monthly_report(
     MONTHLY_REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     target_path = MONTHLY_REPORTS_DIR / f"{month.strftime('%Y-%m')}.md"
 
-    model_keys = [k for k, cfg in settings["models"].items() if cfg.get("enabled", True)]
+    # Public books only, as of the month's last close (config_loader.
+    # window_public_keys; hub H-OPS-44): the November report, built on 12-01,
+    # must not list the books that start that day.
+    import calendar
+    last_day = calendar.monthrange(month.year, month.month)[1]
+    model_keys = window_public_keys(settings, date(month.year, month.month, last_day))
 
     sections = [
         _section_header(month, settings),

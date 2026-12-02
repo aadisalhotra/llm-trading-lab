@@ -38,6 +38,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from ..config_loader import (
+    active_model_keys,
     DATA_DIR,
     NEWS_CACHE_DIR,
     PERFORMANCE_DIR,
@@ -533,8 +534,9 @@ def _compact(event_record: dict[str, Any]) -> dict[str, Any]:
 # ===========================================================================
 
 def _enabled_model_keys(settings: dict[str, Any]) -> list[str]:
-    return [k for k, cfg in (settings.get("models") or {}).items()
-            if cfg.get("enabled", True)]
+    """The books active now (config_loader.active_model_keys): a refreshed arm
+    is not swept before its first session."""
+    return active_model_keys(settings)
 
 
 def _display_name(settings: dict[str, Any], key: str) -> str:
@@ -1473,7 +1475,8 @@ def detect_missed_cycles(settings: dict[str, Any], date_str: str) -> list[dict[s
     the day also has a genuine miss, the body names the withheld slots so the
     two are not confused."""
     from datetime import date as _date
-    from ..cycle_watch import MISSED_CYCLE, PARTIAL_CYCLE, WITHHELD_PREFIX, day_events, record_events
+    from ..cycle_watch import (MISSED_CYCLE, PARTIAL_CYCLE, TICK_SKIPPED, WITHHELD_PREFIX,
+                               day_events, record_events)
 
     close = _session_close_et(date_str)
     if close is None:
@@ -1490,6 +1493,7 @@ def detect_missed_cycles(settings: dict[str, Any], date_str: str) -> list[dict[s
     missed = [e["slot_et"] for e in events if e["kind"] == MISSED_CYCLE]
     partial = [e for e in events if e["kind"] == PARTIAL_CYCLE]
     withheld = [e for e in events if e["kind"].startswith(WITHHELD_PREFIX)]
+    skipped = [e for e in events if e["kind"] == TICK_SKIPPED]
     if not missed:
         return []
     partial_txt = ""
@@ -1501,6 +1505,10 @@ def detect_missed_cycles(settings: dict[str, Any], date_str: str) -> list[dict[s
         partial_txt += (" Withheld by the admission guard (recorded under their cause, "
                         "not counted as missed): " + "; ".join(
                             f"{e['slot_et']} ({e['kind']})" for e in withheld) + ".")
+    if skipped:
+        partial_txt += (" Skipped deliberately (recorded under their reason, not counted "
+                        "as missed): " + "; ".join(
+                            f"{e['slot_et']} ({e.get('skip_reason')})" for e in skipped) + ".")
     return [{
         "kind": "missed_cycle",
         "severity": "CRITICAL",
