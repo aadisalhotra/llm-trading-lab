@@ -28,8 +28,11 @@ REFRESHED_ARMS: dict[str, dict[str, str]] = {
 # release notes: 65,536 per streaming segment). Calibration runs at 32,768;
 # reasoning_allowance_limit_ruling.md then decides the cap: rung 1 or 2 keeps
 # this shape (L = 32,768, H = 16,384, so rung 1 needs R <= 8,192); rung 3 moves
-# to streaming under that ruling's section 3 conditions.
-REFRESHED_MAX_OUTPUT_TOKENS = 32768
+# to streaming under that ruling's section 3 conditions. The frozen cap
+# (hub H-OPS-47; calibration_outcomes_record_2026-11-26.md section 3;
+# grok_cap_and_argon_reasoning_ruling_2026-11-27.md section 2): R 858,
+# allowance 4,096 (the floor), rung 1, cap 20,480 within the 32,768 limit.
+REFRESHED_MAX_OUTPUT_TOKENS = 20_480
 # The finish-reason rule for Argon (send_omit_measure_and_finish_reason_ruling
 # section 3): STOP is the normal completion; MAX_TOKENS is a budget stop; a
 # blocked prompt (any block reason) and every content-rule stop are refusals;
@@ -71,6 +74,12 @@ def reported_thoughts(usage: Any) -> int | None:
     raw = getattr(usage, "thoughts_token_count", None)
     return int(raw) if raw is not None else None
 
+def _reported_int(usage: Any, field: str) -> int | None:
+    """A usage_metadata count as reported: an int (0 included), or None."""
+    raw = getattr(usage, field, None) if usage is not None else None
+    return int(raw) if raw is not None else None
+
+
 class GeminiAdapter(BaseAdapter):
     provider_name = "google"
     supports_vision = True
@@ -95,7 +104,9 @@ class GeminiAdapter(BaseAdapter):
         if not api_key:
             raise RuntimeError("GOOGLE_API_KEY not set")
 
-        client = genai.Client(api_key=api_key)
+        # No automatic retry at the client either (retry_options=None; H-OPS-46).
+        client = genai.Client(api_key=api_key,
+                              http_options=genai_types.HttpOptions(retry_options=None))
         config = genai_types.GenerateContentConfig(
             system_instruction=system_prompt,
             response_mime_type="application/json",
@@ -124,8 +135,12 @@ class GeminiAdapter(BaseAdapter):
             # metadata at all -- a stall, not a slow generation. HttpOptions
             # takes milliseconds; API_CALL_TIMEOUT_SECONDS is the shared
             # cross-adapter constant in seconds.
+            # retry_options=None, stated: google-genai retries only when it is
+            # set, and the registered policy is no automatic retry
+            # (calibration_outcomes_record_2026-11-26.md section 5; H-OPS-46).
             http_options=genai_types.HttpOptions(
                 timeout=API_CALL_TIMEOUT_SECONDS * 1000,
+                retry_options=None,
             ),
         )
 
@@ -157,7 +172,8 @@ class GeminiAdapter(BaseAdapter):
                 thinking_config=(genai_types.ThinkingConfig(
                     thinking_level=refreshed["thinking_level"]) if self.level_sent else None),
                 http_options=genai_types.HttpOptions(
-                    timeout=int(self.transport_timeout(_base.API_CALL_TIMEOUT_SECONDS) * 1000)),
+                    timeout=int(self.transport_timeout(_base.API_CALL_TIMEOUT_SECONDS) * 1000),
+                    retry_options=None),
             )
 
         response = client.models.generate_content(
@@ -236,6 +252,13 @@ class GeminiAdapter(BaseAdapter):
             # Was: set only when non-zero, so a reported 0 logged as absent.
             # Now the reported value, 0 included; None when the field is missing.
             metadata["thoughts_tokens"] = thoughts_reported
+            # The total and the prompt count as reported (hub H-OPS-45;
+            # grok_cap_and_argon_reasoning_ruling_2026-11-27.md section 2 item
+            # 4): reasoning = total - prompt - candidates is then recoverable
+            # whether or not thoughts_token_count is present. None when absent.
+            metadata["total_token_count"] = _reported_int(usage, "total_token_count")
+            metadata["prompt_token_count"] = _reported_int(usage, "prompt_token_count")
+            metadata["candidates_token_count"] = _reported_int(usage, "candidates_token_count")
 
         # --- retention audit 2026-09-09 -------------------------------------
         # Gemini exposes no build fingerprint; model_version above is the

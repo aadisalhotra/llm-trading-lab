@@ -56,17 +56,28 @@ def _as_date(d: str | date | datetime) -> date:
 
 def next_trading_day(start: str | date | datetime, days: int = 1) -> str:
     """The date `days` NYSE sessions after `start`, as YYYY-MM-DD.
+    See next_trading_day_checked for the fallback."""
+    return next_trading_day_checked(start, days)[0]
 
-    Uses the NYSE calendar when available so settlement skips holidays as well
-    as weekends. Falls back to a weekday skip if pandas_market_calendars is not
-    installed — fail-open in the same direction as `is_market_open_today`: the
-    fallback can only settle proceeds *later* than a holiday-aware calendar
-    would on a holiday week, never earlier, so it never lets unsettled funds be
-    spent early.
+
+def next_trading_day_checked(start: str | date | datetime, days: int = 1) -> tuple[str, bool]:
+    """(date `days` NYSE sessions after `start`, used_weekday_fallback).
+
+    Uses the NYSE calendar so settlement skips holidays as well as weekends.
+    When the calendar cannot be read it falls back to a weekday skip and says
+    so (hub H-OPS-57 (c)): the caller flags the record calendar_fallback: true
+    and WARNs. The weekday fallback counts a holiday as a day, so its date can
+    be EARLIER than the calendar's (a Wednesday sale before Thanksgiving gives
+    Thursday, not Friday). With T+1 the proceeds still first become deployable
+    at the same session, because funds are only spent on session days and no
+    session lies between the two dates; with T+n for n > 1 it could be a
+    session earlier. Settlement places and cancels no orders: this module only
+    dates sale proceeds (the executor caps buys at the settled balance).
+    (Until 2026-12-01 the docstring said the fallback could only be later.)
     """
     d0 = _as_date(start)
     if days <= 0:
-        return d0.isoformat()
+        return d0.isoformat(), False
     try:
         import pandas_market_calendars as mcal
 
@@ -76,10 +87,10 @@ def next_trading_day(start: str | date | datetime, days: int = 1) -> str:
                               end_date=(d0 + timedelta(days=14 + days * 4)).isoformat())
         sessions = [s.date().isoformat() for s in sched.index]
         if len(sessions) >= days:
-            return sessions[days - 1]
+            return sessions[days - 1], False
         logger.warning("next_trading_day: NYSE schedule too short from %s; using weekday fallback", d0)
     except ImportError:
-        pass
+        logger.warning("next_trading_day: NYSE calendar not installed; using weekday fallback from %s", d0)
     except Exception:
         logger.exception("next_trading_day: NYSE calendar failed from %s; using weekday fallback", d0)
 
@@ -89,7 +100,26 @@ def next_trading_day(start: str | date | datetime, days: int = 1) -> str:
         d += timedelta(days=1)
         if d.weekday() < 5:
             remaining -= 1
-    return d.isoformat()
+    return d.isoformat(), True
+
+
+def _warn_calendar_fallback(tranche: "UnsettledTranche") -> None:
+    """The WARN H-OPS-57 (c) requires for a record dated by the fallback. Once
+    per trade date. Never raises: a settlement record is never lost to an
+    alerting fault."""
+    try:
+        from ..alerts import send_alert
+        send_alert(
+            "WARN", "Settlement dated without the market calendar",
+            (f"Sale proceeds of ${tranche.amount:,.2f} traded {tranche.trade_date} were dated "
+             f"to settle {tranche.settles_on} by the weekday fallback: the NYSE calendar could "
+             f"not be read. The record carries calendar_fallback: true. Settlement places no "
+             f"orders."),
+            {"numbers": {"Trade date": tranche.trade_date, "Settles on": tranche.settles_on}},
+            kind="settlement_calendar_fallback",
+            dedup_key=f"settlement_calendar_fallback:{tranche.trade_date}")
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not dispatch the settlement calendar-fallback WARN")
 
 
 def settlement_enforcement_active(settings: dict[str, Any], on_date: str | date | datetime) -> bool:
@@ -120,16 +150,23 @@ class UnsettledTranche:
     amount: float
     trade_date: str      # YYYY-MM-DD the sale filled
     settles_on: str      # YYYY-MM-DD the proceeds become deployable
+    # True when settles_on came from the weekday fallback (calendar unreadable).
+    # Written only when True, so existing records are unchanged.
+    calendar_fallback: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        return {"amount": self.amount, "trade_date": self.trade_date,
-                "settles_on": self.settles_on}
+        d: dict[str, Any] = {"amount": self.amount, "trade_date": self.trade_date,
+                             "settles_on": self.settles_on}
+        if self.calendar_fallback:
+            d["calendar_fallback"] = True
+        return d
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "UnsettledTranche":
         return cls(amount=float(d.get("amount") or 0.0),
                    trade_date=str(d.get("trade_date") or ""),
-                   settles_on=str(d.get("settles_on") or ""))
+                   settles_on=str(d.get("settles_on") or ""),
+                   calendar_fallback=bool(d.get("calendar_fallback", False)))
 
 
 @dataclass
@@ -163,9 +200,12 @@ class SettlementLedger:
         if amount <= 0:
             return None
         td = _as_date(trade_date).isoformat()
-        tranche = UnsettledTranche(amount=amount, trade_date=td,
-                                   settles_on=next_trading_day(td, days))
+        settles_on, fallback = next_trading_day_checked(td, days)
+        tranche = UnsettledTranche(amount=amount, trade_date=td, settles_on=settles_on,
+                                   calendar_fallback=fallback)
         self.tranches.append(tranche)
+        if fallback:
+            _warn_calendar_fallback(tranche)
         return tranche
 
     def settle_through(self, on_date: str | date | datetime) -> float:

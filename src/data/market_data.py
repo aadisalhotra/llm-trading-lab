@@ -15,14 +15,15 @@ import pandas as pd
 import yfinance as yf
 
 from ..config_loader import load_settings, universe_symbols
+from ..nyse_calendar import CalendarUnavailable, checked_session  # noqa: F401 (re-exported)
 
 logger = logging.getLogger("llmlab.data")
 
 EASTERN = ZoneInfo("America/New_York")
 # A FULL session's hours. Not the close of any particular day: early closes
 # (e.g. 13:00 ET on 2026-11-27 and 2026-12-24) come from the NYSE calendar via
-# session_bounds(). These constants are only the fallback when the calendar
-# package is unavailable.
+# session_bounds(). Since H-OPS-43 there is no fallback to them: a calendar
+# that cannot be read raises CalendarUnavailable and nothing trades.
 NYSE_OPEN = dtime(9, 30)
 NYSE_CLOSE = dtime(16, 0)
 
@@ -105,22 +106,18 @@ def session_bounds(reference: datetime | None = None) -> tuple[dtime, dtime] | N
     of `reference`, or None if that date has no session.
 
     Read from the pandas_market_calendars NYSE schedule, so early closes are the
-    real close (13:00 ET on 2026-11-27), not 16:00. Without the calendar package
-    the fallback is the pre-2026-10-24 behaviour: weekdays are full sessions.
+    real close (13:00 ET on 2026-11-27), not 16:00.
+
+    FAIL-CLOSED (hub H-OPS-43, H-OPS-57). If the calendar cannot be read -- the
+    package does not import, or it raises -- this raises
+    src.nyse_calendar.CalendarUnavailable. Until 2026-12-01 a missing package
+    fell back to "every weekday is a 09:30-16:00 session", which would have
+    traded holidays and past early closes. The pipeline catches the exception
+    at its market gate and skips the tick.
     """
     now = reference or datetime.now(EASTERN)
     now = now.replace(tzinfo=EASTERN) if now.tzinfo is None else now.astimezone(EASTERN)
-    try:
-        import pandas_market_calendars as mcal
-    except ImportError:
-        return (NYSE_OPEN, NYSE_CLOSE) if now.weekday() < 5 else None
-    day = now.date()
-    sched = mcal.get_calendar("NYSE").schedule(start_date=day, end_date=day)
-    if sched.empty:
-        return None
-    row = sched.iloc[0]
-    return (row["market_open"].tz_convert(EASTERN).time(),
-            row["market_close"].tz_convert(EASTERN).time())
+    return checked_session(now)
 
 
 def inception_session_date(reference: datetime | None = None) -> str:
@@ -150,18 +147,12 @@ def inception_session_date(reference: datetime | None = None) -> str:
 
 
 def is_market_open_today(reference: datetime | None = None) -> bool:
-    """True if today is a US trading day (NYSE)."""
-    try:
-        import pandas_market_calendars as mcal
-    except ImportError:
-        # Fallback: weekday check only (treats holidays as open — acceptable for build phase)
-        today = (reference or datetime.utcnow()).date()
-        return today.weekday() < 5
+    """True if the ET date of `reference` (default: now) is an NYSE session.
 
-    today = (reference or datetime.utcnow()).date()
-    nyse = mcal.get_calendar("NYSE")
-    sched = nyse.schedule(start_date=today, end_date=today)
-    return not sched.empty
+    FAIL-CLOSED: raises src.nyse_calendar.CalendarUnavailable when the calendar
+    cannot be read (see session_bounds). Until 2026-12-01 a missing package
+    returned True on every weekday, holidays included."""
+    return session_bounds(reference) is not None
 
 
 def is_market_open_now(reference: datetime | None = None) -> bool:

@@ -51,7 +51,7 @@ def fake(monkeypatch):
 
 def test_level_and_cap_are_as_ruled():
     assert ga.REFRESHED_ARMS == {"gemini-4-argon": {"thinking_level": "MEDIUM"}}
-    assert ga.REFRESHED_MAX_OUTPUT_TOKENS == 32768
+    assert ga.REFRESHED_MAX_OUTPUT_TOKENS == 20_480
 
 
 def test_argon_request(fake):
@@ -59,14 +59,14 @@ def test_argon_request(fake):
     r = get_adapter("google", "gemini-4-argon").generate_decision("SYS", "USER")
     assert r.success and r.model_id_returned == "gemini-4-argon"
     cfg = calls[0]["config"]
-    assert cfg.max_output_tokens == 32768 and cfg.system_instruction == "SYS"
+    assert cfg.max_output_tokens == 20_480 and cfg.system_instruction == "SYS"
     assert str(getattr(cfg.thinking_config.thinking_level, "value",
                        cfg.thinking_config.thinking_level)).upper().endswith("MEDIUM")
     assert cfg.thinking_config.thinking_budget is None          # never a budget
     assert cfg.temperature is None and cfg.response_mime_type == "application/json"
     md = r.metadata
     assert md["thoughts_tokens"] == 3000 and md["reasoning_effort_sent"] == "MEDIUM"
-    assert md["max_tokens_sent"] == 32768 and md["transport"] == "non-streaming"
+    assert md["max_tokens_sent"] == 20_480 and md["transport"] == "non-streaming"
     # Thought tokens bill as output and are priced (Nov rate $2/$10).
     assert md["cost_usd"] is not None
 
@@ -135,3 +135,32 @@ def test_the_snapshot_logs_the_reported_thoughts_too(fake, thoughts, expected):
     md = get_adapter("google", "gemini-3.1-pro").generate_decision("SYS", "USER").metadata
     assert md.get("thoughts_tokens", "MISSING") == expected
 
+
+
+# ------------------------------------------- total and prompt counts (H-OPS-45)
+
+def test_total_and_prompt_counts_are_logged_as_reported(fake):
+    """grok_cap_and_argon_reasoning_ruling_2026-11-27.md section 2 item 4: with
+    the total and the prompt count, reasoning is recoverable whether or not the
+    thoughts field is present."""
+    def reply(model, config):
+        r = _response(model, thoughts=None)
+        r.usage_metadata.total_token_count = 4100
+        return r
+    fake(reply)
+    md = get_adapter("google", "gemini-4-argon").generate_decision("S", "U").metadata
+    assert md["thoughts_tokens"] is None
+    assert md["total_token_count"] == 4100 and md["prompt_token_count"] == 1000
+    assert md["candidates_token_count"] == 100
+    # reasoning = total - prompt - candidates
+    assert md["total_token_count"] - md["prompt_token_count"] - md["candidates_token_count"] == 3000
+
+
+def test_absent_counts_are_none_not_zero(fake):
+    def reply(model, config):
+        r = _response(model)
+        r.usage_metadata = SimpleNamespace(candidates_token_count=100, thoughts_token_count=5)
+        return r
+    fake(reply)
+    md = get_adapter("google", "gemini-3.1-pro-preview").generate_decision("S", "U").metadata
+    assert md["total_token_count"] is None and md["prompt_token_count"] is None

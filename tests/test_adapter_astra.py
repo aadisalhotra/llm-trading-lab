@@ -53,7 +53,7 @@ def fake(monkeypatch):
 
 def test_the_level_and_cap_are_as_ruled():
     assert oa.REFRESHED_ARMS == {"gpt-6-astra": {"reasoning_effort": "medium"}}
-    assert oa.REFRESHED_MAX_COMPLETION_TOKENS == 128_000
+    assert oa.REFRESHED_MAX_COMPLETION_TOKENS == 20_480
 
 
 def test_astra_request(fake):
@@ -62,14 +62,14 @@ def test_astra_request(fake):
     assert r.success and r.model_id_returned == "gpt-6-astra"
     (kw,) = calls
     assert kw["model"] == "gpt-6-astra" and kw["reasoning_effort"] == "medium"
-    assert kw["max_completion_tokens"] == 128_000
+    assert kw["max_completion_tokens"] == 20_480
     assert kw["response_format"] == {"type": "json_object"}
     assert set(kw) == {"model", "messages", "response_format", "max_completion_tokens",
                        "reasoning_effort"}
     assert kw["messages"][0] == {"role": "system", "content": "SYS"}
     md = r.metadata
     assert md["thoughts_tokens"] == 900 and md["reasoning_effort_sent"] == "medium"
-    assert md["max_tokens_sent"] == 128_000 and md["transport"] == "non-streaming"
+    assert md["max_tokens_sent"] == 20_480 and md["transport"] == "non-streaming"
 
 
 def test_snapshot_request_is_unchanged(fake):
