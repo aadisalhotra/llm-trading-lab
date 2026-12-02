@@ -41,13 +41,36 @@
   },
   "daily": {
     "date": "2026-12-02",
-    "sent_count": 1,
+    "sent_count": 5,
     "dedup_keys": [
-      "macro_event:Geopolitical shock"
+      "macro_event:Geopolitical shock",
+      "state_cash:gpt",
+      "negative:cb_opus",
+      "news:DIS:f9a16c0541",
+      "news:WMT:03a300ebec",
+      "news:ABT:8c12e9e5a1"
     ],
     "overflow": [],
-    "continuing": [],
-    "digest_sent": false,
+    "continuing": [
+      {
+        "kind": "state_anomaly",
+        "severity": "WARN",
+        "title": "State anomaly (cash): GPT-5.4",
+        "body": "GPT-5.4 has negative cash of $-0.29, explained by recorded fill slippage of $0.29.",
+        "context": {
+          "model": "gpt",
+          "models": [
+            "GPT-5.4"
+          ],
+          "numbers": {
+            "Cash": "$-0.29"
+          }
+        },
+        "fired_at_et": "2026-12-02 17:08 ET",
+        "timestamp": "2026-12-02T22:08:28.257395+00:00"
+      }
+    ],
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "macro_event",
@@ -64,6 +87,45 @@
         },
         "disposition": "sent",
         "dispatch_id": "6313aef22cab"
+      },
+      {
+        "kind": "state_anomaly",
+        "severity": "WARN",
+        "title": "State anomaly (cash): GPT-5.4",
+        "timestamp": "2026-12-02T22:08:28.257395+00:00",
+        "disposition": "continuing"
+      },
+      {
+        "kind": "negative_return",
+        "severity": "WARN",
+        "title": "Claude Opus 5.5 went negative",
+        "timestamp": "2026-12-02T22:08:29.329043+00:00",
+        "disposition": "sent",
+        "dispatch_id": "a85015681d63"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on DIS (held by 4)",
+        "timestamp": "2026-12-02T22:08:29.412129+00:00",
+        "disposition": "sent",
+        "dispatch_id": "ea67e2ca9a21"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on WMT (held by 7)",
+        "timestamp": "2026-12-02T22:08:29.413753+00:00",
+        "disposition": "sent",
+        "dispatch_id": "1e82b043d02b"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on ABT (held by 7)",
+        "timestamp": "2026-12-02T22:08:29.415228+00:00",
+        "disposition": "sent",
+        "dispatch_id": "9387a9584670"
       }
     ]
   },
