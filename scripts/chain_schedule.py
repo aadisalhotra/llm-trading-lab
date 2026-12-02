@@ -24,6 +24,21 @@ slot STARTS before the day's close. After the last such slot it dispatches the
 EOD run at close + 65 minutes (17:05 ET on a full day, the same 21:05 UTC as
 before in EDT; 14:05 ET on an early close).
 
+The open and late runs (hub H-OPS-63, 2026-12-02). GitHub ran the 2026-12-01
+08:00 ET watchdog cron at 06:37 ET on 2026-12-02, ~22 h late, and decide() never
+looked at the open: the chain dispatched 07:00, 07:30 and 08:00, the pipeline
+rightly did nothing, and the slot watcher paged each. The watchdog's normal
+08:00 ET (13:00 UTC, EST) run did the same for 08:30 and 09:00. Now:
+
+  * a run before 09:30 ET waits for the 09:30 slot and dispatches that; no slot
+    before the open is ever dispatched. If that wait would exceed
+    PREOPEN_MAX_WAIT (a cron delayed into the small hours), it answers stop: a
+    chain job sleeping past GitHub's 6-hour job limit would be killed and page
+    CRITICAL, and the day's on-time watchdog starts the chain anyway;
+  * a run at or after close + 65 min (the EOD run is due or done) answers stop
+    and dispatches nothing, so a cron delayed into the evening cannot start a
+    second EOD run.
+
 Stdlib only (zoneinfo), like the rest of the chain job: no pip install runs
 there. The close comes from the gate job (scripts/check_trading_day.py
 --close), which has the NYSE calendar; an empty or malformed value falls back
@@ -54,6 +69,8 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
 FULL_SESSION_CLOSE = time(16, 0)
+MARKET_OPEN = time(9, 30)           # NYSE opens 09:30 ET on every session, early closes included
+PREOPEN_MAX_WAIT = timedelta(hours=5)   # under GitHub's 6 h job limit, with margin
 EOD_DELAY = timedelta(minutes=65)   # close + 65 min: 17:05 ET on a full day
 SLOT = timedelta(minutes=30)
 DISPATCH_BUFFER = timedelta(seconds=30)  # land after the wall-clock minute rolls
@@ -90,22 +107,40 @@ def next_slot(now_et: datetime) -> datetime:
 
 def decide(now_utc: datetime, close: time) -> tuple[str, int]:
     """('intraday' | 'eod' | 'stop', seconds to wait before dispatching)."""
+    action, wait, _why = decide_why(now_utc, close)
+    return action, wait
+
+
+def decide_why(now_utc: datetime, close: time) -> tuple[str, int, str]:
+    """decide() with the reason, for the chain's log line."""
     now_et = now_utc.astimezone(ET)
     if now_et.weekday() >= 5:
-        return "stop", 0
+        return "stop", 0, "weekend"
     close_dt = now_et.replace(hour=close.hour, minute=close.minute, second=0, microsecond=0)
+    if now_et >= close_dt + EOD_DELAY:
+        return "stop", 0, (f"late run: {now_et:%H:%M} ET is at or after close + 65 min "
+                           f"({(close_dt + EOD_DELAY):%H:%M} ET); the EOD run is due or done")
+    open_dt = now_et.replace(hour=MARKET_OPEN.hour, minute=MARKET_OPEN.minute, second=0,
+                             microsecond=0)
+    if now_et < open_dt:
+        wait = open_dt + DISPATCH_BUFFER - now_et
+        if wait > PREOPEN_MAX_WAIT:
+            return "stop", 0, (f"pre-open run at {now_et:%H:%M} ET: the 09:30 slot is more "
+                               f"than {PREOPEN_MAX_WAIT} away")
+        return "intraday", int(wait.total_seconds()), "pre-open: waiting for the 09:30 slot"
     slot = next_slot(now_et)
     if slot < close_dt:
-        return "intraday", int((slot + DISPATCH_BUFFER - now_et).total_seconds())
+        return "intraday", int((slot + DISPATCH_BUFFER - now_et).total_seconds()), "next slot"
     wait = int((close_dt + EOD_DELAY - now_et).total_seconds())
-    return "eod", max(wait, 30)
+    return "eod", max(wait, 30), "no slot left before the close"
 
 
 def still_open(now_utc: datetime, close: time) -> bool:
-    """After the sleep: does the slot we are about to dispatch start before the close?"""
+    """After the sleep: does the slot we are about to dispatch start inside the
+    session, at or after the 09:30 open and before the close?"""
     now_et = now_utc.astimezone(ET)
     slot_start = now_et - DISPATCH_BUFFER
-    return slot_start.time() < close and now_et.weekday() < 5
+    return MARKET_OPEN <= slot_start.time() < close and now_et.weekday() < 5
 
 
 def probe_dispatch(now_utc: datetime) -> tuple[str, int]:
@@ -158,8 +193,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.still_open:
         print("true" if still_open(now, close) else "false")
     else:
-        action, wait = decide(now, close)
+        action, wait, why = decide_why(now, close)
         print(f"{action} {wait}")
+        print(f"chain decision: {action} {wait}s ({why})", file=sys.stderr)
     return 0
 
 
