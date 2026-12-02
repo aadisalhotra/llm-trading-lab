@@ -40,57 +40,30 @@
     ]
   },
   "daily": {
-    "date": "2026-12-01",
-    "sent_count": 2,
+    "date": "2026-12-02",
+    "sent_count": 1,
     "dedup_keys": [
-      "state_cash:gpt",
-      "news:META:2597631f0b",
-      "news:COP:3fd0fab1d4"
+      "macro_event:Geopolitical shock"
     ],
     "overflow": [],
-    "continuing": [
-      {
-        "kind": "state_anomaly",
-        "severity": "WARN",
-        "title": "State anomaly (cash): GPT-5.4",
-        "body": "GPT-5.4 has negative cash of $-0.29, explained by recorded fill slippage of $0.29.",
-        "context": {
-          "model": "gpt",
-          "models": [
-            "GPT-5.4"
-          ],
-          "numbers": {
-            "Cash": "$-0.29"
-          }
-        },
-        "fired_at_et": "2026-12-01 17:07 ET",
-        "timestamp": "2026-12-01T22:07:50.871066+00:00"
-      }
-    ],
-    "digest_sent": true,
+    "continuing": [],
+    "digest_sent": false,
     "fired_log": [
       {
-        "kind": "state_anomaly",
-        "severity": "WARN",
-        "title": "State anomaly (cash): GPT-5.4",
-        "timestamp": "2026-12-01T22:07:50.871066+00:00",
-        "disposition": "continuing"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on META (held by 8)",
-        "timestamp": "2026-12-01T22:07:51.270880+00:00",
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-02T18:03:18.712600+00:00",
+        "trigger": {
+          "headline": "Rubio warns of Russia-Ukraine war spillover with 'unimaginable' dangers - Reuters",
+          "source": "Reuters",
+          "headline_time": "2026-12-02T17:33:48+00:00",
+          "category": "Geopolitical shock",
+          "matched_term": "war",
+          "score": -0.9451
+        },
         "disposition": "sent",
-        "dispatch_id": "622aff85b142"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on COP (held by 5)",
-        "timestamp": "2026-12-01T22:07:51.272306+00:00",
-        "disposition": "sent",
-        "dispatch_id": "f6b9607d7fd9"
+        "dispatch_id": "6313aef22cab"
       }
     ]
   },
