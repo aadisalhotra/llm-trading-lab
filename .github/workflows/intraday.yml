@@ -552,7 +552,9 @@ jobs:
           echo "Chain decision: ${ACTION} ${WAIT}s (close ${CLOSE_ET:-16:00 default} ET)"
           case "$ACTION" in
             stop)
-              echo "Weekend — stopping chain"
+              # Weekend; a late run at or after close + 65 min (the EOD run is
+              # due or done); or a pre-open run too far from 09:30 (H-OPS-63).
+              echo "Chain stops here: nothing dispatched"
               exit 0 ;;
             eod)
               # The EOD run itself won't re-trigger this chain job because the
@@ -568,12 +570,20 @@ jobs:
           echo "Sleeping ${WAIT}s until next tick..."
           sleep "$WAIT"
 
-          # Re-check after the sleep: the slot about to be dispatched must still
-          # start before the close. If not, chain to EOD instead.
+          # Re-check after the sleep: the slot about to be dispatched must start
+          # inside the session (at or after 09:30, before the close). If not,
+          # re-decide: chain to EOD if that is the answer, else dispatch nothing.
+          # A slot before the open is never dispatched (H-OPS-63).
           if [ "$(python scripts/chain_schedule.py --close-et "$CLOSE_ET" --still-open)" != "true" ]; then
-            read -r _ACTION EOD_WAIT <<< "$(python scripts/chain_schedule.py --close-et "$CLOSE_ET")"
-            dispatch_eod_after "$EOD_WAIT"
-            exit 0
+            read -r ACTION2 WAIT2 <<< "$(python scripts/chain_schedule.py --close-et "$CLOSE_ET")"
+            case "$ACTION2" in
+              eod)
+                dispatch_eod_after "$WAIT2"
+                exit 0 ;;
+              *)
+                echo "::warning::Slot outside the session after the sleep (decision '${ACTION2} ${WAIT2}'); nothing dispatched."
+                exit 0 ;;
+            esac
           fi
 
           dispatch_intraday
