@@ -69,6 +69,15 @@ SLOT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:(00|30):00Z$")
 # the behaviour before this input existed).
 CLOSE_RE = re.compile(r"^(closed|\d{2}:\d{2})$")
 EASTERN = ZoneInfo("America/New_York")
+MARKET_OPEN_ET = (9, 30)   # NYSE opens 09:30 ET on every session (hub H-OPS-63)
+
+
+def before_open(slot: datetime) -> bool:
+    """A slot starting before 09:30 ET has no session to watch. The chain no
+    longer dispatches one; this guards the watcher against any that is still
+    dispatched (the 07:00-09:00 pages of 2026-12-02)."""
+    et = slot.astimezone(EASTERN)
+    return (et.hour, et.minute) < MARKET_OPEN_ET
 
 
 def outside_session(slot: datetime, close_et: str) -> str | None:
@@ -250,6 +259,10 @@ def main(argv: list[str] | None = None) -> int:
     if close_et and not CLOSE_RE.match(close_et):
         logger.error("--close-et must be HH:MM or 'closed', got %r", close_et)
         return 2
+    if before_open(parse_utc(args.slot)):
+        summary(f"OUTSIDE SESSION, no page: slot {slot_label(parse_utc(args.slot))} ET starts "
+                f"before the 09:30 ET open")
+        return 0
     why = outside_session(parse_utc(args.slot), close_et)
     if why:
         summary(f"SKIP slot {slot_label(parse_utc(args.slot))} ET: {why}; not watched")
