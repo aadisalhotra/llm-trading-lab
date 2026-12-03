@@ -1,0 +1,46 @@
+name: Replay reference requests (H-RES-28, one-off)
+
+# Hub H-OPS-69; replay_environment_ruling_2026-12-03.md section 1. Builds the
+# 234 reference request bodies for the Claude replay on the production runner
+# (ubuntu-latest, Python 3.11, the production lock), with the production
+# adapter and a dummy key, against a loopback endpoint: nothing leaves the
+# runner. Triggered only by a push to its own review branch, which never
+# merges. No secrets; read-only token; no network beyond pip, checkout and the
+# artifact upload.
+
+on:
+  push:
+    branches:
+      - review/replay-reference-2026-12-03
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the production lock
+        run: |
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+          pip show anthropic httpx httpx2 | grep -E "^(Name|Version)"
+      - name: Build the reference requests
+        run: python scripts/replay_reference/build_references.py replay_reference
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: replay-reference-requests
+          path: replay_reference/
+          if-no-files-found: error
+          retention-days: 30
