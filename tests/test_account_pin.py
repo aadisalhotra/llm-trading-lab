@@ -64,6 +64,22 @@ def test_unpinned_the_executor_reads_nothing_even_with_the_secret_set(broker):
     assert e.broker_enabled and broker.reads == 0
 
 
+@pytest.mark.parametrize("secret", [None, "", "   "])
+def test_unpinned_an_unset_or_empty_secret_changes_nothing(broker, monkeypatch, secret):
+    """Hub H-OPS-64 (a): before the handover (since null) the order path runs
+    exactly as today whatever the secret holds: no account read, no refusal,
+    no exception. The check binds only once the handover commits `since`."""
+    if secret is None:
+        monkeypatch.delenv(ENV, raising=False)
+    else:
+        monkeypatch.setenv(ENV, secret)
+    e = ex.Executor(settings=SHIPPED)
+    assert e.broker_enabled and broker.reads == 0
+    assert ap.check_venue_account(FakeBroker("broker_paper"), SHIPPED, "broker_paper") == {
+        "pinned": False, "matches": None, "account": None}
+    assert broker.reads == 0
+
+
 def test_pinned_the_executor_accepts_the_expected_account(broker):
     ex.Executor(settings=pinned())
     assert broker.reads == 1
