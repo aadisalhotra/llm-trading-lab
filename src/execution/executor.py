@@ -342,6 +342,15 @@ class Executor:
             logger.info("Broker execution ACTIVE: mode=%s endpoint=%s deadline=%ds",
                         self.mode, self.broker.base_url,
                         self.broker.fill_deadline_seconds)
+            # The pinned account (account_pin.py): with venue_account.<mode>.since
+            # set, the keys must reach the account named by the
+            # VENUE_ACCOUNT_<MODE> secret before any book runs. A mismatch or a
+            # missing secret raises VenueAccountMismatch here, before the first order.
+            from .account_pin import check_venue_account
+            pinned = check_venue_account(self.broker, self.settings, self.mode)
+            if pinned["pinned"]:
+                logger.info("Venue account %s matches the pinned account for %s",
+                            pinned["account"], self.mode)
 
     @property
     def broker_enabled(self) -> bool:
