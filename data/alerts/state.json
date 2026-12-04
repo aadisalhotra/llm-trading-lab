@@ -41,9 +41,10 @@
   },
   "daily": {
     "date": "2026-12-04",
-    "sent_count": 1,
+    "sent_count": 2,
     "dedup_keys": [
-      "macro_event:Geopolitical shock"
+      "macro_event:Geopolitical shock",
+      "fill_overrun:claude:20261204T150321Z:claude-20261204T150321Z-01-a0"
     ],
     "overflow": [],
     "continuing": [],
@@ -64,6 +65,14 @@
         },
         "disposition": "sent",
         "dispatch_id": "a0401a29bfd8"
+      },
+      {
+        "kind": "fill_overrun",
+        "severity": "WARN",
+        "title": "FILL_OVERRUN: claude MA",
+        "timestamp": "2026-12-04T15:05:06.607290+00:00",
+        "disposition": "sent",
+        "dispatch_id": "47239791fcce"
       }
     ]
   },
