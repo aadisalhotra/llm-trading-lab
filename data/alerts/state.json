@@ -41,10 +41,11 @@
   },
   "daily": {
     "date": "2026-12-04",
-    "sent_count": 2,
+    "sent_count": 3,
     "dedup_keys": [
       "macro_event:Geopolitical shock",
-      "fill_overrun:claude:20261204T150321Z:claude-20261204T150321Z-01-a0"
+      "fill_overrun:claude:20261204T150321Z:claude-20261204T150321Z-01-a0",
+      "macro_event:Macro crisis"
     ],
     "overflow": [],
     "continuing": [],
@@ -73,6 +74,22 @@
         "timestamp": "2026-12-04T15:05:06.607290+00:00",
         "disposition": "sent",
         "dispatch_id": "47239791fcce"
+      },
+      {
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-04T18:03:24.034313+00:00",
+        "trigger": {
+          "headline": "Stock market today: Dow slips, S&P 500 and Nasdaq edge higher amid crypto crash, Nvidia CEO Jensen Huang hearing - Yahoo Finance",
+          "source": "Yahoo Entertainment",
+          "headline_time": "2026-12-03T18:19:47Z",
+          "category": "Macro crisis",
+          "matched_term": "Nasdaq edge higher amid crypto crash",
+          "score": -0.6597
+        },
+        "disposition": "sent",
+        "dispatch_id": "1cef492a5246"
       }
     ]
   },
