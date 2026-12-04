@@ -566,10 +566,12 @@ jobs:
           echo "Sleeping ${WAIT}s until next tick..."
           sleep "$WAIT"
 
-          # Re-check after the sleep: the slot about to be dispatched must start
-          # inside the session (at or after 09:30, before the close). If not,
-          # re-decide: chain to EOD if that is the answer, else dispatch nothing.
-          # A slot before the open is never dispatched (H-OPS-63).
+          # Re-check after the sleep: the slot about to be dispatched (the
+          # nearest half-hour) must start inside the session, at or after 09:30
+          # and before the close. If not, re-decide: chain to EOD if that is the
+          # answer. Anything else fails RED so notify-failure pages: a chain
+          # that dispatches nothing never ends quietly (2026-12-03: the 09:30
+          # and 10:00 slots were lost to a silent exit here; H-OPS-68).
           if [ "$(python scripts/chain_schedule.py --close-et "$CLOSE_ET" --still-open)" != "true" ]; then
             read -r ACTION2 WAIT2 <<< "$(python scripts/chain_schedule.py --close-et "$CLOSE_ET")"
             case "$ACTION2" in
@@ -577,8 +579,8 @@ jobs:
                 dispatch_eod_after "$WAIT2"
                 exit 0 ;;
               *)
-                echo "::warning::Slot outside the session after the sleep (decision '${ACTION2} ${WAIT2}'); nothing dispatched."
-                exit 0 ;;
+                echo "::error::Post-sleep check: the slot is outside the session and the decision is '${ACTION2} ${WAIT2}'; nothing dispatched. Failing so notify-failure pages."
+                exit 1 ;;
             esac
           fi
 

@@ -39,6 +39,17 @@ rightly did nothing, and the slot watcher paged each. The watchdog's normal
     and dispatches nothing, so a cron delayed into the evening cannot start a
     second EOD run.
 
+The wake (hub H-OPS-67/68, 2026-12-03). The chain sleeps `int(wait)` seconds,
+with the clock read just before the sleep starts, so it can wake up to about a
+second early. still_open() took the slot as "now - 30 s"; on 2026-12-03 the
+pre-open chain woke at 09:30:29 ET, that read as 09:29:59, before the open, and
+the post-sleep branch dispatched nothing: the 09:30 and 10:00 slots never ran.
+Now the slot being dispatched is the NEAREST half-hour, floor((now + 60 s) /
+30 min), in still_open() and current_slot() alike, so the dispatch and the
+watcher name the same slot; every wait is rounded up; and the post-sleep branch
+fails red on any answer but "eod", so a chain that dispatches nothing in a
+session pages.
+
 Stdlib only (zoneinfo), like the rest of the chain job: no pip install runs
 there. The close comes from the gate job (scripts/check_trading_day.py
 --close), which has the NYSE calendar; an empty or malformed value falls back
@@ -63,6 +74,7 @@ on the clock, its own window, production idleness and once-per-day.
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -74,6 +86,10 @@ PREOPEN_MAX_WAIT = timedelta(hours=5)   # under GitHub's 6 h job limit, with mar
 EOD_DELAY = timedelta(minutes=65)   # close + 65 min: 17:05 ET on a full day
 SLOT = timedelta(minutes=30)
 DISPATCH_BUFFER = timedelta(seconds=30)  # land after the wall-clock minute rolls
+# A wake is matched to the nearest slot: floor((now + WAKE_TOLERANCE) / SLOT).
+# The chain lands DISPATCH_BUFFER (30 s) into a slot, so a wake up to 60 s early
+# or up to ~29 min late still names the intended slot (H-OPS-68).
+WAKE_TOLERANCE = timedelta(seconds=60)
 
 # Barrier-probe slots, ET slot starts. 10:30 and 12:00 are the slots the
 # probe's original crons targeted in EST; both leave >= 54 min to a 13:00
@@ -93,6 +109,19 @@ def parse_close(value: str | None) -> time:
         return time(int(hh), int(mm))
     except (ValueError, TypeError):
         return FULL_SESSION_CLOSE
+
+
+def _ceil_s(delta: timedelta) -> int:
+    """Whole seconds, rounded UP: a sleep must never end before its target."""
+    return math.ceil(delta.total_seconds())
+
+
+def dispatch_slot(now: datetime) -> datetime:
+    """The slot a dispatch at `now` is for: the nearest half-hour,
+    floor((now + 60 s) / 30 min), in now's own timezone. ET and UTC differ by
+    whole hours, so the boundary is the same instant in both."""
+    t = now + WAKE_TOLERANCE
+    return t.replace(minute=(t.minute // 30) * 30, second=0, microsecond=0)
 
 
 def next_slot(now_et: datetime) -> datetime:
@@ -127,20 +156,21 @@ def decide_why(now_utc: datetime, close: time) -> tuple[str, int, str]:
         if wait > PREOPEN_MAX_WAIT:
             return "stop", 0, (f"pre-open run at {now_et:%H:%M} ET: the 09:30 slot is more "
                                f"than {PREOPEN_MAX_WAIT} away")
-        return "intraday", int(wait.total_seconds()), "pre-open: waiting for the 09:30 slot"
+        return "intraday", _ceil_s(wait), "pre-open: waiting for the 09:30 slot"
     slot = next_slot(now_et)
     if slot < close_dt:
-        return "intraday", int((slot + DISPATCH_BUFFER - now_et).total_seconds()), "next slot"
-    wait = int((close_dt + EOD_DELAY - now_et).total_seconds())
+        return "intraday", _ceil_s(slot + DISPATCH_BUFFER - now_et), "next slot"
+    wait = _ceil_s(close_dt + EOD_DELAY - now_et)
     return "eod", max(wait, 30), "no slot left before the close"
 
 
 def still_open(now_utc: datetime, close: time) -> bool:
     """After the sleep: does the slot we are about to dispatch start inside the
-    session, at or after the 09:30 open and before the close?"""
-    now_et = now_utc.astimezone(ET)
-    slot_start = now_et - DISPATCH_BUFFER
-    return MARKET_OPEN <= slot_start.time() < close and now_et.weekday() < 5
+    session, at or after the 09:30 open and before the close? The slot is the
+    nearest half-hour (dispatch_slot), so a wake a second early or some seconds
+    late still names the intended slot (H-OPS-68)."""
+    slot_start = dispatch_slot(now_utc.astimezone(ET))
+    return MARKET_OPEN <= slot_start.time() < close and slot_start.weekday() < 5
 
 
 def probe_dispatch(now_utc: datetime) -> tuple[str, int]:
@@ -161,16 +191,16 @@ def probe_dispatch(now_utc: datetime) -> tuple[str, int]:
 
 
 def current_slot(now_utc: datetime) -> str:
-    """The slot `now` falls in, as 'YYYY-MM-DDTHH:MM:00Z' (UTC).
+    """The slot just dispatched, as 'YYYY-MM-DDTHH:MM:00Z' (UTC), by the same
+    rule as still_open() (dispatch_slot), so the watcher and the dispatch name
+    the same slot (H-OPS-68).
 
     Asked by the chain right after it dispatches a slot, to tell the missed-cycle
     watcher (slot_watch.yml) which slot to verify. The dispatch lands 30 s into
     the slot (DISPATCH_BUFFER) and its run-created verify takes at most ~36 s
     more, so "the slot now is in" is the slot just dispatched. ET and UTC differ
     by whole hours, so the half-hour floor is the same instant in both."""
-    n = now_utc.astimezone(timezone.utc)
-    slot = n.replace(minute=(n.minute // 30) * 30, second=0, microsecond=0)
-    return slot.strftime("%Y-%m-%dT%H:%M:00Z")
+    return dispatch_slot(now_utc.astimezone(timezone.utc)).strftime("%Y-%m-%dT%H:%M:00Z")
 
 
 def main(argv: list[str] | None = None) -> int:
