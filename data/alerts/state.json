@@ -41,15 +41,18 @@
   },
   "daily": {
     "date": "2026-12-04",
-    "sent_count": 3,
+    "sent_count": 6,
     "dedup_keys": [
       "macro_event:Geopolitical shock",
       "fill_overrun:claude:20261204T150321Z:claude-20261204T150321Z-01-a0",
-      "macro_event:Macro crisis"
+      "macro_event:Macro crisis",
+      "negative:cb_sonnet",
+      "negative:cb_argon",
+      "news:TJX:6ad62198cf"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "macro_event",
@@ -90,6 +93,30 @@
         },
         "disposition": "sent",
         "dispatch_id": "1cef492a5246"
+      },
+      {
+        "kind": "negative_return",
+        "severity": "WARN",
+        "title": "Claude Sonnet 5.5 went negative",
+        "timestamp": "2026-12-04T22:08:35.259633+00:00",
+        "disposition": "sent",
+        "dispatch_id": "1efadb92b650"
+      },
+      {
+        "kind": "negative_return",
+        "severity": "WARN",
+        "title": "Gemini 4 Argon went negative",
+        "timestamp": "2026-12-04T22:08:35.261393+00:00",
+        "disposition": "sent",
+        "dispatch_id": "c344180b03bf"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on TJX (held by 4)",
+        "timestamp": "2026-12-04T22:08:35.348746+00:00",
+        "disposition": "sent",
+        "dispatch_id": "66c58785ddb6"
       }
     ]
   },
