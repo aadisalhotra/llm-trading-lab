@@ -4084,6 +4084,56 @@
         "use": "The calibration set of cohort_refresh_ruling.md rev. 2 section 5, fixed by ruling item 3: 195 trading-call inputs, each with its screening call, all retained. Replayed byte for byte in the calibration of 2026-11-23..25 (docs/ops/calibration_2026-11-25/ on review/adapters-claude-5-5-2026-11-21; inputs exported at 2b5e7791c, be838ae and 75d8e2291, Monday's and Tuesday's files byte-identical across exports).",
         "evidence": "Counts from git at 75d8e2291 (tick files, image files and sizes, trade rows); window check by calling src/logging/call_inputs.keeps_image_bytes at main 3824cb758."
       }
+    ],
+    "2026-12": [
+      {
+        "id": "calibration_environment_2026_11_23_25",
+        "date": "2026-12-04",
+        "type": "environment_record",
+        "scope": "the calibration of the five refreshed arms (docs/ops/calibration_2026-11-25/, sessions 2026-11-23..25 replayed on 2026-11-23..26), against the production runner that trades them from 2026-12-01",
+        "authority": "h_res_28_rulings_2026-12-02.md section 3.3 item 1 (sha256 2c12749fad4f85c186ce3f8d63b6b05bff4557a664e1a7ac13efcbffcd4c98ee); replay_environment_ruling_2026-12-03.md (9929abcba5424b3d44c29c58a83fd5b17b42ce1903d728457d7a992049c5b7f4); replay_outcome_record_2026-12-03.md (80891cef30939740d5e7ec82c03f9047760607256387c6b9b59ee960fee9da23). Hub H-OPS-65, H-OPS-73 item 3.",
+        "where_calibration_ran": "The PI's Windows computer, its own CPython 3.14.4 (installed 2026-04-07), not the production lock. Calibration recorded no SDK versions in its tables (run_meta.json and the per-call files carry none); the versions below are the ones installed in that interpreter, read from pip metadata on 2026-12-04, each installed before calibration began on 2026-11-23 (dist-info times 2026-04-08/09, google-genai 2026-08-02), with no install since.",
+        "calibration_clients": {
+          "cb_sonnet, cb_opus": "anthropic 0.92.0 (PyPI 2026-04-08 16:55Z), which sends anthropic-version 2023-06-01; streamed",
+          "cb_astra": "openai 2.31.0 (PyPI 2026-04-08 21:01Z)",
+          "cb_grok": "requests 2.33.1 (the xAI adapter calls the REST API with requests)",
+          "cb_argon": "google-genai 2.16.0 (PyPI 2026-07-30 14:34Z)",
+          "transport": "httpx 0.28.1"
+        },
+        "production_clients": "The lock (requirements.txt, production_dependency_lock): anthropic 2.3.0, which sends anthropic-version 2026-10-21; openai 3.37.0; requests 2.34.2; google-genai 2.33.0; httpx 0.28.1 and httpx2 2.16.0; CPython 3.11 on ubuntu-latest. Automatic SDK retries off from 2026-12-01 (regime_boundaries.sdk_automatic_retries_off_2026_12_01).",
+        "comparison_with_production": "Claude arms: Operations' comparison of the production request with calibration's (hub H-OPS-62/64), ruled on in h_res_28 sections 1 and 2; the differences that remained open (SDK and API version, and the cap) were tested by the replay below. Astra, Grok and Argon: the same comparison (h_res_28 section 2.5) is open and is not covered by this entry.",
+        "replay": "h_res_28 section 2.3, run 2026-12-03 outside market hours by the production adapter on the full production lock (73 of 73 pins, installed with --no-deps into a scratch target) under CPython 3.14.4. The 234 request bodies (117 per Claude arm) were byte-identical to the ones the production runner built on CPython 3.11.18 with anthropic 2.3.0 (GitHub Actions run 47221558677, branch review/replay-reference-2026-12-03 at 9110c854a, artifact digest sha256 d9aa0e03ac54f4d7c2c330bd7df62188beccb5ad627e47d8bd26fff1afea17ec), with anthropic-version, anthropic-beta and content-type equal: 117 of 117 for each arm. All 272 requests the replay sent matched their verified body; the other 71 calls failed at connect (21 s, API_ERROR) and sent nothing. Measured fields were read from each call's raw final usage event. Table: replay_calls.csv, 343 rows, sha256 f7d5ee2296e75e8813eabd4f89674e813bb765ab4d93eca6bbf19824d62ab2b0, 115,231 B; raw usage hashes 0ac2d1903ccebc24ca7c960b179dbbbf27d2d4ba2178948eebe9eabd1f848780; summary 692158fbda7306758cca6599b10a28b5f19c8fe94287a3e799e3f2876d39b7b6.",
+        "outcome": "The registered paired test on set P, on the production shape: claude-sonnet-5-5 39 valid pairs, mean ratio 1.0254, 90% interval [0.9824, 1.0704]; claude-opus-5-5 39 pairs, 1.0361, [0.9722, 1.1042]. Both shown: Sonnet keeps sending effort high and Opus medium. Research's record (replay_outcome_record section 4): no difference in how often either arm reasoned is shown between calibration's environment and production's, or between the caps, at about 40 inputs per comparison; large effects are ruled out, small ones are not. This replay is the evidence that the difference in environment did not matter for the two Claude arms.",
+        "not_covered": "Astra, Grok and Argon: calibration's clients differ from the lock (openai 2.31.0 against 3.37.0, a major version; google-genai 2.16.0 against 2.33.0; requests 2.33.1 against 2.34.2). Whether any field that reaches the model differs is the open section 2.5 comparison; this entry records the versions only."
+      },
+      {
+        "id": "production_dependency_lock_majors_crossed",
+        "date": "2026-12-04",
+        "type": "record_addition",
+        "scope": "the floating install of the production path before the lock of 2026-10-24: the SDK major versions it crossed during the pilot",
+        "authority": "h_res_28_rulings_2026-12-02.md section 3.3 item 2 (sha256 2c12749fad4f85c186ce3f8d63b6b05bff4557a664e1a7ac13efcbffcd4c98ee). Hub H-OPS-65, H-OPS-73 item 3.",
+        "adds_to": "operational_events.2026-10[production_dependency_lock], which is not edited. That entry lists the releases inside the closure in the week before the lock and omits the one that mattered most for the Claude arms.",
+        "omitted_release": "anthropic 2.0.0, published on PyPI 2026-10-21 15:51:52Z. It changed the API version the SDK sends from 2023-06-01 to 2026-10-21, so both pilot Claude arms (claude-sonnet-4-6, claude-opus-4-6) were called on API version 2026-10-21 from the first production install after it.",
+        "majors_crossed_during_the_pilot": [
+          "google-genai 2.0.0, PyPI 2026-05-07 20:12Z",
+          "openai 3.0.0, PyPI 2026-08-12 01:55Z",
+          "anthropic 1.0.0, PyPI 2026-08-20 19:58Z",
+          "anthropic 2.0.0, PyPI 2026-10-21 15:51Z"
+        ],
+        "verification": "Each time read from the PyPI JSON API (earliest upload_time_iso_8601 of the release) on 2026-12-04; all four agree with h_res_28 section 3.3 to the minute.",
+        "inferred_not_read": "That production ran each release from the first install after its publication is inferred from the floating install, as in production_dependency_lock. The first intraday run whose install log shows anthropic 2.x is to be read from the GitHub run logs (h_res_28 section 4 item 3), which expire about 2027-01-19; that reading and the pilot boundary it times are not part of this entry."
+      },
+      {
+        "id": "missed_slots_2026_12_03",
+        "date": "2026-12-03",
+        "type": "operational_incident",
+        "scope": "the session of 2026-12-03, all books (the shakedown's five cb_* books and the snapshots, which traded on the venue path that day)",
+        "authority": "Hub H-OPS-67, H-OPS-68 item 5, H-OPS-73 item 3; replay_environment_ruling_2026-12-03.md section 2 (sha256 9929abcba5424b3d44c29c58a83fd5b17b42ce1903d728457d7a992049c5b7f4).",
+        "what_happened": "The 09:30 and 10:00 slots were not run. The 10:30 slot's run started at 15:43:04Z, 784 s into its slot; the slot-identity guard recorded it as late_start (data/state/missed_slots.jsonl, slot_id 2026-12-03T10:30) and it decided nothing. The slots from 11:00 to 15:30 ran: 10 of 13 slots decided. Stops were not evaluated from the open (14:30Z) until the first sweep at 16:03Z (cycle 20261203T160313Z, the 11:00 slot).",
+        "cause": "Three failures together. (1) The early-wake regression of 573da50df (landed 2026-12-02 in 4c35dc7e5): the market-open run (repository_dispatch, run 47121770152, 14:00:22Z) decided at 09:03:09.6 ET, slept int(wait) and woke at 09:30:29.9; still_open() read the slot as now - 30 s = 09:29:59.9, before the open, so the re-decision was 'intraday 1800' and the post-sleep branch dispatched nothing and exited 0, so nothing paged. (2) The watchdog that should have restarted the chain fired at 15:41:07Z, about 2 h 41 min late, starting run 47141523284 (15:43Z), the late_start run. (3) GitHub never created the 14:30Z and 15:00Z backup cron runs.",
+        "fix": "Commit 12f360e6b, landed on main in merge 29d5a6476 (2026-12-03 19:41 ET, hub H-OPS-71): dispatch_slot() matches a wake to the nearest half-hour, floor((now + 60 s) / 30 min), for the open check, the close check and --current-slot; every wait is rounded up; a post-sleep answer other than dispatch or eod fails the run red so notify-failure pages. 25 tests, 15 of which fail on the previous scheduler. First session on the fix, 2026-12-04: 13 of 13 slots ran, the 09:30 slot dispatched by the pre-open chain (run 47354677234, created 14:30:32Z; its tick committed at ec1fb90bc, 14:35:36Z), nothing in missed_slots.jsonl.",
+        "consequences": "Per replay_environment_ruling section 2.2 for the snapshots' venue books: the missed slots are missed decisions in their completeness; their stops were unprotected from the open to the 11:00 tick's sweep (about 93 min); the late 10:30 run decided nothing, so no row carries a late decision. The guard was in force: the ruling's section 2.1 premise that the 10:30 tick decided does not hold, and the day counts 10 slots under both the record and the rule."
+      }
     ]
   }
 }
