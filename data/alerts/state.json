@@ -40,84 +40,30 @@
     ]
   },
   "daily": {
-    "date": "2026-12-03",
-    "sent_count": 5,
+    "date": "2026-12-04",
+    "sent_count": 1,
     "dedup_keys": [
-      "state_cash:gpt",
-      "missed_cycle:2026-12-03",
-      "negative:cb_astra",
-      "negative:cb_grok",
-      "news:META:2909b1fca3",
-      "news:RTX:4128d8478f"
+      "macro_event:Geopolitical shock"
     ],
     "overflow": [],
-    "continuing": [
-      {
-        "kind": "state_anomaly",
-        "severity": "WARN",
-        "title": "State anomaly (cash): GPT-5.4",
-        "body": "GPT-5.4 has negative cash of $-0.29, explained by recorded fill slippage of $0.29.",
-        "context": {
-          "model": "gpt",
-          "models": [
-            "GPT-5.4"
-          ],
-          "numbers": {
-            "Cash": "$-0.29"
-          }
-        },
-        "fired_at_et": "2026-12-03 17:08 ET",
-        "timestamp": "2026-12-03T22:08:29.489634+00:00"
-      }
-    ],
-    "digest_sent": true,
+    "continuing": [],
+    "digest_sent": false,
     "fired_log": [
       {
-        "kind": "state_anomaly",
-        "severity": "WARN",
-        "title": "State anomaly (cash): GPT-5.4",
-        "timestamp": "2026-12-03T22:08:29.489634+00:00",
-        "disposition": "continuing"
-      },
-      {
-        "kind": "missed_cycle",
+        "kind": "macro_event",
         "severity": "CRITICAL",
-        "title": "3 slots produced no cycle: 09:30, 10:00, 10:30",
-        "timestamp": "2026-12-03T22:08:30.634500+00:00",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-04T14:32:53.903269+00:00",
+        "trigger": {
+          "headline": "How an Omani smugglers' cove became front line in Iran's war on shipping - Reuters",
+          "source": "Reuters",
+          "headline_time": "2026-12-04T12:22:02+00:00",
+          "category": "Geopolitical shock",
+          "matched_term": "war",
+          "score": -0.9153
+        },
         "disposition": "sent",
-        "dispatch_id": "0e7b19421e72"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "GPT-6 Astra went negative",
-        "timestamp": "2026-12-03T22:08:30.805451+00:00",
-        "disposition": "sent",
-        "dispatch_id": "c6743a8c7ace"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Grok 4.7 went negative",
-        "timestamp": "2026-12-03T22:08:30.807122+00:00",
-        "disposition": "sent",
-        "dispatch_id": "fff2774b743c"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on META (held by 7)",
-        "timestamp": "2026-12-03T22:08:30.890936+00:00",
-        "disposition": "sent",
-        "dispatch_id": "64f2d5cc9ed0"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on RTX (held by 4)",
-        "timestamp": "2026-12-03T22:08:30.892541+00:00",
-        "disposition": "sent",
-        "dispatch_id": "7edd3c58a8fd"
+        "dispatch_id": "a0401a29bfd8"
       }
     ]
   },
