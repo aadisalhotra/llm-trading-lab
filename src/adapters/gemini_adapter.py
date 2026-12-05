@@ -45,8 +45,15 @@ REFRESHED_MAX_OUTPUT_TOKENS = 20_480
 # identifier, plus any build string the provider returns for it once recorded
 # in calibration and the configuration verification. Listed by name, matched
 # exactly. Names are added only by hub ruling.
+# The fallback arms (h_res_26_rulings_2026-12-01.md section 2): the five
+# snapshots and DeepSeek come under the identity check from the handover, each
+# accepting its configured identifier plus any other string its responses
+# returned from 2026-12-01 to the close of 2026-12-04. None returned another
+# string on either leg (98 of 98 legs per book), so each list is the
+# configured identifier only.
 ACCEPTED_NAMES: dict[str, tuple[str, ...]] = {
     "gemini-4-argon": ("gemini-4-argon",),
+    "gemini-3.1-pro-preview": ("gemini-3.1-pro-preview",),
 }
 REFUSAL_FINISH_REASONS = frozenset({"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII",
                                     "RECITATION", "IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT",
@@ -295,10 +302,11 @@ class GeminiAdapter(BaseAdapter):
         metadata["cache_miss_tokens"] = (
             max(0, in_tok - int(cached)) if cached is not None else None
         )
-        if refreshed:
-            # The raw model_version, never the configured id it falls back to.
-            self.check_identity(model_version_raw, metadata)
         if self.tick_rules:
+            # The raw model_version, never the configured id it falls back to
+            # (a refreshed arm always; the snapshot from the handover, H-RES-26
+            # section 2).
+            self.check_identity(model_version_raw, metadata)
             # The finish-reason rule, before any text leaves the adapter
             # (snapshot from the handover, H-OPS-14).
             fr_name = metadata.get("finish_reason")

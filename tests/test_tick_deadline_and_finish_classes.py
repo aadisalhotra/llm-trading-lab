@@ -271,7 +271,7 @@ def test_argon_finish_classes(monkeypatch, finish, block, cls):
 # ------------------------------------------------------------- config and wiring
 def test_d_is_one_configured_value():
     settings = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
-    assert tick_deadline_seconds(settings) == 840            # hub H-OPS-14
+    assert tick_deadline_seconds(settings) == 810            # hub H-OPS-14, 840; H-OPS-77, 810
     assert tick_deadline_seconds({}) is None
     with pytest.raises(ValueError):
         tick_deadline_seconds({"tick_deadline": {"seconds": 775}})

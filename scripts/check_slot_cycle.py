@@ -15,23 +15,35 @@ the slot (src/cycle_watch.py defines a cycle). Outcomes:
     as false. (A run that starts in the NEXT slot's window never counts for this
     one: that slot was missed.)
 
+EXTERNAL SLOT CHECK (--slot-check; hub H-OPS-68 item 2, the every-slot form).
+On 2026-12-03 the chain stopped quietly before the open and dispatched no
+watcher, so nothing paged until the watchdog ran 2 h 41 min late. An external
+cron (cron-job.org, set up by the PI; no token in the repo) sends
+repository_dispatch `slot-check` to slot_watch.yml at :20 and :50 ET. Each run
+looks once at the slot that began about 20 min earlier, without polling, and
+pages CRITICAL if it has no decision record. The chain's watcher and this check
+share one dedup key, slot_missed:<slot_id> (src/alerts/slot_missed_claim.py):
+each claims it on main before it pages, so a slot pages once.
+
 DEADLINE = slot + 15 min. The hub asked for "about 10". Measured over the 76
 intraday tick commits from 2026-11-06 to 2026-11-16, a tick commits at a median
 of slot + 5.1 min, p90 + 6.0, max + 9.4 (2026-11-10 15:39:23Z). Ten minutes
 would leave 0.6 min of margin over the worst observed tick and page on a healthy
 slow cycle. Fifteen leaves 5.6.
 
-The watcher only DETECTS. It never dispatches, re-runs or touches the order path,
-and it commits nothing: the durable completeness record is written by the EOD
-sweep (src/alerts/events.py detect_missed_cycles), which already commits.
+The watcher only DETECTS. It never dispatches, re-runs or touches the order path.
+The only thing it commits is the slot's claim file under data/alerts/slot_missed/
+(new, one per paged slot, never touched by a tick); the durable completeness
+record is written by the EOD sweep (src/alerts/events.py detect_missed_cycles).
 
 STDLIB ONLY (tests/test_stdlib_only_entry_points.py): the workflow installs
 nothing, so a dependency fault cannot silence it. It reads origin/main with the
 git CLI that actions/checkout leaves on the runner.
 
-Exit codes: 0 = verdict delivered (PASS, or the CRITICAL was sent); 1 = a CRITICAL
-was due but the email failed, or origin could not be read by the deadline (the
-red run is then the signal); 2 = bad arguments.
+Exit codes: 0 = verdict delivered (PASS, the CRITICAL was sent, or the other check
+had already paged this slot); 1 = a CRITICAL was due but the email failed, the
+key could not be claimed (the page is still sent), or origin could not be read
+by the deadline (the red run is then the signal); 2 = bad arguments.
 """
 from __future__ import annotations
 
@@ -52,10 +64,11 @@ sys.path.insert(0, str(ROOT))
 
 from src.alerts.email_alerts import send_email  # noqa: E402
 from src.alerts.events import render_event_html  # noqa: E402
+from src.alerts.slot_missed_claim import ALREADY, CLAIMED, dedup_key, git_claim  # noqa: E402
 from src.config_loader import active_model_keys, force_utf8_console, load_env, load_settings  # noqa: E402
 from src.cycle_watch import (  # noqa: E402
     SLOT, admission_log_name, books_in_slot, classify_slot, month_log_name, parse_utc,
-    skip_in_slot, slot_label, withhold_in_slot,
+    skip_in_slot, slot_label, slot_start_containing, withhold_in_slot,
 )
 
 logger = logging.getLogger("check_slot_cycle")
@@ -100,6 +113,17 @@ Reader = Callable[[list[str], datetime], "dict[str, list[str]] | None"]
 # The slot's admission file lines, read from the same fetch; None = unreadable.
 AdmissionReader = Callable[[datetime], "list[str] | None"]
 Sender = Callable[[str, str, str], bool]
+# Claims slot_missed:<slot_id> on main before a page: CLAIMED, ALREADY or FAILED.
+Claimer = Callable[[datetime, str], str]
+# The external check runs at :20 and :50 ET and looks at the slot that began
+# about 20 min earlier. Flooring (now - 10 min) to the half hour gives that slot
+# for any fire from 6 min early to 9 min late.
+CHECK_LOOKBACK = timedelta(minutes=10)
+
+
+def slot_for_check(now_utc: datetime) -> datetime:
+    """The slot the external check at `now_utc` looks at."""
+    return slot_start_containing(now_utc - CHECK_LOOKBACK)
 
 
 def enabled_books(settings: dict, on: datetime | None = None) -> list[str]:
@@ -158,6 +182,23 @@ def email_sender(settings: dict) -> Sender:
     return send
 
 
+def git_claimer(repo: Path) -> Claimer:
+    def claim(slot: datetime, source: str) -> str:
+        return git_claim(repo, slot, source, datetime.now(timezone.utc))
+    return claim
+
+
+def claim_then_page(slot: datetime, source: str, claim: Claimer | None, send: Sender,
+                    title: str, body: str) -> tuple[str, bool]:
+    """Claim the slot's dedup key, then page unless the other check already
+    has. Returns (claim outcome, page sent). A FAILED claim still pages: a
+    duplicate page costs less than a missed slot nobody hears about."""
+    outcome = claim(slot, source) if claim is not None else CLAIMED
+    if outcome == ALREADY:
+        return outcome, False
+    return outcome, send("CRITICAL", title, body)
+
+
 def summary(line: str) -> None:
     """Append to the Actions job summary when running in CI; always log."""
     logger.info(line)
@@ -172,7 +213,8 @@ def summary(line: str) -> None:
 
 def watch(slot: datetime, books: list[str], reader: Reader, send: Sender,
           now: Callable[[], datetime], sleep: Callable[[float], None],
-          deadline: timedelta = DEADLINE, admission: AdmissionReader | None = None) -> int:
+          deadline: timedelta = DEADLINE, admission: AdmissionReader | None = None,
+          claim: Claimer | None = None) -> int:
     label = slot_label(slot)
     due = slot + deadline
     slot_end = slot + SLOT
@@ -231,10 +273,15 @@ def watch(slot: datetime, books: list[str], reader: Reader, send: Sender,
                         f"The chain dispatched this slot; a dispatched run that never starts, or "
                         f"starts too late, looks exactly like this. Nothing was re-dispatched. "
                         f"Check the Actions run for the slot and the broker for orders.")
-            ok = send("CRITICAL", title, body)
+            outcome, ok = claim_then_page(slot, "chain-watcher", claim, send, title, body)
+            if outcome == ALREADY:
+                summary(f"MISSED slot {label} ET: no record by {due:%H:%M}Z; {dedup_key(slot)} "
+                        f"already paged by the external check; no second page")
+                return 0
             summary(f"{'WITHHELD' if withheld is not None else 'MISSED'} slot {label} ET: no "
-                    f"record by {due:%H:%M}Z; CRITICAL {'sent' if ok else 'NOT sent'}")
-            if not ok:
+                    f"record by {due:%H:%M}Z; CRITICAL {'sent' if ok else 'NOT sent'}; "
+                    f"{dedup_key(slot)} {outcome}")
+            if not ok or outcome != CLAIMED:
                 return 1
             critical_sent = True
         if critical_sent and t >= slot_end:
@@ -243,15 +290,63 @@ def watch(slot: datetime, books: list[str], reader: Reader, send: Sender,
         sleep(POLL_SECONDS)
 
 
+def check_once(slot: datetime, books: list[str], reader: Reader, send: Sender,
+               now: Callable[[], datetime], admission: AdmissionReader | None = None,
+               claim: Claimer | None = None) -> int:
+    """The external slot check: one look, no polling, no late follow-up."""
+    label = slot_label(slot)
+    t = now()
+    logs = reader(books, slot)
+    if logs is None:
+        summary(f"UNVERIFIED slot {label} ET (slot check): origin/main unreadable at {t:%H:%M:%S}Z")
+        return 1
+    counts = books_in_slot(logs, slot)
+    if classify_slot(counts) != "MISSED_CYCLE":
+        have = sum(1 for n in counts.values() if n > 0)
+        summary(f"PASS slot {label} ET (slot check): cycle present ({have}/{len(books)} books) "
+                f"at {t:%H:%M:%S}Z")
+        return 0
+    lines = (admission(slot) or []) if admission else []
+    skipped = skip_in_slot(lines, slot)
+    if skipped is not None:
+        summary(f"SKIPPED slot {label} ET (slot check): deliberate skip "
+                f"({skipped.get('skip_reason')}); no page")
+        return 0
+    withheld = withhold_in_slot(lines, slot)
+    title = f"Slot {label} produced no cycle"
+    cause = (f"It was <b>withheld by the admission guard</b> ({withheld.get('event')}, guard "
+             f"{withheld.get('guard')}, reason {withheld.get('reason')}). "
+             if withheld is not None else "")
+    body = (f"No book wrote a decision record for the <b>{label} ET</b> slot "
+            f"({slot:%Y-%m-%d %H:%M}Z) by {t:%H:%M}Z. {cause}This page comes from the "
+            f"<b>external slot check</b>, which runs whether or not the chain is alive. The "
+            f"chain's own watcher had not paged for this slot, so the chain may have stopped "
+            f"and no later slot may be dispatched either. Nothing was re-dispatched. Check "
+            f"the Actions runs and the broker for orders.")
+    outcome, ok = claim_then_page(slot, "slot-check", claim, send, title, body)
+    if outcome == ALREADY:
+        summary(f"MISSED slot {label} ET (slot check): {dedup_key(slot)} already paged by the "
+                f"chain's watcher; no second page")
+        return 0
+    summary(f"MISSED slot {label} ET (slot check): no record at {t:%H:%M:%S}Z; CRITICAL "
+            f"{'sent' if ok else 'NOT sent'}; {dedup_key(slot)} {outcome}")
+    return 0 if ok and outcome == CLAIMED else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(stream=sys.stdout, level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     force_utf8_console()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--slot", required=True, help="slot start, UTC, YYYY-MM-DDTHH:(00|30):00Z")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--slot", help="slot start, UTC, YYYY-MM-DDTHH:(00|30):00Z (the chain's watcher)")
+    mode.add_argument("--slot-check", action="store_true",
+                      help="external check: look once at the slot that began ~20 min ago")
     ap.add_argument("--close-et", default="", help="the day's NYSE close, ET HH:MM, or 'closed'")
     args = ap.parse_args(argv)
     # The value arrives from a workflow_dispatch input: validate strictly.
+    if args.slot_check:
+        args.slot = slot_for_check(datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     if not SLOT_RE.match(args.slot or ""):
         logger.error("--slot must be YYYY-MM-DDTHH:(00|30):00Z, got %r", args.slot)
         return 2
@@ -273,9 +368,13 @@ def main(argv: list[str] | None = None) -> int:
     if not books:
         logger.error("no enabled books in settings; nothing to watch")
         return 2
+    if args.slot_check:
+        return check_once(parse_utc(args.slot), books, git_reader(ROOT), email_sender(settings),
+                          now=lambda: datetime.now(timezone.utc),
+                          admission=git_admission_reader(ROOT), claim=git_claimer(ROOT))
     return watch(parse_utc(args.slot), books, git_reader(ROOT), email_sender(settings),
                  now=lambda: datetime.now(timezone.utc), sleep=_time.sleep,
-                 admission=git_admission_reader(ROOT))
+                 admission=git_admission_reader(ROOT), claim=git_claimer(ROOT))
 
 
 if __name__ == "__main__":

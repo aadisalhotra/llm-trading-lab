@@ -12,11 +12,21 @@ name: Slot Watch
 # 2026-11-16 the 15:30 ET run was created on time, then held by GitHub with no
 # jobs for 30 minutes, past the close. It finished green and nothing alerted.
 #
-# DETECTION ONLY. It never dispatches, re-runs or trades, and it commits nothing
-# (read-only token). The durable completeness event is written by the EOD sweep,
-# which already commits (src/alerts/events.py detect_missed_cycles). The 09:30
-# slot, which the external kick starts rather than the chain, is covered only by
-# that EOD sweep.
+# External slot check (hub H-OPS-68 item 2): an external cron (cron-job.org, set
+# up by the PI) sends repository_dispatch `slot-check` at :20 and :50 ET. Each
+# run looks once at the slot that began about 20 min earlier and pages if it has
+# no decision record, whether or not the chain is alive (2026-12-03: the chain
+# stopped before the open, dispatched no watcher, and nothing paged). This also
+# covers the 09:30 slot, which the external kick starts rather than the chain.
+#
+# One page per slot: the chain's watcher and the slot check share the dedup key
+# slot_missed:<slot_id>, claimed by committing a new claim file under
+# data/alerts/slot_missed/ to main before paging (src/alerts/slot_missed_claim.py).
+#
+# DETECTION ONLY. It never dispatches, re-runs or trades. The only commit it
+# makes is that claim file (hence contents: write); no tick touches that path, so
+# a claim cannot conflict with a tick's rebase. The durable completeness event is
+# written by the EOD sweep (src/alerts/events.py detect_missed_cycles).
 #
 # No concurrency group. This workflow deliberately stays OUT of the
 # intraday-pipeline group: a pending watcher there could displace a pending
@@ -24,6 +34,8 @@ name: Slot Watch
 # group of its own: each run is read-only and watches one slot, and a shared
 # group would let a pending watcher be replaced by the next slot's watcher.
 on:
+  repository_dispatch:
+    types: [slot-check]
   workflow_dispatch:
     inputs:
       slot:
@@ -39,7 +51,8 @@ on:
         type: string
 
 permissions:
-  contents: read
+  # Write only for the slot's claim file (data/alerts/slot_missed/).
+  contents: write
 
 jobs:
   watch:
@@ -58,8 +71,30 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Bot identity for the claim commit
+        run: |
+          git config user.name "llm-trading-lab-bot"
+          git config user.email "actions@github.com"
+
+      # The slot check has no chain gate to hand it the day's close, so it reads
+      # the calendar itself, exactly as the chain's gate does. Best-effort install
+      # and fail-open (check_trading_day.py): with no calendar it watches a full
+      # session, so a calendar fault can cost a false page, never a missed one.
+      - name: Install calendar dependency (best-effort)
+        if: ${{ github.event_name == 'repository_dispatch' }}
+        run: pip install pandas pandas-market-calendars -c requirements.txt || true
+      - name: Session for the slot check
+        id: session
+        if: ${{ github.event_name == 'repository_dispatch' }}
+        run: |
+          trading=$(python scripts/check_trading_day.py)
+          close=$(python scripts/check_trading_day.py --close)
+          if [ "$trading" = "false" ]; then close="closed"; fi
+          echo "close_et=$close" >> "$GITHUB_OUTPUT"
+
       # Stdlib only, no pip install (tests/test_stdlib_only_entry_points.py).
       - name: Verify the slot produced a cycle
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           # A free-text dispatch input: bound to env and never interpolated
           # into the script. The script also validates it against a strict
@@ -70,3 +105,12 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
         run: python scripts/check_slot_cycle.py --slot "$SLOT" --close-et "$CLOSE_ET"
+
+      - name: External slot check
+        if: ${{ github.event_name == 'repository_dispatch' }}
+        env:
+          CLOSE_ET: ${{ steps.session.outputs.close_et }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
+        run: python scripts/check_slot_cycle.py --slot-check --close-et "$CLOSE_ET"

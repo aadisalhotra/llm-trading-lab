@@ -39,9 +39,17 @@ REFRESHED_MAX_TOKENS = 20_480
 # identifier, plus any build string the provider returns for it once recorded
 # in calibration and the configuration verification. Listed by name, matched
 # exactly. Names are added only by hub ruling.
+# The fallback arms (h_res_26_rulings_2026-12-01.md section 2): the five
+# snapshots and DeepSeek come under the identity check from the handover, each
+# accepting its configured identifier plus any other string its responses
+# returned from 2026-12-01 to the close of 2026-12-04. None returned another
+# string on either leg (98 of 98 legs per book), so each list is the
+# configured identifier only.
 ACCEPTED_NAMES: dict[str, tuple[str, ...]] = {
     "claude-sonnet-5-5": ("claude-sonnet-5-5",),
     "claude-opus-5-5": ("claude-opus-5-5",),
+    "claude-sonnet-4-6": ("claude-sonnet-4-6",),
+    "claude-opus-4-6": ("claude-opus-4-6",),
 }
 
 
@@ -290,10 +298,12 @@ class AnthropicAdapter(BaseAdapter):
         )
         if self.tick_rules:
             # The finish-reason rule, before any text leaves the adapter: only
-            # end_turn is returned for parsing. The snapshots come under it at
-            # the handover (H-OPS-14); identity stays refreshed-only (a
-            # snapshot echoes its alias, so check_identity is a no-op there).
-            self.check_identity(facts.get("model") if facts else None, metadata)
+            # end_turn is returned for parsing. The snapshots come under it, and
+            # under the identity check, at the handover (H-OPS-14; H-RES-26
+            # section 2). The name as returned: the stream's message_start on
+            # the refreshed path, the Message's model on the snapshots' path.
+            self.check_identity(facts.get("model") if facts else getattr(response, "model", None),
+                                metadata)
             fc = finish_class(stop_reason)
             metadata["finish_class"] = fc
             sd = getattr(response, "stop_details", None)

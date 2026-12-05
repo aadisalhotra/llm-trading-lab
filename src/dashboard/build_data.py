@@ -21,6 +21,7 @@ from ..analytics import (
     compute_spy_benchmark_metrics,
     load_eod_history,
 )
+from ..analytics.performance import book_epoch, canonical_perf_frame
 from ..config_loader import (
     starting_capital as _starting_capital_guarded,
     DATA_DIR,
@@ -154,10 +155,14 @@ def _recent_summaries_per_model(
     return out
 
 
-def _equity_curve(model_key: str) -> list[dict[str, Any]]:
+def _equity_curve(model_key: str, settings: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     # One point per date (EOD_DEDUP_RULE). Until 2026-10-24 this plotted every
     # raw row, so the launch window's duplicate dates drew extra points.
-    df = load_eod_history(model_key)
+    # Finding R2 (h_res_24_rulings_2026-11-30.md section 4): the curve is the
+    # book's CURRENT EPOCH only (canonical_perf_frame). The whole history ran
+    # each venue book from ~$100,000 in April to ~$2,000, a 98% "loss" that is an
+    # epoch boundary, not a return.
+    df = canonical_perf_frame(model_key, settings)
     if df.empty:
         return []
     return [
@@ -201,15 +206,24 @@ def _intraday_curve(model_key: str, session_date: str) -> list[dict[str, Any]]:
     return out
 
 
-def _build_cost_tracker(model_keys: list[str], starting_capital: float) -> list[dict[str, Any]]:
+def _build_cost_tracker(model_keys: list[str], settings: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Per-model API cost rollups + ROI calc for the dashboard cost panel.
 
     Returns one row per model with:
         - model_key
         - cost_today_usd, cost_week_usd, cost_month_usd, cost_total_usd
         - cost_per_trade_usd  (None if no trades)
-        - net_pnl_usd         (gross P&L $ minus total API cost)
-        - is_profitable       (True if cumulative return $ > total API cost)
+        - epoch_start, inception_value  (the book's current epoch)
+        - cost_epoch_usd      (API cost since the epoch began)
+        - gross_pnl_usd       (current value minus the epoch's inception value)
+        - net_pnl_usd         (gross P&L $ minus the epoch's API cost)
+        - is_profitable       (True if the epoch's P&L $ > the epoch's API cost)
+
+    Finding R3 (h_res_24_rulings_2026-11-30.md section 4): P&L and its cost are
+    both anchored to the book's own epoch. Until 2026-12-05 gross P&L was the
+    whole history's last value minus the lab-wide capital, so DeepSeek (a
+    $100,000 paper book) showed ~$122,000 against $2,000. cost_*_usd windows
+    other than the epoch's are unchanged; cost_total_usd stays the lifetime cost.
 
     "Today" / "this week" / "this month" / "total" are all UTC-anchored to
     keep the math consistent with the trade log timestamps.
@@ -229,21 +243,21 @@ def _build_cost_tracker(model_keys: list[str], starting_capital: float) -> list[
         month = compute_api_cost_summary_window(key, since=month_start)
         total = compute_api_cost_summary_window(key, since=None)   # full history
 
-        # Gross P&L $ = current value - configured starting capital, the same
-        # inception anchor the leaderboard uses (performance._starting_capital).
-        # Until 2026-10-24 the anchor was the perf log's FIRST row, which for
-        # claude (no 2026-04-08 seed rows) was a 2026-04-09 smoke-test row,
-        # 100,035.24, and would have become the 04-09 close under the
-        # registered EOD_DEDUP_RULE. Neither is the book's inception value.
-        df = load_eod_history(key)
+        # Gross P&L $ = the epoch's last close - the epoch's inception value,
+        # the anchor compute_metrics uses (book_epoch), on the epoch-sliced
+        # frame. No P&L is computed across an epoch boundary.
+        epoch_start, inception_value = book_epoch(key, settings)
+        epoch = compute_api_cost_summary_window(
+            key, since=datetime.strptime(epoch_start, "%Y-%m-%d").replace(tzinfo=timezone.utc))
+        df = canonical_perf_frame(key, settings)
         gross_pnl_usd: float | None = None
         if not df.empty:
             try:
-                gross_pnl_usd = float(df["total_value"].iloc[-1]) - starting_capital
+                gross_pnl_usd = float(df["total_value"].iloc[-1]) - float(inception_value)
             except (KeyError, IndexError, ValueError):
                 pass
 
-        net_pnl_usd = (gross_pnl_usd - total["cost_usd"]) if gross_pnl_usd is not None else None
+        net_pnl_usd = (gross_pnl_usd - epoch["cost_usd"]) if gross_pnl_usd is not None else None
 
         cost_per_trade = None
         if total["trades_executed"] > 0:
@@ -255,6 +269,9 @@ def _build_cost_tracker(model_keys: list[str], starting_capital: float) -> list[
             "cost_week_usd": round(float(week["cost_usd"]), 4),
             "cost_month_usd": round(float(month["cost_usd"]), 4),
             "cost_total_usd": round(float(total["cost_usd"]), 4),
+            "epoch_start": epoch_start,
+            "inception_value": round(float(inception_value), 2),
+            "cost_epoch_usd": round(float(epoch["cost_usd"]), 4),
             "cost_per_trade_usd": cost_per_trade,
             "trades_executed_total": int(total["trades_executed"]),
             "trades_executed_month": int(month["trades_executed"]),
@@ -485,6 +502,7 @@ def _compute_trade_analytics(
 
 def _compute_correlation_matrix(
     model_keys: list[str],
+    settings: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Compute pairwise Pearson correlation of daily returns across all models.
 
@@ -498,9 +516,12 @@ def _compute_correlation_matrix(
     # Performance logs carry frozen launch-window duplicate dates; the
     # registered EOD_DEDUP_RULE keeps the last row per date (the EOD record)
     # before computing day-over-day returns.
+    # Finding R2: each book's returns come from its current epoch only
+    # (canonical_perf_frame), so no return spans an epoch boundary (the
+    # 2026-11-06 re-inception read as a -98% day).
     returns_by_model: dict[str, dict[str, float]] = {}
     for key in model_keys:
-        eod = load_eod_history(key)
+        eod = canonical_perf_frame(key, settings)
         if eod.empty or len(eod) < 2:
             returns_by_model[key] = {}
             continue
@@ -1147,6 +1168,72 @@ def leaderboard_snapshot_name(run_date: datetime | None = None) -> str:
     return f"{day.strftime('%Y-%m-%d')}.json"
 
 
+def _principal_epoch(epochs: dict[str, tuple[str, float]]) -> tuple[str, float] | None:
+    """The (start, inception value) shared by the most public books; a tie goes
+    to the later start. The leaderboard's single SPY row and the SPY line are
+    anchored to it. On 2026-12-05 that is the snapshots' venue epoch
+    (2026-11-06, $2,000; five books) over DeepSeek's paper epoch (one)."""
+    if not epochs:
+        return None
+    counts: dict[tuple[str, float], int] = {}
+    for e in epochs.values():
+        counts[e] = counts.get(e, 0) + 1
+    return max(counts, key=lambda e: (counts[e], e[0]))
+
+
+def _spy_epoch_curve(spy_df: Any, start: str, capital: float) -> list[dict[str, Any]]:
+    """SPY bought with `capital` on the epoch's first date and held: one point
+    per date from `start` (finding R3). The series is EOD, so SPY is bought at
+    the first date's CLOSE, while a book incepts at that date's first tick: the
+    window starts up to one session later than the book's. Disclosed; alpha
+    for a re-incepted book stays None (compute_metrics) until SPY is anchored at
+    the epoch's first tick."""
+    if spy_df is None or not len(spy_df):
+        return []
+    win = spy_df[spy_df["date_str"] >= start]
+    if not len(win):
+        return []
+    base = float(win.iloc[0]["benchmark_value"])
+    if base <= 0:
+        return []
+    shares = float(capital) / base
+    return [{"date": r["date_str"], "value": float(r["benchmark_value"]) * shares,
+             "benchmark": float(r["benchmark_value"])} for _, r in win.iterrows()]
+
+
+def spy_benchmarks_by_epoch(epochs: dict[str, tuple[str, float]], spy_df: Any) -> list[dict[str, Any]]:
+    """One SPY series per epoch among the public books, each over that epoch's
+    window and scaled to its inception value (h_res_24 section 4.4 item 2: the
+    SPY row covers its table's window only)."""
+    groups: dict[tuple[str, float], list[str]] = {}
+    for key, e in epochs.items():
+        groups.setdefault(e, []).append(key)
+    out = []
+    for (start, capital), books in sorted(groups.items()):
+        curve = _spy_epoch_curve(spy_df, start, capital)
+        out.append({"epoch_start": start, "inception_value": float(capital), "books": sorted(books),
+                    "cumulative_return": (curve[-1]["value"] / curve[0]["value"] - 1.0)
+                    if len(curve) >= 2 else None,
+                    "curve": curve})
+    return out
+
+
+def public_budget_status(status: dict[str, Any], public_keys: list[str]) -> dict[str, Any]:
+    """The budget block as published: each provider's `models` list names public
+    books only (hub H-OPS-61 item 2; H-OPS-07 (1): no cb_* book is public before
+    the open of 2026-12-07). The spend, cap and status stay the provider's whole
+    month-to-date bill, which is what the cap governs; the hub ruled that the
+    totals may include a non-public book's spend. compute_budget_status itself is
+    unchanged, because the budget alerts read every book."""
+    public = set(public_keys)
+    out = dict(status)
+    out["providers"] = {
+        provider: {**info, "models": [m for m in info.get("models") or [] if m in public]}
+        for provider, info in (status.get("providers") or {}).items()
+    }
+    return out
+
+
 def build_dashboard_payload(prices: dict[str, float] | None = None,
                             run_date: datetime | None = None) -> dict[str, Any]:
     settings = load_settings()
@@ -1176,8 +1263,17 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     # very bottom of the leaderboard. The "benchmark" cohort tag tells the
     # frontend to render it with neutral gray styling and pin it below
     # all model rows regardless of sort.
-    starting_capital = _starting_capital_guarded(settings)
-    spy_metrics = compute_spy_benchmark_metrics(starting_capital=starting_capital)
+    # Finding R3: SPY is anchored per epoch. The single SPY row is the principal
+    # epoch's (the one most public books share), over its window and at its
+    # inception value; every epoch's own SPY series is in spy_benchmarks.
+    # _starting_capital_guarded still runs first: it raises PendingCapitalError
+    # when the deployed capital is unset, which must stop the build as before.
+    _starting_capital_guarded(settings)
+    epochs = {key: book_epoch(key, settings) for key in model_keys}
+    principal = _principal_epoch(epochs)
+    spy_metrics = (compute_spy_benchmark_metrics(starting_capital=principal[1], settings=settings,
+                                                 since=principal[0])
+                   if principal is not None else None)
     if spy_metrics is not None:
         spy_metrics["rank"] = len(leaderboard) + 1   # nominal — frontend pins to bottom anyway
         spy_metrics["cohort"] = "benchmark"
@@ -1207,7 +1303,7 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
         eod_dates[key] = hist["date"].iloc[-1].strftime("%Y-%m-%d") if not hist.empty else None
     annotate_cash_flags(leaderboard, portfolios, eod_dates, state_dates)
 
-    equity_curves = {key: _equity_curve(key) for key in model_keys}
+    equity_curves = {key: _equity_curve(key, settings) for key in model_keys}
     # Synthetic SPY buy-and-hold equity curve for the leaderboard sparkline.
     # Built from the benchmark_value field of whichever model has the LONGEST
     # benchmark series (model perf logs differ in length — Sonnet was added
@@ -1215,7 +1311,6 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     # the full history). All benchmark prices are identical since the
     # pipeline fetches one SPY price per tick, so we just need the longest.
     spy_curve: list[dict[str, Any]] = []
-    spy_start_capital = _starting_capital_guarded(settings)
     # Anchor the SPY buy-and-hold curve on the ONE canonical, deterministic SPY
     # series (pre-inception rows dropped, one row per date, inception anchor
     # pinned in the Phase-A ledger) — the same series the leaderboard SPY row and
@@ -1223,15 +1318,11 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     # anchored on the first raw benchmark point, which was the pre-inception
     # 2026-04-08 seed (676.01) and overstated SPY at 10.32% vs the canonical 9.61%.
     spy_series_df = canonical_spy_series(settings)
-    if spy_series_df is not None and len(spy_series_df):
-        base = float(spy_series_df.iloc[0]["benchmark_value"])
-        if base > 0:
-            shares = spy_start_capital / base
-            spy_curve = [
-                {"date": r["date_str"], "value": float(r["benchmark_value"]) * shares,
-                 "benchmark": float(r["benchmark_value"])}
-                for _, r in spy_series_df.iterrows()
-            ]
+    # Finding R3: the line is the principal epoch's, from its start and at its
+    # inception value, like the SPY row above.
+    if principal is not None:
+        spy_curve = _spy_epoch_curve(spy_series_df, principal[0], principal[1])
+    spy_benchmarks = spy_benchmarks_by_epoch(epochs, spy_series_df)
     if spy_curve:
         equity_curves["spy_benchmark"] = spy_curve
 
@@ -1252,9 +1343,9 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
         day_num = 0
         total_days = 0
 
-    cost_tracker = _build_cost_tracker(model_keys, starting_capital)
+    cost_tracker = _build_cost_tracker(model_keys, settings)
     try:
-        budget_status = compute_budget_status(settings)
+        budget_status = public_budget_status(compute_budget_status(settings), model_keys)
     except Exception:
         logger.exception("compute_budget_status failed; using empty fallback")
         budget_status = {"providers": {}, "any_warn": False, "any_critical": False}
@@ -1299,7 +1390,7 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
 
     # Model correlation matrix — pairwise Pearson correlation of daily returns
     try:
-        correlation_matrix = _compute_correlation_matrix(model_keys)
+        correlation_matrix = _compute_correlation_matrix(model_keys, settings)
     except Exception:
         logger.exception("_compute_correlation_matrix failed; correlation_matrix=None")
         correlation_matrix = None
@@ -1325,6 +1416,7 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
         "prompt_version": settings["prompt_version"],
         "cost_tracker": cost_tracker,
         "budget_status": budget_status,
+        "spy_benchmarks": spy_benchmarks,
         "consensus_picks": consensus_picks,
         "agreement_returns": agreement_returns,
         "confidence_calibration": confidence_calibration,

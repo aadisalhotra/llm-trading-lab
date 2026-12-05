@@ -151,7 +151,8 @@ def _stub_dashboard(monkeypatch, tmp_path, settings):
     monkeypatch.setattr(bd, "load_portfolio", load_portfolio)
     monkeypatch.setattr(bd, "load_eod_history", lambda key: pd.DataFrame())
     monkeypatch.setattr(bd, "annotate_cash_flags", lambda *a, **k: None)
-    monkeypatch.setattr(bd, "_equity_curve", lambda key: [])
+    monkeypatch.setattr(bd, "_equity_curve", lambda key, s=None: [])
+    monkeypatch.setattr(bd, "book_epoch", lambda key, s=None: ("2026-11-06", 2000.0))
     monkeypatch.setattr(bd, "canonical_spy_series", lambda s: None)
     monkeypatch.setattr(bd, "_intraday_curve", lambda key, d: [])
     monkeypatch.setattr(bd, "_build_cost_tracker", rec("cost_tracker", []))
@@ -181,6 +182,28 @@ def test_the_dashboard_shows_no_refreshed_book_before_the_open_of_12_07(monkeypa
     for panel in ("leaderboard", "cost_tracker", "trade_feed", "consensus", "correlation",
                   "market_brief", "mvp"):
         assert seen[panel] == expected, panel
+
+
+@pytest.mark.parametrize("when,shown", [(et(2026, 12, 3, 16, 5), False), (et(2026, 12, 7, 10, 5), True)])
+def test_the_budget_block_names_public_books_only(monkeypatch, tmp_path, when, shown):
+    # Hub H-OPS-61 item 2: dashboard.json's budget_status listed every cb_* key
+    # from 2026-12-01. The models lists now name public books only; the spend
+    # (the provider's whole bill, which the cap governs) is unchanged.
+    bd, _, _ = _stub_dashboard(monkeypatch, tmp_path, SHIPPED)
+    every = {}
+    for key, cfg in SHIPPED["models"].items():
+        every.setdefault(cfg["provider"], []).append(key)
+    full = {"providers": {p: {"spend_usd": 1.5, "cap_usd": 10.0, "status": "ok", "models": sorted(k)}
+                          for p, k in every.items()}, "any_warn": False, "any_critical": False}
+    monkeypatch.setattr(bd, "compute_budget_status", lambda s: full)
+    payload = bd.build_dashboard_payload(prices={}, run_date=when)
+    listed = [m for info in payload["budget_status"]["providers"].values() for m in info["models"]]
+    assert sorted(listed) == sorted(payload["models"])
+    assert any(m.startswith("cb_") for m in listed) is shown
+    assert all(info["spend_usd"] == 1.5 for info in payload["budget_status"]["providers"].values())
+    assert set(payload["budget_status"]["providers"]) == set(every)
+    # The budget alerts' own input is not filtered.
+    assert any(k.startswith("cb_") for info in full["providers"].values() for k in info["models"])
 
 
 def test_the_daily_report_lists_public_books_only():

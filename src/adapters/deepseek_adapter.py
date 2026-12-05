@@ -27,11 +27,24 @@ logger = logging.getLogger("llmlab.adapter.deepseek")
 FINISH_CLASSES: dict[str, str] = {"stop": FINISH_NORMAL, "length": FINISH_TRUNCATED,
                                   "content_filter": FINISH_REFUSAL}
 
+# DeepSeek, with the fallback arms (h_res_26_rulings_2026-12-01.md section 2): the five
+# snapshots and DeepSeek come under the identity check from the handover, each
+# accepting its configured identifier plus any other string its responses
+# returned from 2026-12-01 to the close of 2026-12-04. None returned another
+# string on either leg (98 of 98 legs per book), so each list is the
+# configured identifier only.
+ACCEPTED_NAMES: dict[str, tuple[str, ...]] = {
+    "deepseek-v4-pro": ("deepseek-v4-pro",),
+}
+
 
 class DeepSeekAdapter(BaseAdapter):
     provider_name = "deepseek"
     supports_vision = False   # deepseek-chat is text-only; deepseek-vl is a separate model
     BASE_URL = "https://api.deepseek.com/v1/chat/completions"
+
+    def accepted_names(self) -> tuple[str, ...]:
+        return ACCEPTED_NAMES.get(self.model, ())
 
     def _call_api(
         self,
@@ -136,6 +149,9 @@ class DeepSeekAdapter(BaseAdapter):
         metadata["cache_miss_tokens"] = usage.get("prompt_cache_miss_tokens")
 
         if self.tick_rules:
+            # Identity first, on the name as returned (H-RES-26 section 2 item 4:
+            # every arm in a tick under one set of failure classes).
+            self.check_identity(data.get("model"), metadata)
             # The finish-reason rule, before any text leaves the adapter.
             fr = metadata.get("finish_reason")
             fc = FINISH_CLASSES.get(str(fr), FINISH_ABNORMAL)
