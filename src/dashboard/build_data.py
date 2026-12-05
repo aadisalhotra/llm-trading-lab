@@ -1147,6 +1147,22 @@ def leaderboard_snapshot_name(run_date: datetime | None = None) -> str:
     return f"{day.strftime('%Y-%m-%d')}.json"
 
 
+def public_budget_status(status: dict[str, Any], public_keys: list[str]) -> dict[str, Any]:
+    """The budget block as published: each provider's `models` list names public
+    books only (hub H-OPS-61 item 2; H-OPS-07 (1): no cb_* book is public before
+    the open of 2026-12-07). The spend, cap and status stay the provider's whole
+    month-to-date bill, which is what the cap governs; the hub ruled that the
+    totals may include a non-public book's spend. compute_budget_status itself is
+    unchanged, because the budget alerts read every book."""
+    public = set(public_keys)
+    out = dict(status)
+    out["providers"] = {
+        provider: {**info, "models": [m for m in info.get("models") or [] if m in public]}
+        for provider, info in (status.get("providers") or {}).items()
+    }
+    return out
+
+
 def build_dashboard_payload(prices: dict[str, float] | None = None,
                             run_date: datetime | None = None) -> dict[str, Any]:
     settings = load_settings()
@@ -1254,7 +1270,7 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
 
     cost_tracker = _build_cost_tracker(model_keys, starting_capital)
     try:
-        budget_status = compute_budget_status(settings)
+        budget_status = public_budget_status(compute_budget_status(settings), model_keys)
     except Exception:
         logger.exception("compute_budget_status failed; using empty fallback")
         budget_status = {"providers": {}, "any_warn": False, "any_critical": False}
