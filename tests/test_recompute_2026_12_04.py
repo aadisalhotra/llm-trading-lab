@@ -5,7 +5,9 @@ import importlib.util
 import json
 import os
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -151,3 +153,70 @@ def test_the_tool_is_read_only():
     src = (ROOT / "scripts" / "calibration" / "recompute_2026_12_04.py").read_text(encoding="utf-8")
     assert "settings.json\").write" not in src and "write_text" in src   # only --out
     assert src.count("write_text(") == 1
+
+
+# ------------------------------------- the git bounds (hub H-OPS-77, 2026-12-05)
+def test_the_bounds_are_whole_et_days_with_their_offsets():
+    assert rc.et_day_bounds("2026-11-06", "2026-12-04") == (
+        "2026-11-06T00:00:00-05:00", "2026-12-05T00:00:00-05:00")
+    # Across the end of daylight time (2026-11-01) each bound keeps its own offset.
+    assert rc.et_day_bounds("2026-10-30", "2026-11-01") == (
+        "2026-10-30T00:00:00-04:00", "2026-11-02T00:00:00-05:00")
+
+
+# One tick early on the first day, one late on it, one on the last day, and one
+# the day after the last day, which the window must not reach.
+TICKS = [("20261106T143319Z", "2026-11-06", "2026-11-06T14:36:00+00:00"),   # 09:36 ET
+         ("20261106T203302Z", "2026-11-06", "2026-11-06T20:36:00+00:00"),   # 15:36 ET
+         ("20261130T203300Z", "2026-11-30", "2026-11-30T20:35:30+00:00"),
+         ("20261201T143300Z", "2026-12-01", "2026-12-01T14:35:30+00:00")]
+
+
+@pytest.fixture
+def fixed_repo(tmp_path):
+    repo = tmp_path
+    (repo / "data" / "trades").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    for cid, day, when in TICKS:
+        start = datetime.strptime(cid, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        row = {"model_key": "deepseek", "execution_mode": "paper", "date": day, "cycle_id": cid,
+               "fetch_started_at": (start - timedelta(seconds=30)).isoformat(),
+               "timestamp": (start + timedelta(seconds=40)).isoformat(),
+               "api_latency_seconds": 9.0, "screening_latency_seconds": 22.0, "executions": []}
+        f = repo / "data" / "trades" / f"deepseek_{day[:7]}.jsonl"
+        with open(f, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row) + "\n")
+        _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "add", ".")
+        _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m",
+             f"intraday tick {when[:19]}Z", env={"GIT_COMMITTER_DATE": when, "GIT_AUTHOR_DATE": when})
+    return repo
+
+
+def _git_now(hh, mm):
+    """git's clock (GIT_TEST_DATE_NOW, seconds) at hh:mm ET on 2026-12-05."""
+    return str(int(datetime(2026, 12, 5, hh, mm, tzinfo=ZoneInfo("America/New_York")).timestamp()))
+
+
+CLOCKS = [(9, 0), (18, 42), (23, 59)]
+
+
+def test_the_bare_date_bound_did_depend_on_the_time_of_day(fixed_repo, monkeypatch):
+    # Control: git's clock really moves under GIT_TEST_DATE_NOW, and the old
+    # bare-date bound reads differently at 09:00 and at 18:42 (the 12-04 run).
+    seen = []
+    for hh, mm in CLOCKS[:2]:
+        monkeypatch.setenv("GIT_TEST_DATE_NOW", _git_now(hh, mm))
+        out = subprocess.run(["git", "-C", str(fixed_repo), "log", "HEAD", "--since=2026-11-06",
+                              "--format=%s"], capture_output=True, text=True, check=True).stdout
+        seen.append(out.count("intraday tick 2026-11-06"))
+    assert seen[0] != seen[1]
+
+
+def test_the_result_is_the_same_whatever_time_of_day_the_tool_runs(fixed_repo, monkeypatch):
+    results = []
+    for hh, mm in CLOCKS:
+        monkeypatch.setenv("GIT_TEST_DATE_NOW", _git_now(hh, mm))
+        results.append(rc.overhead_per_tick(fixed_repo, "2026-11-06", "2026-11-30"))
+    assert results[0] == results[1] == results[2]
+    # Both ticks of the first day, the last day's, and nothing after the last day.
+    assert [t["cycle_id"] for t in results[0]] == [c for c, _, _ in TICKS[:3]]

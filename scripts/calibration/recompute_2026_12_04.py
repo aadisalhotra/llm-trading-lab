@@ -48,9 +48,10 @@ import math
 import subprocess
 import sys
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -65,6 +66,7 @@ SHAKEDOWN_FROM = "2026-12-01"
 NOVEMBER_FROM = "2026-11-06"          # the venue record the 99 s came from began here
 PUSH_WORST_S = 75.0                   # H-OPS-14: worst-case push added to the overhead
 SLOT_S, BARRIER_S, MARGIN_S = 1800, 720, 60
+EASTERN = ZoneInfo("America/New_York")
 
 # Normal finishes per arm on the screening leg (the decision leg carries finish_class).
 NORMAL_FINISH = {"cb_sonnet": {"end_turn"}, "cb_opus": {"end_turn"}, "cb_astra": {"stop"},
@@ -216,6 +218,21 @@ def arm_outcome(arm: str, obs: list[dict[str, Any]], current_cap: int) -> dict[s
     }
 
 
+def et_day_bounds(since: str, through: str) -> tuple[str, str]:
+    """The git log bounds for the ET trading days `since`..`through`, whole days:
+    <since>T00:00:00 and <through + 1 day>T00:00:00 in America/New_York, each
+    written with its UTC offset (hub H-OPS-77).
+
+    Until 2026-12-05 the tool passed --since=<bare date>. Git completes a bare
+    date with the CURRENT time of day, so the result depended on when the tool
+    ran: the summary of record of 2026-12-04 (bcfc794a..., run at 18:42 ET)
+    dropped every tick of 2026-11-06 (236 ticks, not 249). An explicit offset
+    also makes the bound independent of the machine's own time zone."""
+    lo = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=EASTERN)
+    hi = (datetime.strptime(through, "%Y-%m-%d") + timedelta(days=1)).replace(tzinfo=EASTERN)
+    return lo.isoformat(), hi.isoformat()
+
+
 def overhead_per_tick(repo: Path, since: str, through: str) -> list[dict[str, Any]]:
     """O = P + N + Q1 per tick (H-OPS-14 / deadline_overhead_ruling section 1):
     P  = Executor creation (cycle_id) - pipeline start (fetch_started_at)
@@ -243,7 +260,8 @@ def overhead_per_tick(repo: Path, since: str, through: str) -> list[dict[str, An
                     r.get("api_latency_seconds") is None:
                 continue
             cyc[r["cycle_id"]].append(r)
-    log = subprocess.run(["git", "-C", str(repo), "log", "HEAD", f"--since={since}",
+    lo, hi = et_day_bounds(since, through)
+    log = subprocess.run(["git", "-C", str(repo), "log", "HEAD", f"--since={lo}", f"--until={hi}",
                           "--format=%cI|%s"], capture_output=True, text=True).stdout.splitlines()
     commits = sorted(ts(c.split("|")[0]) for c in log if "intraday tick" in c.split("|", 1)[1])
     out = []
