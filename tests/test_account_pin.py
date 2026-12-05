@@ -185,27 +185,7 @@ def test_the_pipeline_pages_and_stops_on_a_mismatch():
     assert i < src.index("ThreadPoolExecutor(max_workers")
 
 
-def test_the_check_helper_prints_last_four_and_the_verdict(monkeypatch, capsys):
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import venue_account_check as vc
-
-    class C:
-        number = NEW
-
-        def __init__(self, mode):
-            pass
-
-        def get_account(self):
-            return {"account_number": C.number}
-    monkeypatch.setattr("src.execution.broker.BrokerClient", C)
-    monkeypatch.setattr(vc, "load_env", lambda: None)
-    monkeypatch.setenv(ENV, NEW)
-    assert vc.main() == 0
-    out = capsys.readouterr().out
-    assert "MATCH" in out and "...0001" in out and NEW not in out
-    C.number = "PAOTHER0002"
-    assert vc.main() == 1
-    out = capsys.readouterr().out
-    assert "MISMATCH" in out and "PAOTHER0002" not in out
-    monkeypatch.delenv(ENV)
-    assert vc.main() == 2
+# The check helper (scripts/venue_account_check.py) is tested in
+# tests/test_venue_account_check.py since it stopped importing the broker client
+# (hub H-OPS-80 step 4): its verdicts, last-4 output and exit codes, and that it
+# makes one GET and nothing else.
