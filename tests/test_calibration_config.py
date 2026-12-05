@@ -4,7 +4,8 @@ calibration_outcomes_record_2026-11-26.md (c2128549) section 3 and
 grok_cap_and_argon_reasoning_ruling_2026-11-27.md (121db64a): caps 20,480 for
 Sonnet, Opus, Astra and Argon (16,384 answer budget + the 4,096 floor
 allowance, rung 1) and 16,384 for Grok (reasoning outside its cap, shown);
-the cohort timeout 300 s; every level sent; D = 840. One place states the
+the cohort timeout 300 s; every level sent; D = 810 (840
+until the recompute of 2026-12-04, hub H-OPS-77). One place states the
 whole table, so a change to any cell shows up here.
 """
 from __future__ import annotations
@@ -55,5 +56,5 @@ def test_levels_as_calibrated_and_sent():
 
 def test_timeout_and_deadline():
     assert base.API_CALL_TIMEOUT_SECONDS == 300
-    assert cl.tick_deadline_seconds(SETTINGS) == 840
+    assert cl.tick_deadline_seconds(SETTINGS) == 810
 
