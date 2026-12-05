@@ -390,6 +390,7 @@ def compute_metrics(
 def compute_spy_benchmark_metrics(
     starting_capital: float,
     settings: dict[str, Any] | None = None,
+    since: str | None = None,
 ) -> dict[str, Any] | None:
     """Synthesize a SPY buy-and-hold portfolio from the canonical SPY series.
 
@@ -403,11 +404,18 @@ def compute_spy_benchmark_metrics(
     Returns None if no perf log has a usable benchmark_value series yet.
     The output shape matches `compute_metrics()` so the leaderboard table
     can render it as a regular row alongside the model rows.
+
+    `since` (YYYY-MM-DD) bounds the window to an epoch: SPY is bought on the
+    epoch's first date with `starting_capital`, its inception value (finding
+    R3, h_res_24_rulings_2026-11-30.md section 4). Without it the window is the
+    experiment's, as before. `window_start` in the row names the date used.
     """
     # The ONE canonical SPY series (deduped, inception-sliced) — the same
     # series every model's alpha is benchmarked against, so this row's
     # cumulative return is exactly the figure each model's alpha reconciles to.
     series = canonical_spy_series(settings)
+    if series is not None and since:
+        series = series[series["date_str"] >= since].reset_index(drop=True)
     if series is None or len(series) < 2:
         return None
 
@@ -437,6 +445,7 @@ def compute_spy_benchmark_metrics(
 
     return {
         "model_key": "spy_benchmark",
+        "window_start": str(series["date_str"].iloc[0]),
         "days": int(len(values)),
         "cumulative_return": cumulative_return,
         "daily_pnl_pct": daily_pnl_pct,
