@@ -220,7 +220,10 @@ def test_slot_argument_is_strictly_validated(bad):
 
 
 def test_watcher_never_dispatches_or_writes():
-    src = (ROOT / "scripts" / "check_slot_cycle.py").read_text(encoding="utf-8")
+    # The watcher itself writes nothing. Its one write since H-OPS-68 item 2 is
+    # the slot's claim file, made only inside src/alerts/slot_missed_claim.py
+    # (tests/test_slot_missed_page.py pins that module's single path).
+    src =(ROOT / "scripts" / "check_slot_cycle.py").read_text(encoding="utf-8")
     assert "/dispatches" not in src and "actions/workflows" not in src
     assert "git push" not in src and '"push"' not in src
     assert "write_text" not in src
@@ -249,18 +252,27 @@ def test_chain_dispatches_the_watcher_only_after_the_intraday_dispatch():
     assert "exit 1" not in block
 
 
-def test_slot_watch_workflow_is_read_only_and_outside_the_production_group():
+def test_slot_watch_workflow_is_outside_the_production_group_and_writes_only_claims():
+    # Read-only until the no-run page (H-OPS-68 item 2): it now needs
+    # contents: write for the slot's claim file, and for nothing else.
     wf = (ROOT / ".github" / "workflows" / "slot_watch.yml").read_text(encoding="utf-8")
     assert "intraday-pipeline" not in wf.replace("OUT of the\n# intraday-pipeline group", "")
     assert not re.search(r"^concurrency:", wf, re.M)
-    assert re.search(r"^permissions:\n  contents: read\n", wf, re.M)
+    assert re.search(r"^permissions:\n  # Write only for the slot's claim file "
+                     r"\(data/alerts/slot_missed/\)\.\n  contents: write\n", wf, re.M)
     assert "SLOT: ${{ github.event.inputs.slot }}" in wf
-    run_line = [l for l in wf.splitlines() if l.strip().startswith("run:")]
+    code = [l for l in wf.splitlines() if not l.strip().startswith("#")]
+    run_lines = [l.strip() for l in code if l.strip().startswith("run:")]
     # Both dispatch inputs bound to env, never interpolated (close_et: H-OPS-41).
     assert "CLOSE_ET: ${{ github.event.inputs.close_et }}" in wf
-    assert run_line == ['        run: python scripts/check_slot_cycle.py --slot "$SLOT" --close-et "$CLOSE_ET"']
-    code = [l for l in wf.splitlines() if not l.strip().startswith("#")]
-    assert not any("pip install" in l for l in code)
+    assert 'run: python scripts/check_slot_cycle.py --slot "$SLOT" --close-et "$CLOSE_ET"' in run_lines
+    assert 'run: python scripts/check_slot_cycle.py --slot-check --close-et "$CLOSE_ET"' in run_lines
+    # The watcher's own step stays install-free. The one install is the slot
+    # check's calendar, best-effort, exactly as the chain's gate installs it.
+    installs = [l.strip() for l in code if "pip install" in l]
+    assert installs == ["run: pip install pandas pandas-market-calendars -c requirements.txt || true"]
+    # No commit or push in the workflow itself: the claim module is the only writer.
+    assert "git push" not in wf and "git commit" not in wf
 
 
 # ------------------------------------------------------------- EOD backstop

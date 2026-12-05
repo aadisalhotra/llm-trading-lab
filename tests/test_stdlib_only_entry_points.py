@@ -118,6 +118,16 @@ def test_slot_watcher_runs_stdlib_only(sandbox):
     assert "--slot must be" in proc.stdout + proc.stderr
 
 
+def test_external_slot_check_runs_stdlib_only(sandbox):
+    # The slot-check path (H-OPS-68 item 2) imports the claim module too. On a
+    # day with no session it exits 0 after every import and before any git or
+    # network call.
+    proc = _run(sandbox, "scripts/check_slot_cycle.py", "--slot-check", "--close-et", "closed")
+    _assert_no_import_failure(proc)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "no NYSE session today" in proc.stdout + proc.stderr
+
+
 def test_the_hook_actually_blocks_a_third_party_import(sandbox, tmp_path):
     # Control: without this the three passes could mean the hook never armed.
     probe = sandbox / "scripts" / "_probe_pandas.py"
