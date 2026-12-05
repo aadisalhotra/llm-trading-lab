@@ -461,7 +461,8 @@ class BaseAdapter(ABC):
         # True from the venue-path handover (settings handover.date; hub
         # H-OPS-14): the snapshots and DeepSeek then come under D and the
         # finish-reason rule, as the refreshed arms are from their first
-        # session. Set by the pipeline; identity checks and level fields stay
+        # session. Set by the pipeline. The identity check binds with them
+        # (h_res_26_rulings_2026-12-01.md section 2); level fields stay
         # refreshed-only.
         self.handover_rules: bool = False
         # Whether a refreshed arm's level field is sent. Production always
@@ -495,10 +496,14 @@ class BaseAdapter(ABC):
         return ()
 
     def check_identity(self, named: str | None, metadata: dict[str, Any]) -> None:
-        """Raise IdentityMismatch when a refreshed arm's response names a model
-        not on its accepted list, or names none. Exact names only: no pattern,
-        prefix or case folding. Names are added only by hub ruling."""
-        if not self.refreshed:
+        """Raise IdentityMismatch when the response names a model not on this
+        arm's accepted list, or names none. It binds where the tick rules do: a
+        refreshed arm always, a snapshot or DeepSeek from the handover
+        (h_res_26_rulings_2026-12-01.md section 2). Exact names only: no
+        pattern, prefix or case folding. Names are added only by hub ruling.
+        Callers pass the name AS RETURNED, never the configured identifier a
+        record falls back to, so an absent name fails closed."""
+        if not self.tick_rules:
             return
         if named not in self.accepted_names():
             raise IdentityMismatch(

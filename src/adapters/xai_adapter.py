@@ -36,8 +36,15 @@ REFRESHED_MAX_TOKENS = 16384
 # identifier, plus any build string the provider returns for it once recorded
 # in calibration and the configuration verification. Listed by name, matched
 # exactly. Names are added only by hub ruling.
+# The fallback arms (h_res_26_rulings_2026-12-01.md section 2): the five
+# snapshots and DeepSeek come under the identity check from the handover, each
+# accepting its configured identifier plus any other string its responses
+# returned from 2026-12-01 to the close of 2026-12-04. None returned another
+# string on either leg (98 of 98 legs per book), so each list is the
+# configured identifier only.
 ACCEPTED_NAMES: dict[str, tuple[str, ...]] = {
     "grok-4.7": ("grok-4.7",),
+    "grok-4.20-0309-reasoning": ("grok-4.20-0309-reasoning",),
 }
 # The finish-reason rule (OpenAI-compatible values): "stop" is normal; "length"
 # is a budget stop; "content_filter" and a message refusal are refusals;
@@ -175,8 +182,10 @@ class XAIAdapter(BaseAdapter):
             # xAI's own figure, in 1e-10 USD ticks, beside the modelled cost.
             ticks = usage.get("cost_in_usd_ticks")
             metadata["provider_cost_usd"] = (ticks / 1e10) if isinstance(ticks, (int, float)) else None
-            self.check_identity(data.get("model"), metadata)
         if self.tick_rules:
+            # Identity first (a refreshed arm always; the snapshot from the
+            # handover, H-RES-26 section 2), on the name as returned.
+            self.check_identity(data.get("model"), metadata)
             # The finish-reason rule, before any text leaves the adapter
             # (snapshot from the handover, H-OPS-14).
             fr = metadata.get("finish_reason")

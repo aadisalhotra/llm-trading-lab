@@ -29,11 +29,18 @@ DECISION = json.dumps({"decisions": [], "overall_reasoning": "ok"})
 
 
 def test_each_arm_accepts_its_configured_identifier_only():
+    # The refreshed arms, and from the handover the fallback arms
+    # (h_res_26_rulings_2026-12-01.md section 2; tests/test_fallback_identity.py).
     assert aa.ACCEPTED_NAMES == {"claude-sonnet-5-5": ("claude-sonnet-5-5",),
-                                 "claude-opus-5-5": ("claude-opus-5-5",)}
-    assert oa.ACCEPTED_NAMES == {"gpt-6-astra": ("gpt-6-astra",)}
-    assert xa.ACCEPTED_NAMES == {"grok-4.7": ("grok-4.7",)}
-    assert ga.ACCEPTED_NAMES == {"gemini-4-argon": ("gemini-4-argon",)}
+                                 "claude-opus-5-5": ("claude-opus-5-5",),
+                                 "claude-sonnet-4-6": ("claude-sonnet-4-6",),
+                                 "claude-opus-4-6": ("claude-opus-4-6",)}
+    assert oa.ACCEPTED_NAMES == {"gpt-6-astra": ("gpt-6-astra",),
+                                 "gpt-5.4-2026-03-05": ("gpt-5.4-2026-03-05",)}
+    assert xa.ACCEPTED_NAMES == {"grok-4.7": ("grok-4.7",),
+                                 "grok-4.20-0309-reasoning": ("grok-4.20-0309-reasoning",)}
+    assert ga.ACCEPTED_NAMES == {"gemini-4-argon": ("gemini-4-argon",),
+                                 "gemini-3.1-pro-preview": ("gemini-3.1-pro-preview",)}
 
 
 # ------------------------------------------------------------------- fakes
@@ -124,7 +131,7 @@ def test_only_an_accepted_name_is_a_decision(monkeypatch, make, ok_name, bad_nam
         assert r.metadata["model_named"] == bad
 
 
-def test_snapshots_are_not_checked(monkeypatch):
+def test_snapshots_are_not_checked_before_the_handover(monkeypatch):
     a, _ = _grok(monkeypatch, "grok-4.3", model="grok-4.20-0309-reasoning")
     assert a.generate_decision("S", "U").success
 
