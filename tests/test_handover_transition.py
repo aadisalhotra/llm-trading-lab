@@ -33,11 +33,18 @@ NEW_ACCOUNT = "PAFAKE00001"
 # before the handover, the committed instant after), so the tests do not move
 # when the real value is committed.
 _PIN = re.compile(rb'"broker_paper": \{"since": (?:null|"[^"]*")\}')
+# The venue cohort as the script finds it: the five snapshots. The shipped file
+# holds the refreshed arms once the handover has run (2026-12-06), so the
+# fixture puts the pre-handover array back, byte for byte as it stood.
+_COHORT = re.compile(rb'"live_cohort_keys": \[[^\]]*\]')
+_BEFORE = b'"live_cohort_keys": ["claude", "claude_opus", "gpt", "gemini", "grok"]'
 _SHIPPED = (ROOT / "config" / "settings.json").read_bytes()
-assert len(_PIN.findall(_SHIPPED)) == 1
-SETTINGS_BYTES = _PIN.sub(b'"broker_paper": {"since": "2026-12-05T14:00:00+00:00"}', _SHIPPED)
+assert len(_PIN.findall(_SHIPPED)) == 1 and len(_COHORT.findall(_SHIPPED)) == 1
+SETTINGS_BYTES = _COHORT.sub(_BEFORE, _PIN.sub(
+    b'"broker_paper": {"since": "2026-12-05T14:00:00+00:00"}', _SHIPPED))
 SETTINGS = json.loads(SETTINGS_BYTES)
 assert SETTINGS["venue_account"]["broker_paper"] == {"since": "2026-12-05T14:00:00+00:00"}
+assert cl.live_cohort_keys(SETTINGS) == ["claude", "claude_opus", "gpt", "gemini", "grok"]
 
 
 def _git(repo: Path, *args: str) -> str:

@@ -224,10 +224,16 @@ def test_the_live_cohort_composition_is_the_hub_ruled_five():
     a reversal must stay a one-line amendment: the registered capital base is
     computed from the count, never from a hardcoded total, which the base
     assertion here re-proves against the named list.
+
+    From the venue-path handover of 2026-12-06 (cohort_refresh_ruling.md rev. 2
+    section 4; scripts/handover_transition.py, ledger
+    operational_events.2026-12[venue_path_handover_2026_12_06]) the five are the
+    refreshed arms; the snapshots and DeepSeek trade on internal paper. The
+    properties below hold for the new five as they did for the old.
     """
     settings = json.load(open(REPO / "config" / "settings.json", encoding="utf-8"))
     assert live_cohort_keys(settings) == [
-        "claude", "claude_opus", "gpt", "gemini", "grok"]
+        "cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "cb_argon"]
     assert "deepseek" not in live_cohort_keys(settings)
 
     core = {k for k, v in settings["models"].items()

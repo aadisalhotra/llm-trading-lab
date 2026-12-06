@@ -127,8 +127,15 @@ def test_nvda_replay_sells_the_whole_position(path):
 # Every current holding in all six books
 # --------------------------------------------------------------------------- #
 def _current_holdings():
+    # data/state, plus the venue books' state as archived at each epoch boundary
+    # (venue_epoch_*/ and shakedown_*/). From the handover of 2026-12-06 until
+    # the fresh books first trade, data/state holds no position but DeepSeek's;
+    # the archives keep the real holdings, at the venue's precision, under test.
+    archive = ROOT / "data" / "state_archive"
+    files = sorted((ROOT / "data" / "state").glob("*.json"))
+    files += sorted(archive.glob("venue_epoch_*/*.json")) + sorted(archive.glob("shakedown_*/*.json"))
     out = []
-    for f in sorted((ROOT / "data" / "state").glob("*.json")):
+    for f in files:
         state = json.loads(f.read_text(encoding="utf-8"))
         if not isinstance(state, dict) or not isinstance(state.get("holdings"), dict):
             continue
