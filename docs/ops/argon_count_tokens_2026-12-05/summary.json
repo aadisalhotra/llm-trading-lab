@@ -1,0 +1,107 @@
+{
+ "rule": "h_res_40_argon_and_comparison_ruling_2026-12-05.md section 1.2",
+ "input_id": "20261124T143319Z:gpt",
+ "environment": {
+  "python": "3.14.4",
+  "google-genai (URL defaults)": "2.33.0",
+  "httpx": "0.28.1"
+ },
+ "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:countTokens",
+ "production_generate_path": "/v1beta/models/gemini-4-argon:generateContent",
+ "checks": {
+  "A_differs_from_B_only_in_the_key": true,
+  "C_is_B_without_the_image_part": true,
+  "url_base_and_version_from_lock_sdk": true
+ },
+ "requests": {
+  "A": {
+   "sent_utc": "2026-12-05T21:40:17+00:00",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:countTokens",
+   "method": "POST",
+   "headers_recorded": {
+    "host": "generativelanguage.googleapis.com",
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "content-length": "214801"
+   },
+   "status": 200,
+   "request_sha256": "ddd2e637c850e91252042e6932301ceb32ae0fc81fd5e0c7e52495f38a6a97af",
+   "request_bytes": 214801,
+   "response": {
+    "totalTokens": 7546,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 6426
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ]
+   }
+  },
+  "B": {
+   "sent_utc": "2026-12-05T21:40:32+00:00",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:countTokens",
+   "method": "POST",
+   "headers_recorded": {
+    "host": "generativelanguage.googleapis.com",
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "content-length": "214802"
+   },
+   "status": 200,
+   "request_sha256": "a1d75082eef271b228111b8172a0fb3a0ac6ee79e4fcb758e38b12df7ef66687",
+   "request_bytes": 214802,
+   "response": {
+    "totalTokens": 7546,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 6426
+     },
+     {
+      "modality": "IMAGE",
+      "tokenCount": 1120
+     }
+    ]
+   }
+  },
+  "C": {
+   "sent_utc": "2026-12-05T21:40:32+00:00",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:countTokens",
+   "method": "POST",
+   "headers_recorded": {
+    "host": "generativelanguage.googleapis.com",
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate",
+    "connection": "keep-alive",
+    "content-type": "application/json",
+    "content-length": "18203"
+   },
+   "status": 200,
+   "request_sha256": "665aa48f793690565535330932b32f2a43340d60a1660b547fe84eedaa0c82ee",
+   "request_bytes": 18203,
+   "response": {
+    "totalTokens": 6426,
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 6426
+     }
+    ]
+   }
+  }
+ },
+ "totals": {
+  "A": 7546,
+  "B": 7546,
+  "C": 6426
+ },
+ "outcome": "1: A == B and C < both -> section 4.1, no replay"
+}

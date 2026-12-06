@@ -13,6 +13,36 @@ from .base import (API_CALL_TIMEOUT_SECONDS, FINISH_ABNORMAL, FINISH_NORMAL, FIN
 
 logger = logging.getLogger("llmlab.adapters.gemini")
 
+# Google's server deadline (h_res_40_argon_and_comparison_ruling_2026-12-05.md
+# section 1.3). The request carries x-server-timeout, the call's transport
+# timeout (300 s in production), so a call that runs long may be ended by
+# Google's server with a deadline error rather than by the client. The two are
+# the same event, so the server's is classed TIMEOUT like every other arm's
+# client timeout. Listed by name, matched exactly, never by pattern
+# (deadline_overhead_ruling_2026-11-22.md section 4.3): HTTP 504, or the status
+# DEADLINE_EXCEEDED. It binds where the tick rules do (Argon always; the
+# snapshot from the handover), so the pilot record's classification, under
+# which a provider deadline stays API_ERROR, is unchanged.
+SERVER_DEADLINE_HTTP_STATUS = 504
+SERVER_DEADLINE_STATUS = "DEADLINE_EXCEEDED"
+
+
+class ServerDeadline(TimeoutError):
+    """Google ended the call at its server deadline. A TimeoutError, so the base
+    adapter's is_client_timeout() classes it TIMEOUT; the original APIError is
+    its __cause__."""
+
+    def __init__(self, message: str, metadata: dict[str, Any]):
+        super().__init__(message)
+        self.metadata = metadata
+
+
+def is_server_deadline(exc: BaseException) -> bool:
+    """True iff a google-genai APIError is Google's deadline error, by name:
+    code == 504 or status == "DEADLINE_EXCEEDED". No other code or status."""
+    return (getattr(exc, "code", None) == SERVER_DEADLINE_HTTP_STATUS
+            or getattr(exc, "status", None) == SERVER_DEADLINE_STATUS)
+
 # The refreshed confirmatory arm (cohort_refresh_ruling.md rev. 2, section 5).
 # gemini-4-argon's documented default thinking_level is MEDIUM (Google Cloud
 # thinking table, google_cloud_thinking.html saved 2026-11-21), sent
@@ -105,6 +135,7 @@ class GeminiAdapter(BaseAdapter):
         images: list[bytes] | None = None,
     ) -> tuple[str, str, dict[str, Any]]:
         from google import genai
+        from google.genai import errors as genai_errors
         from google.genai import types as genai_types
 
         api_key = os.getenv("GOOGLE_API_KEY")
@@ -183,11 +214,19 @@ class GeminiAdapter(BaseAdapter):
                     retry_options=None),
             )
 
-        response = client.models.generate_content(
-            model=self.model,
-            contents=contents,
-            config=config,
-        )
+        try:
+            response = client.models.generate_content(
+                model=self.model,
+                contents=contents,
+                config=config,
+            )
+        except genai_errors.APIError as e:
+            if self.tick_rules and is_server_deadline(e):
+                raise ServerDeadline(
+                    f"Google server deadline: {getattr(e, 'code', None)} {getattr(e, 'status', None)}",
+                    {"timeout_source": "server_deadline", "http_status": getattr(e, "code", None),
+                     "provider_status": getattr(e, "status", None)}) from e
+            raise
 
         # response.text concatenates the visible text parts and is None — not
         # an exception — when the response has no usable part. An empty

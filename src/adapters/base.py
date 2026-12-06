@@ -288,7 +288,10 @@ def is_client_timeout(exc: BaseException) -> bool:
     TimeoutException (google-genai), anthropic/openai APITimeoutError, and the
     builtin TimeoutError (socket.timeout is an alias of it). A provider-side
     deadline (an HTTP 504, google's DeadlineExceeded) is NOT a client timeout
-    and stays API_ERROR: the registration concerns our own ceiling.
+    and stays API_ERROR: the registration concerns our own ceiling. One
+    exception, ruled: Google's server deadline under the tick rules, which the
+    Gemini adapter raises as gemini_adapter.ServerDeadline, a TimeoutError
+    (h_res_40_argon_and_comparison_ruling_2026-12-05.md section 1.3).
     """
     seen: set[int] = set()
     cur: BaseException | None = exc
