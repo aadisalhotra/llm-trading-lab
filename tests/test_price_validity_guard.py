@@ -256,7 +256,10 @@ def test_executor_sizes_other_names_normally_when_a_held_name_is_nan(monkeypatch
                 ticker=ticker, shares=shares, side=side, client_order_id=client_order_id))[0]
 
     monkeypatch.setattr(ex, "BrokerClient", Venue)
-    settings = {**load_settings(), "mode": "broker_paper"}
+    # Unpinned: this is about sizing, not the venue-account pin, which
+    # tests/test_account_pin.py covers (the fake venue has no account to read).
+    settings = {**load_settings(), "mode": "broker_paper",
+                "venue_account": {"broker_paper": {"since": None}}}
     executor = ex.Executor("cyc", settings=settings, venue_books={"book"})
 
     book = _book(cash=2000.0, KO=(2.0, 95.0), WMT=(3.0, 100.0))
