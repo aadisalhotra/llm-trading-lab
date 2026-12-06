@@ -13,7 +13,8 @@ job and of the barrier probe. Pinned here:
     unreadable account 3; output shows the last 4 characters only;
   * the endpoint and the credential order equal the broker client's own;
   * the workflow is dispatch-only, contents: read, installs the lock, and runs
-    the check with each venue job's exact environment.
+    the check with each venue job's exact environment. The workflows are read
+    as structured text, because PyYAML is not in the lock.
 """
 from __future__ import annotations
 
@@ -149,26 +150,115 @@ def test_endpoint_and_credential_order_equal_the_broker_clients():
 
 
 # ------------------------------------------------------------ workflow
-def test_the_workflow_is_dispatch_only_read_only_and_runs_both_environments():
-    import yaml
-    wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
-    on = wf.get("on", wf.get(True))
-    assert list(on) == ["workflow_dispatch"]
-    assert wf["permissions"] == {"contents": "read"}
-    steps = wf["jobs"]["check"]["steps"]
-    runs = [s for s in steps if s.get("run", "").strip() == "python scripts/venue_account_check.py"]
-    assert len(runs) == 2 and runs[1].get("if") == "${{ always() }}"
-    install = next(s["run"] for s in steps if s.get("name") == "Install dependencies")
-    assert "pip install --no-deps -r requirements.txt" in install and "pip check" in install
-    secret_names = lambda env: sorted(k for k in env)  # noqa: E731
+# PyYAML is not in the lock (requirements.txt), so the workflows are read as
+# structured text: block-style YAML as these files are written, by indentation.
+# Comments and blank lines are skipped. Anything the reader does not recognise
+# fails the assertions; it never passes by default.
+def _lines(text):
+    """(indent, stripped) for each content line; comments and blanks dropped."""
+    out = []
+    for raw in text.splitlines():
+        s = raw.strip()
+        if s and not s.startswith("#"):
+            out.append((len(raw) - len(raw.lstrip(" ")), s))
+    return out
 
-    def job_env(path, step_name):
-        w = yaml.safe_load((ROOT / ".github" / "workflows" / path).read_text(encoding="utf-8"))
-        for job in w["jobs"].values():
-            for s in job.get("steps", []):
-                if s.get("name") == step_name:
-                    return {k for k in s.get("env", {}) if k.startswith(("ALPACA_", "VENUE_"))}
-        raise AssertionError(step_name)
-    assert set(secret_names(runs[0]["env"])) == job_env("intraday.yml", "Run pipeline")
-    assert set(secret_names(runs[1]["env"])) == job_env("barrier_probe.yml", "Run barrier probe")
-    assert "git push" not in WORKFLOW.read_text(encoding="utf-8")
+
+def _block(lines, i):
+    """The lines nested under lines[i]: those after it, indented deeper."""
+    ind, out = lines[i][0], []
+    for line in lines[i + 1:]:
+        if line[0] <= ind:
+            break
+        out.append(line)
+    return out
+
+
+def _keys(block):
+    """The mapping keys at the block's own (shallowest) indent."""
+    if not block:
+        return []
+    top = min(ind for ind, _ in block)
+    return [s.split(":", 1)[0] for ind, s in block if ind == top and ":" in s]
+
+
+def _top(lines, key):
+    i = next(i for i, (ind, s) in enumerate(lines) if ind == 0 and s.split(":", 1)[0] == key)
+    return lines[i], _block(lines, i)
+
+
+def _steps(text):
+    """Each step as {"name", "if", "run", "env"} (env: {name: value})."""
+    lines, steps = _lines(text), []
+    for i, (ind, s) in enumerate(lines):
+        if not s.startswith("- name:"):
+            continue
+        step = {"name": s[len("- name:"):].strip(), "if": None, "run": None, "env": None}
+        body = _block(lines, i)
+        field_ind = ind + 2                       # "- " then the step's own keys
+        for j, (bind, bs) in enumerate(body):
+            if bind != field_ind:
+                continue
+            key, _, val = bs.partition(":")
+            val = val.strip()
+            if key == "if":
+                step["if"] = val
+            elif key == "env":
+                env = _block(body, j)
+                top = min(x[0] for x in env)
+                step["env"] = {k.strip(): v.strip() for k, _, v in
+                               (x[1].partition(":") for x in env if x[0] == top)}
+            elif key == "run":
+                step["run"] = "\n".join(x[1] for x in _block(body, j)) if val == "|" else val
+        steps.append(step)
+    return steps
+
+
+def _venue_env(path, step_name):
+    steps = [s for s in _steps((ROOT / ".github" / "workflows" / path).read_text(encoding="utf-8"))
+             if s["name"] == step_name]
+    assert len(steps) == 1, (path, step_name)
+    return {k for k in steps[0]["env"] if k.startswith(("ALPACA_", "VENUE_"))}
+
+
+def test_the_workflow_reader_reads_these_files():
+    # The reader against what the files plainly say, so a misread cannot pass
+    # the real test below by producing empty sets.
+    text = WORKFLOW.read_text(encoding="utf-8")
+    names = [s["name"] for s in _steps(text)]
+    assert names == ["Checkout", "Set up Python", "Install dependencies",
+                     "Check with the intraday pipeline's environment",
+                     "Check with the barrier probe's environment"]
+    pipeline = _venue_env("intraday.yml", "Run pipeline")
+    assert {"ALPACA_API_KEY", "ALPACA_SECRET_KEY", "VENUE_ACCOUNT_BROKER_PAPER"} <= pipeline
+    probe = _venue_env("barrier_probe.yml", "Run barrier probe")
+    assert {"ALPACA_PAPER_KEY", "ALPACA_PAPER_SECRET"} <= probe
+    # Keys after a comment inside env: are still read (intraday.yml has them).
+    full = next(s for s in _steps((ROOT / ".github" / "workflows" / "intraday.yml").read_text(
+        encoding="utf-8")) if s["name"] == "Run pipeline")
+    assert "HEARTBEAT_URL" in full["env"] and "python -m src.pipeline $ARGS" in full["run"]
+
+
+def test_the_workflow_is_dispatch_only_read_only_and_runs_both_environments():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    lines = _lines(text)
+    (_, on_line), on_block = _top(lines, "on")
+    assert on_line in ("on:", '"on":') and _keys(on_block) == ["workflow_dispatch"]
+    assert [s for _, s in on_block] == ["workflow_dispatch:"]          # no inputs, no schedule
+    (_, perm_line), perm_block = _top(lines, "permissions")
+    assert perm_line == "permissions:" and [s for _, s in perm_block] == ["contents: read"]
+    assert [s.split(":", 1)[0] for ind, s in lines if ind == 0] == ["name", "on", "permissions", "jobs"]
+
+    steps = _steps(text)
+    runs = [s for s in steps if s["run"] == "python scripts/venue_account_check.py"]
+    assert len(runs) == 2
+    assert runs[0]["if"] is None and runs[1]["if"] == "${{ always() }}"
+    install = next(s["run"] for s in steps if s["name"] == "Install dependencies")
+    assert "pip install --no-deps -r requirements.txt" in install and "pip check" in install
+    assert set(runs[0]["env"]) == _venue_env("intraday.yml", "Run pipeline")
+    assert set(runs[1]["env"]) == _venue_env("barrier_probe.yml", "Run barrier probe")
+    # Every env value is a secret reference, by its own name.
+    for s in runs:
+        for k, v in s["env"].items():
+            assert v == f"${{{{ secrets.{k} }}}}", (s["name"], k)
+    assert "git push" not in text
