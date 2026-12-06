@@ -27,6 +27,10 @@ def pinned(since: str | None = "2026-12-05T14:00:00+00:00") -> dict:
     return s
 
 
+# The settings as they stood before the handover committed `since` (null).
+UNPINNED = pinned(None)
+
+
 class FakeBroker:
     reads = 0
 
@@ -47,9 +51,15 @@ def broker(monkeypatch):
     return FakeBroker
 
 
-def test_the_shipped_settings_pin_nothing_yet_and_hold_no_identifier():
-    assert SHIPPED["venue_account"]["broker_paper"] == {"since": None}
-    assert ap.since(SHIPPED, "broker_paper") is None
+def test_the_shipped_settings_pin_the_handover_instant_and_hold_no_identifier():
+    # Committed at the 2026-12-06 handover (hub H-OPS-80): midnight ET, Sunday.
+    assert SHIPPED["venue_account"]["broker_paper"] == {"since": "2026-12-06T00:00:00-05:00"}
+    assert ap.since(SHIPPED, "broker_paper") == datetime(2026, 12, 6, 5, 0, tzinfo=timezone.utc)
+
+
+def test_the_shipped_settings_make_the_executor_read_the_account_once(broker):
+    ex.Executor(settings=SHIPPED)
+    assert broker.reads == 1
 
 
 def test_the_repo_never_holds_the_identifier_or_a_hash_of_it():
@@ -60,7 +70,7 @@ def test_the_repo_never_holds_the_identifier_or_a_hash_of_it():
 
 
 def test_unpinned_the_executor_reads_nothing_even_with_the_secret_set(broker):
-    e = ex.Executor(settings=SHIPPED)
+    e = ex.Executor(settings=UNPINNED)
     assert e.broker_enabled and broker.reads == 0
 
 
@@ -73,9 +83,9 @@ def test_unpinned_an_unset_or_empty_secret_changes_nothing(broker, monkeypatch, 
         monkeypatch.delenv(ENV, raising=False)
     else:
         monkeypatch.setenv(ENV, secret)
-    e = ex.Executor(settings=SHIPPED)
+    e = ex.Executor(settings=UNPINNED)
     assert e.broker_enabled and broker.reads == 0
-    assert ap.check_venue_account(FakeBroker("broker_paper"), SHIPPED, "broker_paper") == {
+    assert ap.check_venue_account(FakeBroker("broker_paper"), UNPINNED, "broker_paper") == {
         "pinned": False, "matches": None, "account": None}
     assert broker.reads == 0
 

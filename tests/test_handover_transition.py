@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -28,11 +29,15 @@ SAT = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)          # Sat 10:00 ET
 # commits it before the run; the identifier itself is the secret / .env value
 # VENUE_ACCOUNT_BROKER_PAPER (hub H-OPS-44), never in the repo.
 NEW_ACCOUNT = "PAFAKE00001"
-_PIN = '"broker_paper": {"since": null}'
-SETTINGS_BYTES = (ROOT / "config" / "settings.json").read_bytes().replace(
-    _PIN.encode(), b'"broker_paper": {"since": "2026-12-05T14:00:00+00:00"}')
-assert SETTINGS_BYTES != (ROOT / "config" / "settings.json").read_bytes()
+# The fixture's own since, substituted for whatever the shipped file holds (null
+# before the handover, the committed instant after), so the tests do not move
+# when the real value is committed.
+_PIN = re.compile(rb'"broker_paper": \{"since": (?:null|"[^"]*")\}')
+_SHIPPED = (ROOT / "config" / "settings.json").read_bytes()
+assert len(_PIN.findall(_SHIPPED)) == 1
+SETTINGS_BYTES = _PIN.sub(b'"broker_paper": {"since": "2026-12-05T14:00:00+00:00"}', _SHIPPED)
 SETTINGS = json.loads(SETTINGS_BYTES)
+assert SETTINGS["venue_account"]["broker_paper"] == {"since": "2026-12-05T14:00:00+00:00"}
 
 
 def _git(repo: Path, *args: str) -> str:
