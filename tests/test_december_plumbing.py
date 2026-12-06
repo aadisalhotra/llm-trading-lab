@@ -41,6 +41,14 @@ def et(*a) -> datetime:
     return datetime(*a, tzinfo=ET)
 
 
+def before_handover(settings: dict) -> dict:
+    """The settings as they stood before the transition script ran (it did, on
+    2026-12-06): the venue cohort is the five snapshots."""
+    s = copy.deepcopy(settings)
+    s["capital_structure"]["live_cohort_keys"] = ["claude", "claude_opus", "gpt", "gemini", "grok"]
+    return s
+
+
 def handed_over(settings: dict) -> dict:
     """The settings as the transition script leaves them: the venue cohort is
     the five refreshed arms."""
@@ -68,9 +76,19 @@ def test_no_book_key_is_a_prefix_of_another():
     assert clashes == [("claude", "claude_opus")]
 
 
-def test_the_venue_cohort_is_unchanged_until_the_transition_script_runs():
-    assert cl.live_cohort_keys(SHIPPED) == ["claude", "claude_opus", "gpt", "gemini", "grok"]
+def test_the_venue_cohort_was_unchanged_until_the_transition_script_ran():
+    before = before_handover(SHIPPED)
+    assert cl.live_cohort_keys(before) == ["claude", "claude_opus", "gpt", "gemini", "grok"]
     for key in REFRESHED + ["deepseek"]:
+        assert cl.effective_mode(key, before) == "paper"
+
+
+def test_the_shipped_settings_are_the_handed_over_ones():
+    # The transition script ran on 2026-12-06: the shipped cohort is exactly
+    # what handed_over() models, and nothing else in the settings differs.
+    assert cl.live_cohort_keys(SHIPPED) == REFRESHED
+    assert handed_over(before_handover(SHIPPED)) == SHIPPED
+    for key in SNAPSHOTS + ["deepseek"]:
         assert cl.effective_mode(key, SHIPPED) == "paper"
 
 
@@ -215,7 +233,7 @@ def test_the_daily_report_lists_public_books_only():
 
 def test_a_shakedown_book_incepts_on_internal_paper_at_2000(monkeypatch, tmp_path):
     monkeypatch.setattr(pf, "STATE_DIR", tmp_path)
-    monkeypatch.setattr(pf, "load_settings", lambda: SHIPPED)
+    monkeypatch.setattr(pf, "load_settings", lambda: before_handover(SHIPPED))
     p = pf.load_portfolio("cb_astra")
     assert p.inception_epoch == "paper" and p.cash == 2000.0 and p.inception_value == 2000.0
     # DeepSeek's book is untouched by the key: $100,000 on paper.
@@ -245,7 +263,7 @@ def test_each_book_needs_its_archive_and_then_incepts_fresh(monkeypatch, tmp_pat
     state = tmp_path / "state"
     state.mkdir()
     monkeypatch.setattr(pf, "STATE_DIR", state)
-    before = SHIPPED
+    before = before_handover(SHIPPED)
     monkeypatch.setattr(pf, "load_settings", lambda: before)
     # Before the switch: a snapshot's venue book and a shakedown book.
     venue_book = pf.Portfolio(model_key="gpt", cash=12.5, holdings={}, halted=False,

@@ -4133,6 +4133,105 @@
         "cause": "Three failures together. (1) The early-wake regression of 573da50df (landed 2026-12-02 in 4c35dc7e5): the market-open run (repository_dispatch, run 47121770152, 14:00:22Z) decided at 09:03:09.6 ET, slept int(wait) and woke at 09:30:29.9; still_open() read the slot as now - 30 s = 09:29:59.9, before the open, so the re-decision was 'intraday 1800' and the post-sleep branch dispatched nothing and exited 0, so nothing paged. (2) The watchdog that should have restarted the chain fired at 15:41:07Z, about 2 h 41 min late, starting run 47141523284 (15:43Z), the late_start run. (3) GitHub never created the 14:30Z and 15:00Z backup cron runs.",
         "fix": "Commit 12f360e6b, landed on main in merge 29d5a6476 (2026-12-03 19:41 ET, hub H-OPS-71): dispatch_slot() matches a wake to the nearest half-hour, floor((now + 60 s) / 30 min), for the open check, the close check and --current-slot; every wait is rounded up; a post-sleep answer other than dispatch or eod fails the run red so notify-failure pages. 25 tests, 15 of which fail on the previous scheduler. First session on the fix, 2026-12-04: 13 of 13 slots ran, the 09:30 slot dispatched by the pre-open chain (run 47354677234, created 14:30:32Z; its tick committed at ec1fb90bc, 14:35:36Z), nothing in missed_slots.jsonl.",
         "consequences": "Per replay_environment_ruling section 2.2 for the snapshots' venue books: the missed slots are missed decisions in their completeness; their stops were unprotected from the open to the 11:00 tick's sweep (about 93 min); the late 10:30 run decided nothing, so no row carries a late decision. The guard was in force: the ruling's section 2.1 premise that the 10:30 tick decided does not hold, and the day counts 10 slots under both the record and the rule."
+      },
+      {
+        "id": "venue_path_handover_2026_12_06",
+        "date": "2026-12-06",
+        "type": "epoch_boundary",
+        "scope": "the venue path: the five snapshots leave it for internal paper; the five refreshed arms take it, on the new paper account; DeepSeek is not touched (its paper book continues)",
+        "authority": "Hub H-OPS-80 (the Sunday sequence and its rulings), H-OPS-81 to H-OPS-84; docs/registrations/cohort_refresh_ruling.md rev. 2 section 4; docs/registrations/paper_epoch_retirement.md section 1.",
+        "record": "data/state_archive/handover_2026-12-04.json, written by scripts/handover_transition.py --execute at 2026-12-06T18:00:18.466364+00:00 on main c980a8f863a6a9bb286c7749bbe07e0f94555c53: 31 of 31 steps, no blocking note. The dry run at 17:58:51Z the same day also finished 31 of 31.",
+        "endpoint_and_first_session": "The snapshots' and the shakedown's final session is 2026-12-04; the fresh books' first session is 2026-12-07.",
+        "series_close_terminal_equity_usd": {
+          "claude": 1916.49,
+          "claude_opus": 1920.91,
+          "gpt": 1942.32,
+          "gemini": 1959.99,
+          "grok": 1902.38,
+          "cb_sonnet": 1988.45,
+          "cb_opus": 1974.81,
+          "cb_astra": 1995.86,
+          "cb_grok": 1963.16,
+          "cb_argon": 1989.17
+        },
+        "archives": "Steps 11-20: each state file copied read-only, byte-identical to its blob at c980a8f863a6a9bb286c7749bbe07e0f94555c53. The record's sha256 values hash the Windows checkout bytes (CRLF, core.autocrlf); git_blob is the committed content's identity, and sha256_committed below hashes that content.",
+        "archive_blobs": {
+          "data/state_archive/venue_epoch_2026-12-04/claude.json": {
+            "git_blob": "2e874fa13d681321a057525ffe0f1c84f4a6f65d",
+            "sha256_committed": "2dc821b6408739912c0837f7bc9298c689ecaa6913317445bb0783a3cd2aa71d"
+          },
+          "data/state_archive/venue_epoch_2026-12-04/claude_opus.json": {
+            "git_blob": "40cde03857e2d9c250bcc0bf74c7b80888220883",
+            "sha256_committed": "c10763eb4794bde827a101e69ad806bc49e51dbdc9f787524c3d0a4d3721362a"
+          },
+          "data/state_archive/venue_epoch_2026-12-04/gpt.json": {
+            "git_blob": "3351829e1c95978903a59599bf839e65a9a7f324",
+            "sha256_committed": "f9d2c510f60569db40d02cd395e3ca253cac9334d3f9703bc38820a3b8be71c3"
+          },
+          "data/state_archive/venue_epoch_2026-12-04/gemini.json": {
+            "git_blob": "3899e4a67508fb02edb50ca40643477f243ab836",
+            "sha256_committed": "161a3ebace76e082c7e1f95a861f5cb4c1da6ca943cb2d7716b5632f27ec4635"
+          },
+          "data/state_archive/venue_epoch_2026-12-04/grok.json": {
+            "git_blob": "d7ffa93acedbdb8b34ec8c64cbbe5ce436f16ed2",
+            "sha256_committed": "ef5dc198f1d8881f07a84c74b2200a24dbd967ae9b399eb56ce398a00f3af350"
+          },
+          "data/state_archive/shakedown_2026-12-04/cb_sonnet.json": {
+            "git_blob": "3f6bf0efebc2f8aedaa101298d242613c5a1c9f8",
+            "sha256_committed": "5aebf4e533d44697acffaee8f86083c373db534a319da623cf9528e6df23c3f8"
+          },
+          "data/state_archive/shakedown_2026-12-04/cb_opus.json": {
+            "git_blob": "31ad1263c19e56080a7f5414e2f50e3a40f6e478",
+            "sha256_committed": "9adde15f51561300c2080d061b57d14bb4df96e1a10b8ef700c94e74cb350bb4"
+          },
+          "data/state_archive/shakedown_2026-12-04/cb_astra.json": {
+            "git_blob": "eb10492e0ede953f22247ac6d42a786f4d6f1016",
+            "sha256_committed": "b410a38da8c4ed0dd44ebfd19688754e3c99bfc37448e874c54adb386da2007a"
+          },
+          "data/state_archive/shakedown_2026-12-04/cb_grok.json": {
+            "git_blob": "c8dcfcaaffe539cd1784577d2e4a57af54fb664a",
+            "sha256_committed": "3f1fdcb2c123479f80983cea444cea5954d35f40255683fabb0c690cd4b66f6f"
+          },
+          "data/state_archive/shakedown_2026-12-04/cb_argon.json": {
+            "git_blob": "b4d87572377278f0d6e589522bd2b2653c3c729f",
+            "sha256_committed": "c194aef824a62329b59db928b7db82d595495d77b364bb2edb75edd8095566c5"
+          }
+        },
+        "cohort_switch": "capital_structure.live_cohort_keys [\"claude\", \"claude_opus\", \"gpt\", \"gemini\", \"grok\"] -> [\"cb_sonnet\", \"cb_opus\", \"cb_astra\", \"cb_grok\", \"cb_argon\"], a surgical text edit; nothing else in config/settings.json changed.",
+        "fresh_books": "Steps 22-26: a fresh internal-paper book for each snapshot; steps 27-31: a fresh venue (broker_paper) book for each refreshed arm. Each $2,000.00, inception 2026-12-07.",
+        "verify_after": {
+          "venue_books": [
+            "cb_argon",
+            "cb_astra",
+            "cb_grok",
+            "cb_opus",
+            "cb_sonnet"
+          ],
+          "venue_books_are_the_refreshed_arms": true,
+          "registered_capital_base": 10000.0,
+          "venue_books_cash": 10000.0,
+          "epochs": {
+            "claude": "paper",
+            "claude_opus": "paper",
+            "gpt": "paper",
+            "gemini": "paper",
+            "grok": "paper",
+            "cb_sonnet": "broker_paper",
+            "cb_opus": "broker_paper",
+            "cb_astra": "broker_paper",
+            "cb_grok": "broker_paper",
+            "cb_argon": "broker_paper"
+          }
+        },
+        "venue_read": "One read before any change, GET only: 0 positions, 0 open orders, cash 100000.00; with the five fresh books (10000.00) that implies 90000.00 unallocated against the registered 89999.99. The keys reach the pinned account; since = 2026-12-06T00:00:00-05:00.",
+        "reconciliation_baseline": "reconciliation.unallocated_cash_usd.broker_paper stays 89999.99. Level 2 expects book cash 10000.00 + unallocated 89999.99 + probe cash 0.00 (counted from since; no probe has run since) = 99999.99 against the venue's 100000.00: delta -0.01, inside cash_tolerance_usd 1.00 (src/execution/reconciliation.py), so the first reconciliation of 2026-12-07 raises no cash event. Cash of 100,000.00 accepted by the hub (H-OPS-83) as within the transition's $1 tolerance.",
+        "account_pin": "venue_account.broker_paper.since = 2026-12-06T00:00:00-05:00 (merge c980a8f86), committed after the CI account check (run 47675907867, .github/workflows/venue_account_check.yml at 411a63387) showed MATCH with the intraday pipeline's environment and with the barrier probe's. The first dispatch (run 47675617242) failed on both: the GitHub ALPACA_API_KEY/ALPACA_SECRET_KEY still held the old account's keys; the PI replaced them and the second run passed. The local check also showed MATCH. The identifier is the secret VENUE_ACCOUNT_BROKER_PAPER, never in the repo; last 4 only in any log.",
+        "new_account_configuration": {
+          "read": "GET /v2/account and /v2/account/configurations on 2026-12-06, no identifiers recorded. Against operational_events.2026-11[paper_account_configuration_aligned_2026_11_02]: multiplier '1' and max_margin_multiplier '1'; shorting_enabled false; no_shorting true (after the fix below); fractional_trading true; status ACTIVE, trading_blocked false; buying power equal to cash on every field, daytrading_buying_power null; initial and maintenance margin 0; 0 positions, 0 open orders.",
+          "options": "The new account's options are fully off (0), against the old account's level 3 (the disclosed, non-load-bearing mismatch of 11-02). options_approved_level is 3 on both. Accepted by the hub (H-OPS-83) as stricter than the 11-02 record and consistent with the no-options rule.",
+          "shorting": "At the first read on 2026-12-06, the new account's no_shorting was false while shorting_enabled was false (multiplier 1). The PI re-saved the dashboard settings, setting Max Margin Multiplier to 1 and toggling Shorting Enabled on, then off. The re-read showed no_shorting true. No API PATCH was made. All other fields were unchanged between the two reads."
+        },
+        "old_account_history": "Exported before the change, GET only: data/venue_history/2026-12-04_close/ (merge 00fe985ee), MANIFEST.json sha256 96c6ab8ccf2a37d116aad3d2975e54154bbe97e91f1b0f35aa43b88356ee3646."
       }
     ]
   }

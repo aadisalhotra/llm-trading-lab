@@ -58,6 +58,9 @@ class _Clock(datetime):
 def venue_settings(tmp_path, monkeypatch):
     settings = json.loads((config_loader.CONFIG_DIR / "settings.json").read_text(encoding="utf-8"))
     settings["mode"] = "broker_paper"
+    # The 2026-11-06 cutover's venue cohort: the five snapshots. The shipped
+    # file holds the refreshed arms since the handover of 2026-12-06.
+    settings["capital_structure"]["live_cohort_keys"] = ["claude", "claude_opus", "gpt", "gemini", "grok"]
     monkeypatch.setattr(portfolio_mod, "STATE_DIR", tmp_path / "state")
     monkeypatch.setattr(portfolio_mod, "load_settings", lambda: settings)
     monkeypatch.setattr("src.data.market_data.datetime", _Clock)

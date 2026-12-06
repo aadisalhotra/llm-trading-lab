@@ -18,7 +18,7 @@
     "reserve_master_usd": 500,
     "_reserve_master_note": "ADDITIONAL to the registered base, not carved out of it. It sits at master level for fees and settlement rounding, bringing total committed exposure to $10,500. It is OUTSIDE the registered capital base and NEVER enters a return denominator -- a return computed on $10,500 would be wrong. config_loader.reserve_master() is deliberately the only reader, and registered_capital_base() deliberately does not call it.",
     "live_cohort_book_count": 5,
-    "live_cohort_keys": ["claude", "claude_opus", "gpt", "gemini", "grok"],
+    "live_cohort_keys": ["cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "cb_argon"],
     "_live_cohort_keys_note": "RULED by the hub 2026-09-14. DeepSeek is excluded per the exploratory-only determination; the other five books fund. This resolves the UNRESOLVED state this key carried from 2026-09-14 (count registered, composition not) -- config_loader.live_cohort_keys() no longer raises PendingCohortError. NOT a derived value: it is not the core cohort (that would keep deepseek and drop claude_opus, the expansion book), which is exactly why deriving it was refused. SUBJECT TO RATIFICATION at the Rossi methodology review 2026-09-17; a reversal is a one-line amendment to this array plus live_cohort_book_count, and nothing else moves -- the registered capital base is computed from the count, so it follows automatically. See operational_events.2026-09.live_cohort_composition_ruled."
   },
   "venue_account": {
