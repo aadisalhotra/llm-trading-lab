@@ -32,6 +32,16 @@ deadlock the others past `registration_timeout`, and a held order whose
 winner never reaches terminal (crashed mid-submission) does not strand past
 `release_timeout` -- the caller proceeds and a resulting wash-trade
 rejection reports normally as `CONSTRAINT_WASH_TRADE_BLOCK`, not a hang.
+
+A venue book that will place no order this cycle because its tick ended early
+(a failed call of any class, a halted book, an unhandled error) abstains:
+`abstain` registers it with an empty plan without blocking, exactly as an
+empty plan registers through the executor, so the others' plan is built when
+the slowest successful book registers and not at `registration_timeout`
+(hub H-OPS-88, from the 2026-12-07 09:30 tick: cb_argon's 503 held the four
+other venue books 165.8 s). A plan that is still built by the timeout is
+recorded (`registration_timeout_record`) and tagged on the held books' rows
+as BARRIER_REGISTRATION_TIMEOUT, naming the books that never registered.
 """
 from __future__ import annotations
 
@@ -58,6 +68,10 @@ SELL_SIDE_ACTIONS = ("SELL", "SHORT")
 # an already-registered constant is preferable to a second one.
 ROTATION_EPOCH = dt.datetime(2026, 4, 9, tzinfo=dt.timezone.utc)
 ROTATION_SLOT_SECONDS = 30 * 60
+
+# The decision-row tag for a plan built by registration_timeout_seconds rather
+# than by the last expected registration (hub H-OPS-88).
+BARRIER_REGISTRATION_TIMEOUT_TAG = "BARRIER_REGISTRATION_TIMEOUT"
 
 
 def rotation_tick(at: dt.datetime) -> int:
@@ -107,6 +121,11 @@ class CycleBarrier:
         self._plan_ready = threading.Event()
         self._winners: dict[str, tuple[str, str]] = {}                  # ticker -> (book, action)
         self._gates: dict[tuple[str, str, str], threading.Event] = {}   # (ticker, book, action) -> gate
+        self._abstained: set[str] = set()
+        # Set once, iff the plan was built by the registration timeout: the
+        # books still missing, and the books that were waiting (held by it).
+        self._timeout_record: dict | None = None
+        self._held_by_timeout: frozenset[str] = frozenset()
 
     def register(self, book: str, intents: list[Intent]) -> None:
         """Register this book's intended orders and block until the cycle's
@@ -125,7 +144,45 @@ class CycleBarrier:
                     "CycleBarrier: proceeding without %s after %.0fs "
                     "(registered so far: %s)", missing,
                     self._registration_timeout, sorted(self._registered))
+                self._timeout_record = {
+                    "tag": BARRIER_REGISTRATION_TIMEOUT_TAG,
+                    "missing_books": missing,
+                    "registration_timeout_seconds": self._registration_timeout,
+                    "plan_built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                }
+                # Held = registered and waiting; an abstained book never waits.
+                self._held_by_timeout = frozenset(self._registered) - self._abstained
                 self._build_plan_locked()
+
+    def abstain(self, book: str) -> None:
+        """This venue book places no order this cycle: register it with an
+        empty plan, WITHOUT blocking (it has nothing to submit, so nothing to
+        wait for). Idempotent, and a no-op for a book already registered or
+        one the barrier does not expect (a paper book never enters the plan,
+        so it never changes the rotation's n)."""
+        with self._lock:
+            if book not in self._expected or book in self._registered:
+                return
+            self._registered[book] = []
+            self._abstained.add(book)
+            if self._expected <= self._registered.keys() and not self._built:
+                self._build_plan_locked()
+        logger.info("CycleBarrier: %s abstains (no order this cycle)", book)
+
+    def abstained(self) -> frozenset[str]:
+        """The books that abstained this cycle (observability)."""
+        with self._lock:
+            return frozenset(self._abstained)
+
+    def registration_timeout_record(self, book: str) -> dict | None:
+        """The BARRIER_REGISTRATION_TIMEOUT record for `book`'s decision row:
+        set iff the plan was built by the registration timeout and `book` was
+        registered and waiting when it fired. None otherwise (the plan was
+        built by the last registration, or this book registered after it)."""
+        with self._lock:
+            if self._timeout_record is None or book not in self._held_by_timeout:
+                return None
+            return dict(self._timeout_record, missing_books=list(self._timeout_record["missing_books"]))
 
     def _build_plan_locked(self) -> None:
         """Rules 1 and 2. Caller must hold `self._lock`; runs exactly once."""

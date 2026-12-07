@@ -414,6 +414,16 @@ def _write_eod_admin_row(model_key: str, portfolio: Any, results: list[Any],
         return None
 
 
+def _abstain_from_barrier(barrier: CycleBarrier | None, model_key: str) -> None:
+    """A book that will not reach execute_decisions this cycle registers an
+    empty plan with the cycle barrier at once, without blocking, so the venue
+    books that do trade are not held to registration_timeout_seconds for it
+    (hub H-OPS-88). A no-op without a barrier, for a book already registered,
+    and for a book the barrier does not expect (paper books)."""
+    if barrier is not None:
+        barrier.abstain(model_key)
+
+
 def run_one_model(
     model_key: str,
     cfg: dict[str, Any],
@@ -464,6 +474,7 @@ def run_one_model(
 
     if portfolio.halted:
         logger.warning("[%s] Portfolio HALTED — skipping", model_key)
+        _abstain_from_barrier(barrier, model_key)
         return {"model_key": model_key, "status": "HALTED"}
 
     # Per-position stop-loss sweep BEFORE the model trades. Skipped on an EOD
@@ -687,6 +698,11 @@ def run_one_model(
                    kind="model_transition")
 
     if not decision_result.success:
+        # First, before any logging: this book places no order this cycle, so
+        # the other venue books must not wait for it (hub H-OPS-88). Every
+        # failure class returns through here (API_ERROR, TIMEOUT, TICK_DEADLINE,
+        # PARSE_FAILURE, IDENTITY_MISMATCH, truncation, refusal, ACCOUNT_STATE).
+        _abstain_from_barrier(barrier, model_key)
         logger.error("[%s] Adapter failure: %s", model_key, decision_result.error)
         send_alert("WARN", f"Model {model_key} failed", decision_result.error or "unknown",
                    {"model": model_key},
@@ -757,6 +773,11 @@ def run_one_model(
                                               run_date=session_date_str,
                                               barrier=barrier)
     all_exec = forced_results + exec_results
+    # Set iff this book was held until the plan was built by the registration
+    # timeout: the row then carries BARRIER_REGISTRATION_TIMEOUT and the books
+    # that never registered (hub H-OPS-88).
+    barrier_timeout = (barrier.registration_timeout_record(model_key)
+                       if barrier is not None else None)
 
     # Portfolio stop check AFTER execution
     halt_verdict = evaluate_portfolio_stop(portfolio, prices)
@@ -832,6 +853,7 @@ def run_one_model(
         screening_latency_seconds=_scr_latency,
         stop_dust_exempt=stop_dust_exempt,
         call_inputs=call_inputs,
+        barrier_registration_timeout=barrier_timeout,
         **frame_fields,
     )
 
@@ -1436,10 +1458,17 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                 tick_deadline_s=tick_deadline_s,
             )
         except Exception as e:
+            # Before the alert: an unhandled error must not hold the other
+            # venue books to the registration timeout (hub H-OPS-88).
+            _abstain_from_barrier(barrier, model_key)
             logger.exception("[%s] unhandled error: %s", model_key, e)
             send_alert("CRITICAL", f"Unhandled error in {model_key}", str(e), {"model": model_key},
                        kind="pipeline_error", dedup_key=f"pipeline_error:{model_key}")
             r = {"model_key": model_key, "status": "ERROR", "error": str(e)}
+        finally:
+            # Any other path that ended without registering (the EOD pass, an
+            # early return added later): abstain. A no-op once registered.
+            _abstain_from_barrier(barrier, model_key)
         r["_duration_sec"] = round(time.monotonic() - t0, 2)
         return r
 
