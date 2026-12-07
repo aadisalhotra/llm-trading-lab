@@ -40,83 +40,22 @@
     ]
   },
   "daily": {
-    "date": "2026-12-04",
-    "sent_count": 6,
+    "date": "2026-12-07",
+    "sent_count": 1,
     "dedup_keys": [
-      "macro_event:Geopolitical shock",
-      "fill_overrun:claude:20261204T150321Z:claude-20261204T150321Z-01-a0",
-      "macro_event:Macro crisis",
-      "negative:cb_sonnet",
-      "negative:cb_argon",
-      "news:TJX:6ad62198cf"
+      "api_failure:cb_argon"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-04T14:32:53.903269+00:00",
-        "trigger": {
-          "headline": "How an Omani smugglers' cove became front line in Iran's war on shipping - Reuters",
-          "source": "Reuters",
-          "headline_time": "2026-12-04T12:22:02+00:00",
-          "category": "Geopolitical shock",
-          "matched_term": "war",
-          "score": -0.9153
-        },
-        "disposition": "sent",
-        "dispatch_id": "a0401a29bfd8"
-      },
-      {
-        "kind": "fill_overrun",
+        "kind": "api_failure",
         "severity": "WARN",
-        "title": "FILL_OVERRUN: claude MA",
-        "timestamp": "2026-12-04T15:05:06.607290+00:00",
+        "title": "Model cb_argon failed",
+        "timestamp": "2026-12-07T14:33:35.813012+00:00",
         "disposition": "sent",
-        "dispatch_id": "47239791fcce"
-      },
-      {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-04T18:03:24.034313+00:00",
-        "trigger": {
-          "headline": "Stock market today: Dow slips, S&P 500 and Nasdaq edge higher amid crypto crash, Nvidia CEO Jensen Huang hearing - Yahoo Finance",
-          "source": "Yahoo Entertainment",
-          "headline_time": "2026-12-03T18:19:47Z",
-          "category": "Macro crisis",
-          "matched_term": "Nasdaq edge higher amid crypto crash",
-          "score": -0.6597
-        },
-        "disposition": "sent",
-        "dispatch_id": "1cef492a5246"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Claude Sonnet 5.5 went negative",
-        "timestamp": "2026-12-04T22:08:35.259633+00:00",
-        "disposition": "sent",
-        "dispatch_id": "1efadb92b650"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Gemini 4 Argon went negative",
-        "timestamp": "2026-12-04T22:08:35.261393+00:00",
-        "disposition": "sent",
-        "dispatch_id": "c344180b03bf"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on TJX (held by 4)",
-        "timestamp": "2026-12-04T22:08:35.348746+00:00",
-        "disposition": "sent",
-        "dispatch_id": "66c58785ddb6"
+        "dispatch_id": "6532033fd70e"
       }
     ]
   },
