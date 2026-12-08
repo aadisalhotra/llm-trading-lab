@@ -40,206 +40,30 @@
     ]
   },
   "daily": {
-    "date": "2026-12-07",
-    "sent_count": 10,
+    "date": "2026-12-08",
+    "sent_count": 1,
     "dedup_keys": [
-      "api_failure:cb_argon",
-      "oversized:gpt:LLY:2026-12-07T14:34:02.312676",
-      "oversized:gemini:LLY:2026-12-07T14:34:05.755740",
-      "oversized:gemini:GE:2026-12-07T14:34:05.755768",
-      "oversized:gemini:AMZN:2026-12-07T14:34:05.755791",
-      "oversized:gemini:DIS:2026-12-07T15:04:02.548262",
-      "oversized:gemini:CSCO:2026-12-07T16:03:24.677006",
-      "oversized:grok:AMZN:2026-12-07T14:34:38.330557",
-      "oversized:grok:LLY:2026-12-07T14:34:38.330582",
-      "oversized:cb_argon:LLY:2026-12-07T15:04:46.304100",
-      "news:CSCO:c8c4e2b529",
-      "news:DIS:c8c4e2b529",
-      "news:MA:37f34e87a0"
+      "macro_event:Geopolitical shock"
     ],
-    "overflow": [
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on CSCO (held by 6)",
-        "body": "A <b>very positive</b> headline (sentiment +0.85) is affecting <b>CSCO</b>, held by 6 models (Claude Opus 4.6, Claude Opus 5.5, Claude Sonnet 4.6, DeepSeek V4 Pro, Gemini 3.1 Pro, Gemini 4 Argon):<br><i>&ldquo;Stock Market Today: Dow Falls, Nasdaq Dives As Value Runs Ahead Of Growth; Best Buy Tests Entry (Live Coverage)&rdquo;</i> \u2014 Yahoo.",
-        "context": {
-          "models": [
-            "Claude Opus 4.6",
-            "Claude Opus 5.5",
-            "Claude Sonnet 4.6",
-            "DeepSeek V4 Pro",
-            "Gemini 3.1 Pro",
-            "Gemini 4 Argon"
-          ],
-          "numbers": {
-            "Ticker": "CSCO",
-            "Sentiment": "+0.85 (very positive)",
-            "Models holding": "6",
-            "Source": "Yahoo"
-          }
-        },
-        "fired_at_et": "2026-12-07 17:07 ET",
-        "timestamp": "2026-12-07T22:07:57.697727+00:00"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on DIS (held by 9)",
-        "body": "A <b>very positive</b> headline (sentiment +0.85) is affecting <b>DIS</b>, held by 9 models (Claude Opus 4.6, Claude Opus 5.5, Claude Sonnet 4.6, DeepSeek V4 Pro, GPT-6 Astra, Gemini 3.1 Pro, Gemini 4 Argon, Grok 4.20 (Reasoning), Grok 4.7):<br><i>&ldquo;Stock Market Today: Dow Falls, Nasdaq Dives As Value Runs Ahead Of Growth; Best Buy Tests Entry (Live Coverage)&rdquo;</i> \u2014 Yahoo.",
-        "context": {
-          "models": [
-            "Claude Opus 4.6",
-            "Claude Opus 5.5",
-            "Claude Sonnet 4.6",
-            "DeepSeek V4 Pro",
-            "GPT-6 Astra",
-            "Gemini 3.1 Pro",
-            "Gemini 4 Argon",
-            "Grok 4.20 (Reasoning)",
-            "Grok 4.7"
-          ],
-          "numbers": {
-            "Ticker": "DIS",
-            "Sentiment": "+0.85 (very positive)",
-            "Models holding": "9",
-            "Source": "Yahoo"
-          }
-        },
-        "fired_at_et": "2026-12-07 17:07 ET",
-        "timestamp": "2026-12-07T22:07:57.698434+00:00"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Negative news on MA (held by 9)",
-        "body": "A <b>very negative</b> headline (sentiment -0.81) is affecting <b>MA</b>, held by 9 models (Claude Opus 4.6, Claude Opus 5.5, Claude Sonnet 4.6, DeepSeek V4 Pro, GPT-5.4, GPT-6 Astra, Gemini 4 Argon, Grok 4.20 (Reasoning), Grok 4.7):<br><i>&ldquo;Is Your Debit Card Safe From Fraud? Thieves Charged $30K to Dave Ramsey's Wife's Card. He Lost $0&rdquo;</i> \u2014 Yahoo.",
-        "context": {
-          "models": [
-            "Claude Opus 4.6",
-            "Claude Opus 5.5",
-            "Claude Sonnet 4.6",
-            "DeepSeek V4 Pro",
-            "GPT-5.4",
-            "GPT-6 Astra",
-            "Gemini 4 Argon",
-            "Grok 4.20 (Reasoning)",
-            "Grok 4.7"
-          ],
-          "numbers": {
-            "Ticker": "MA",
-            "Sentiment": "-0.81 (very negative)",
-            "Models holding": "9",
-            "Source": "Yahoo"
-          }
-        },
-        "fired_at_et": "2026-12-07 17:07 ET",
-        "timestamp": "2026-12-07T22:07:57.699040+00:00"
-      }
-    ],
+    "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
-        "kind": "api_failure",
-        "severity": "WARN",
-        "title": "Model cb_argon failed",
-        "timestamp": "2026-12-07T14:33:35.813012+00:00",
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-08T17:33:20.516079+00:00",
+        "trigger": {
+          "headline": "AfD to lead Germany's first far-right state government since World War Two - Reuters",
+          "source": "Reuters",
+          "headline_time": "2026-12-08T16:36:28+00:00",
+          "category": "Geopolitical shock",
+          "matched_term": "War",
+          "score": -0.8402
+        },
         "disposition": "sent",
-        "dispatch_id": "6532033fd70e"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "GPT-5.4: 20.0% order in LLY",
-        "timestamp": "2026-12-07T22:07:57.567490+00:00",
-        "disposition": "sent",
-        "dispatch_id": "d68aa3e97b31"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 20.0% order in LLY",
-        "timestamp": "2026-12-07T22:07:57.569227+00:00",
-        "disposition": "sent",
-        "dispatch_id": "55116eab0355"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 20.0% order in GE",
-        "timestamp": "2026-12-07T22:07:57.570340+00:00",
-        "disposition": "sent",
-        "dispatch_id": "1bf866d7e045"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 20.0% order in AMZN",
-        "timestamp": "2026-12-07T22:07:57.571738+00:00",
-        "disposition": "sent",
-        "dispatch_id": "e2fd90b55201"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 20.0% order in DIS",
-        "timestamp": "2026-12-07T22:07:57.575592+00:00",
-        "disposition": "sent",
-        "dispatch_id": "0c82604a7766"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 20.0% order in CSCO",
-        "timestamp": "2026-12-07T22:07:57.577043+00:00",
-        "disposition": "sent",
-        "dispatch_id": "d824cc34d4a2"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Grok 4.20 (Reasoning): 20.0% order in AMZN",
-        "timestamp": "2026-12-07T22:07:57.578686+00:00",
-        "disposition": "sent",
-        "dispatch_id": "cfdb746d1073"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Grok 4.20 (Reasoning): 20.0% order in LLY",
-        "timestamp": "2026-12-07T22:07:57.580978+00:00",
-        "disposition": "sent",
-        "dispatch_id": "5abf09ecd3ff"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 4 Argon: 16.0% order in LLY",
-        "timestamp": "2026-12-07T22:07:57.582555+00:00",
-        "disposition": "sent",
-        "dispatch_id": "4762b6981edd"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on CSCO (held by 6)",
-        "timestamp": "2026-12-07T22:07:57.697727+00:00",
-        "disposition": "overflow"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on DIS (held by 9)",
-        "timestamp": "2026-12-07T22:07:57.698434+00:00",
-        "disposition": "overflow"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Negative news on MA (held by 9)",
-        "timestamp": "2026-12-07T22:07:57.699040+00:00",
-        "disposition": "overflow"
+        "dispatch_id": "9b3a68fd03e8"
       }
     ]
   },
