@@ -41,14 +41,16 @@
   },
   "daily": {
     "date": "2026-12-08",
-    "sent_count": 2,
+    "sent_count": 4,
     "dedup_keys": [
       "macro_event:Geopolitical shock",
-      "macro_event:Macro crisis"
+      "macro_event:Macro crisis",
+      "oversized:gemini:GE:2026-12-08T15:34:25.623660",
+      "news:V:0888e077b2"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "macro_event",
@@ -81,6 +83,22 @@
         },
         "disposition": "sent",
         "dispatch_id": "10ac264fa64f"
+      },
+      {
+        "kind": "oversized_trade",
+        "severity": "WARN",
+        "title": "Gemini 3.1 Pro: 19.5% order in GE",
+        "timestamp": "2026-12-08T22:07:45.707732+00:00",
+        "disposition": "sent",
+        "dispatch_id": "ac9ea2958932"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on V (held by 5)",
+        "timestamp": "2026-12-08T22:07:45.776801+00:00",
+        "disposition": "sent",
+        "dispatch_id": "438350e32b90"
       }
     ]
   },
