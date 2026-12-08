@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # system zoneinfo and never import it; Windows has no system database, so
 # zoneinfo needs it to resolve America/New_York. It carries no code path.
 RUNNER = r'''
-import runpy, socket, sys
+import os, runpy, socket, sys
 
 ALLOWED_NON_STDLIB = {"src", "scripts", "tzdata"}
 
@@ -52,6 +52,20 @@ def _refuse(*a, **k):
     raise OSError("network refused in the stdlib-only entry-point test")
 socket.socket.connect = _refuse
 socket.create_connection = _refuse
+
+# Test-only clock. The override lives in this runner, so no production script
+# reads it and no workflow can set it. Every "now" the script takes is PINNED_NOW.
+if os.environ.get("PINNED_NOW"):
+    import datetime as _dt
+    _pinned = _dt.datetime.fromisoformat(os.environ["PINNED_NOW"])
+    assert _pinned.tzinfo is not None, "PINNED_NOW needs a UTC offset"
+
+    class _PinnedDatetime(_dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls.fromtimestamp(_pinned.timestamp(), tz)
+
+    _dt.datetime = _PinnedDatetime
 
 script, sys.argv = sys.argv[1], sys.argv[1:]
 runpy.run_path(script, run_name="__main__")
@@ -118,14 +132,25 @@ def test_slot_watcher_runs_stdlib_only(sandbox):
     assert "--slot must be" in proc.stdout + proc.stderr
 
 
-def test_external_slot_check_runs_stdlib_only(sandbox):
-    # The slot-check path (H-OPS-68 item 2) imports the claim module too. On a
-    # day with no session it exits 0 after every import and before any git or
-    # network call.
-    proc = _run(sandbox, "scripts/check_slot_cycle.py", "--slot-check", "--close-et", "closed")
+# The slot check reads the clock to pick its slot, so each case pins it (H-OPS-91).
+# Unpinned, a run before 09:40 ET on any day took the before-open branch, which
+# main() tests first, and failed the no-session assertion (Tests run 48046963351,
+# 06:09 ET). Both branches exit 0 after every import and before any git or
+# network call. The slot in each line proves the pin reached the script.
+@pytest.mark.parametrize("now, expected", [
+    # Saturday 2026-12-12 12:00 ET: no session.
+    ("2026-12-12T12:00:00-05:00", "SKIP slot 11:30 ET: no NYSE session today"),
+    # Wednesday 2026-12-09 06:00 ET: before the open.
+    ("2026-12-09T06:00:00-05:00",
+     "OUTSIDE SESSION, no page: slot 05:30 ET starts before the 09:30 ET open"),
+], ids=["no-session-saturday-noon", "before-open-weekday-0600"])
+def test_external_slot_check_runs_stdlib_only(sandbox, now, expected):
+    # The slot-check path (H-OPS-68 item 2) imports the claim module too.
+    proc = _run(sandbox, "scripts/check_slot_cycle.py", "--slot-check", "--close-et", "closed",
+                PINNED_NOW=now)
     _assert_no_import_failure(proc)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "no NYSE session today" in proc.stdout + proc.stderr
+    assert expected in proc.stdout + proc.stderr
 
 
 def test_the_hook_actually_blocks_a_third_party_import(sandbox, tmp_path):
