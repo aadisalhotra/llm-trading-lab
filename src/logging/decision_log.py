@@ -83,6 +83,7 @@ def log_decision_run(
     prompt_frame_fallback_reason: str | None = None,
     execution_frame_hash: str | None = None,
     barrier_registration_timeout: dict[str, Any] | None = None,
+    abstained: bool | None = None,
 ) -> None:
     """Append a single line to /data/trades/{model}_{YYYY-MM}.jsonl with everything that happened.
 
@@ -140,6 +141,10 @@ def log_decision_run(
         # that never registered], "registration_timeout_seconds", "plan_built_at"}.
         # Absent key = an older row.
         "barrier_registration_timeout": barrier_registration_timeout,
+        # Hub H-OPS-90: true if this book registered with the cycle barrier
+        # through abstain (it skipped execute_decisions), false through
+        # register, null with no barrier (a paper book). Absent key = an older row.
+        "abstained": abstained,
         "api_success": decision_result.success,
         "api_error": decision_result.error,
         # Failure class (logging package 2026-11-15): TIMEOUT / API_ERROR /
