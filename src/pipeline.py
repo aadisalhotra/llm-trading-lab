@@ -414,6 +414,63 @@ def _write_eod_admin_row(model_key: str, portfolio: Any, results: list[Any],
         return None
 
 
+def _abstain_from_barrier(barrier: CycleBarrier | None, model_key: str,
+                          routine: bool = False) -> None:
+    """A book that will not reach execute_decisions this cycle registers an
+    empty plan with the cycle barrier at once, without blocking, so the venue
+    books that do trade are not held to registration_timeout_seconds for it
+    (hub H-OPS-88; h_res_45_rulings_2026-12-07.md section 1.2, option (a)).
+    A no-op without a barrier and for a book the barrier does not expect
+    (paper books); for a book already registered, a logged no-op (DEBUG when
+    `routine`, the wrapper's finally; WARNING otherwise)."""
+    if barrier is not None:
+        barrier.abstain(model_key, routine=routine)
+
+
+def _warn_registration_timeout(barrier: CycleBarrier | None, cycle_id: str) -> None:
+    """One WARN per cycle when the plan was built by the registration timeout
+    (h_res_45 section 1.2(3)), naming the books that never registered. The
+    barrier hands the record to exactly one caller; the dedup key backs it."""
+    rec = barrier.claim_timeout_alert() if barrier is not None else None
+    if rec is None:
+        return
+    missing = ", ".join(rec["missing_books"]) or "(none)"
+    send_alert("WARN", f"Barrier registration timeout: {missing}",
+               f"The cycle barrier built its plan at the "
+               f"{rec['registration_timeout_seconds']:.0f} s registration timeout: "
+               f"{missing} never registered. The venue books' orders were held "
+               f"until then; their rows carry BARRIER_REGISTRATION_TIMEOUT.",
+               {"cycle_id": cycle_id, "missing_books": rec["missing_books"],
+                "plan_built_at": rec["plan_built_at"]},
+               kind="barrier_registration_timeout",
+               dedup_key=f"barrier_registration_timeout:{cycle_id}")
+
+
+def _guarded_model_run(model_key: str, barrier: CycleBarrier | None,
+                       run: Any, logger: logging.Logger) -> dict[str, Any]:
+    """One book's thread body: run(), which calls run_one_model. An unhandled
+    error abstains before its CRITICAL alert, and the finally abstains on any
+    other exit (h_res_45 section 1.2(1)): a routine, DEBUG-logged no-op once
+    the book has registered."""
+    t0 = time.monotonic()
+    try:
+        r = run()
+    except Exception as e:
+        # Before the alert: an unhandled error must not hold the other
+        # venue books to the registration timeout (hub H-OPS-88).
+        _abstain_from_barrier(barrier, model_key)
+        logger.exception("[%s] unhandled error: %s", model_key, e)
+        send_alert("CRITICAL", f"Unhandled error in {model_key}", str(e), {"model": model_key},
+                   kind="pipeline_error", dedup_key=f"pipeline_error:{model_key}")
+        r = {"model_key": model_key, "status": "ERROR", "error": str(e)}
+    finally:
+        # Any other path that ended without registering (the EOD pass, an
+        # early return added later): abstain. A no-op once registered.
+        _abstain_from_barrier(barrier, model_key, routine=True)
+    r["_duration_sec"] = round(time.monotonic() - t0, 2)
+    return r
+
+
 def run_one_model(
     model_key: str,
     cfg: dict[str, Any],
@@ -464,6 +521,7 @@ def run_one_model(
 
     if portfolio.halted:
         logger.warning("[%s] Portfolio HALTED — skipping", model_key)
+        _abstain_from_barrier(barrier, model_key)
         return {"model_key": model_key, "status": "HALTED"}
 
     # Per-position stop-loss sweep BEFORE the model trades. Skipped on an EOD
@@ -687,6 +745,11 @@ def run_one_model(
                    kind="model_transition")
 
     if not decision_result.success:
+        # First, before any logging: this book places no order this cycle, so
+        # the other venue books must not wait for it (hub H-OPS-88). Every
+        # failure class returns through here (API_ERROR, TIMEOUT, TICK_DEADLINE,
+        # PARSE_FAILURE, IDENTITY_MISMATCH, truncation, refusal, ACCOUNT_STATE).
+        _abstain_from_barrier(barrier, model_key)
         logger.error("[%s] Adapter failure: %s", model_key, decision_result.error)
         send_alert("WARN", f"Model {model_key} failed", decision_result.error or "unknown",
                    {"model": model_key},
@@ -757,6 +820,13 @@ def run_one_model(
                                               run_date=session_date_str,
                                               barrier=barrier)
     all_exec = forced_results + exec_results
+    # Set iff this book was held until the plan was built by the registration
+    # timeout: the row then carries BARRIER_REGISTRATION_TIMEOUT and the books
+    # that never registered (hub H-OPS-88).
+    barrier_timeout = (barrier.registration_timeout_record(model_key)
+                       if barrier is not None else None)
+    if barrier_timeout is not None:
+        _warn_registration_timeout(barrier, executor.cycle_id)
 
     # Portfolio stop check AFTER execution
     halt_verdict = evaluate_portfolio_stop(portfolio, prices)
@@ -832,6 +902,7 @@ def run_one_model(
         screening_latency_seconds=_scr_latency,
         stop_dust_exempt=stop_dust_exempt,
         call_inputs=call_inputs,
+        barrier_registration_timeout=barrier_timeout,
         **frame_fields,
     )
 
@@ -1416,9 +1487,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
         )
 
     def _run_model_threadsafe(model_key: str, cfg: dict) -> dict:
-        t0 = time.monotonic()
-        try:
-            r = run_one_model(
+        return _guarded_model_run(model_key, barrier, lambda: run_one_model(
                 model_key, cfg, market_data, prices, executor, run_date, settings, logger,
                 is_eod=is_eod,
                 news_data=news_data,
@@ -1434,14 +1503,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                 prompt_frame=prompt_frame,
                 tick_deadline_at=tick_deadline_at,
                 tick_deadline_s=tick_deadline_s,
-            )
-        except Exception as e:
-            logger.exception("[%s] unhandled error: %s", model_key, e)
-            send_alert("CRITICAL", f"Unhandled error in {model_key}", str(e), {"model": model_key},
-                       kind="pipeline_error", dedup_key=f"pipeline_error:{model_key}")
-            r = {"model_key": model_key, "status": "ERROR", "error": str(e)}
-        r["_duration_sec"] = round(time.monotonic() - t0, 2)
-        return r
+            ), logger)
 
     per_model_results: list[dict[str, Any]] = []
     models_start = time.monotonic()
@@ -1462,6 +1524,9 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                         mk, r.get("_duration_sec", -1), r.get("status", "?"))
             per_model_results.append(r)
     models_elapsed = time.monotonic() - models_start
+    # Backstop for the one registration-timeout WARN (a held book that raised
+    # after its plan was built never reached run_one_model's own call).
+    _warn_registration_timeout(barrier, executor.cycle_id)
     logger.info("All %d models completed in %.2fs (parallel wall-clock)",
                 len(enabled_models), models_elapsed)
 
