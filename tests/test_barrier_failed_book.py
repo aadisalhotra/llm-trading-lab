@@ -586,6 +586,37 @@ def test_abstain_never_blocks():
     assert b._plan_ready.is_set()
 
 
+# --------------------------------------------------- the abstained row field
+def test_the_row_says_whether_the_book_abstained(monkeypatch, tmp_path):
+    """H-OPS-90: `abstained` in the written row is true when the book registered
+    through abstain, false through register, null with no barrier. The rows go
+    through the real log_decision_run."""
+    from src.logging import decision_log
+    monkeypatch.setattr(decision_log, "TRADES_DIR", tmp_path)
+
+    def written(h):
+        for kwargs in h.rows.values():
+            decision_log.log_decision_run(**kwargs)
+        rows = {}
+        for book in h.rows:
+            path = tmp_path / f"{book}_2026-12.jsonl"
+            rows[book] = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
+        # Present on every row: an absent key means a row from before the field.
+        return {book: row["abstained"] for book, row in rows.items()}
+
+    behaviour = {"v_ok": ("ok", FAST_OK), "v_fail": base.ERROR_CLASS_API_ERROR,
+                 "p_ok": ("ok", 0.0), "p_fail": base.ERROR_CLASS_API_ERROR}
+    venue = {"v_ok", "v_fail"}
+    with monkeypatch.context() as m:
+        h = _Harness(m, behaviour, venue)
+        h.run_all(sorted(behaviour), _barrier(venue))
+        assert written(h) == {"v_ok": False, "v_fail": True, "p_ok": None, "p_fail": None}
+    with monkeypatch.context() as m:               # no barrier at all: every row is null
+        h = _Harness(m, behaviour, set())
+        h.run_all(sorted(behaviour), None)
+        assert written(h) == dict.fromkeys(behaviour)
+
+
 # ------------------------------------------------------------ the wiring
 def _src(rel: str) -> str:
     return (ROOT / rel).read_text(encoding="utf-8").replace("\r\n", "\n")

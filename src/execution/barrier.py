@@ -198,6 +198,15 @@ class CycleBarrier:
         with self._lock:
             return frozenset(self._abstained)
 
+    def abstained_flag(self, book: str) -> bool | None:
+        """`book`'s `abstained` decision-row field (hub H-OPS-90): True if it
+        registered through abstain() this cycle, False if through register(),
+        None if it never registered (a paper book). Observability only."""
+        with self._lock:
+            if book not in self._registered:
+                return None
+            return book in self._abstained
+
     def registration_timeout_record(self, book: str) -> dict | None:
         """The BARRIER_REGISTRATION_TIMEOUT record for `book`'s decision row:
         set iff the plan was built by the registration timeout and `book` was

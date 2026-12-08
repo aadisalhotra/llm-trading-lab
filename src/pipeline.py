@@ -779,6 +779,7 @@ def run_one_model(
             screening_latency_seconds=_scr_latency,
             stop_dust_exempt=stop_dust_exempt,
             call_inputs=call_inputs,
+            abstained=barrier.abstained_flag(model_key) if barrier is not None else None,
             **frame_fields,
         )
         # Still bump the intraday counter (this run consumed a slot)
@@ -903,6 +904,7 @@ def run_one_model(
         stop_dust_exempt=stop_dust_exempt,
         call_inputs=call_inputs,
         barrier_registration_timeout=barrier_timeout,
+        abstained=barrier.abstained_flag(model_key) if barrier is not None else None,
         **frame_fields,
     )
 
