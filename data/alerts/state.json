@@ -41,14 +41,19 @@
   },
   "daily": {
     "date": "2026-12-09",
-    "sent_count": 2,
+    "sent_count": 7,
     "dedup_keys": [
       "macro_event:Macro crisis",
-      "macro_event:Geopolitical shock"
+      "macro_event:Geopolitical shock",
+      "oversized:gemini:LOW:2026-12-09T16:34:10.362984",
+      "negative:gpt",
+      "negative:grok",
+      "news:DIS:b3641981fd",
+      "news:LOW:ed32a3c33b"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "macro_event",
@@ -81,6 +86,46 @@
         },
         "disposition": "sent",
         "dispatch_id": "a0c5f9b32552"
+      },
+      {
+        "kind": "oversized_trade",
+        "severity": "WARN",
+        "title": "Gemini 3.1 Pro: 15.1% order in LOW",
+        "timestamp": "2026-12-09T22:08:08.592905+00:00",
+        "disposition": "sent",
+        "dispatch_id": "93ef86eec269"
+      },
+      {
+        "kind": "negative_return",
+        "severity": "WARN",
+        "title": "GPT-5.4 went negative",
+        "timestamp": "2026-12-09T22:08:08.624780+00:00",
+        "disposition": "sent",
+        "dispatch_id": "64b8514e8c89"
+      },
+      {
+        "kind": "negative_return",
+        "severity": "WARN",
+        "title": "Grok 4.20 (Reasoning) went negative",
+        "timestamp": "2026-12-09T22:08:08.626082+00:00",
+        "disposition": "sent",
+        "dispatch_id": "0c2a2d37e8d6"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on DIS (held by 9)",
+        "timestamp": "2026-12-09T22:08:08.692059+00:00",
+        "disposition": "sent",
+        "dispatch_id": "2d412efddfcb"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on LOW (held by 4)",
+        "timestamp": "2026-12-09T22:08:08.693497+00:00",
+        "disposition": "sent",
+        "dispatch_id": "0de26e55b4f0"
       }
     ]
   },
