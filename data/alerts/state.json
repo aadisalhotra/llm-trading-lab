@@ -40,92 +40,30 @@
     ]
   },
   "daily": {
-    "date": "2026-12-09",
-    "sent_count": 7,
+    "date": "2026-12-10",
+    "sent_count": 1,
     "dedup_keys": [
-      "macro_event:Macro crisis",
-      "macro_event:Geopolitical shock",
-      "oversized:gemini:LOW:2026-12-09T16:34:10.362984",
-      "negative:gpt",
-      "negative:grok",
-      "news:DIS:b3641981fd",
-      "news:LOW:ed32a3c33b"
+      "macro_event:Geopolitical shock"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
         "kind": "macro_event",
         "severity": "CRITICAL",
         "title": "Major Market Event Detected",
-        "timestamp": "2026-12-09T14:33:17.421942+00:00",
+        "timestamp": "2026-12-10T14:33:20.631621+00:00",
         "trigger": {
-          "headline": "Stock Market Today: Dow off nearly 300 points, S&P 500 and Nasdaq lower as selloff in Nvidia, Tesla stocks hurt tech \u2014 live updates - MarketWatch",
-          "source": "MarketWatch",
-          "headline_time": "2026-12-07T19:13:00Z",
-          "category": "Macro crisis",
-          "matched_term": "selloff in Nvidia, Tesla stocks",
-          "score": -0.8402
-        },
-        "disposition": "sent",
-        "dispatch_id": "c3180bceb959"
-      },
-      {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-09T20:03:17.077787+00:00",
-        "trigger": {
-          "headline": "'Loss of innocence': Saudis adjust to life in the shadow of war - Reuters",
+          "headline": "Japan deepens Middle East oil ties despite Iran war risks - Reuters",
           "source": "Reuters",
-          "headline_time": "2026-12-09T18:09:15+00:00",
+          "headline_time": "2026-12-10T09:57:27+00:00",
           "category": "Geopolitical shock",
           "matched_term": "war",
-          "score": -0.9118
+          "score": 0.8429
         },
         "disposition": "sent",
-        "dispatch_id": "a0c5f9b32552"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 15.1% order in LOW",
-        "timestamp": "2026-12-09T22:08:08.592905+00:00",
-        "disposition": "sent",
-        "dispatch_id": "93ef86eec269"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "GPT-5.4 went negative",
-        "timestamp": "2026-12-09T22:08:08.624780+00:00",
-        "disposition": "sent",
-        "dispatch_id": "64b8514e8c89"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Grok 4.20 (Reasoning) went negative",
-        "timestamp": "2026-12-09T22:08:08.626082+00:00",
-        "disposition": "sent",
-        "dispatch_id": "0c2a2d37e8d6"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on DIS (held by 9)",
-        "timestamp": "2026-12-09T22:08:08.692059+00:00",
-        "disposition": "sent",
-        "dispatch_id": "2d412efddfcb"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on LOW (held by 4)",
-        "timestamp": "2026-12-09T22:08:08.693497+00:00",
-        "disposition": "sent",
-        "dispatch_id": "0de26e55b4f0"
+        "dispatch_id": "a65e64f2dc10"
       }
     ]
   },
