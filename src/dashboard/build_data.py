@@ -35,6 +35,19 @@ from ..config_loader import (
 from ..data.market_data import fetch_universe_data, INDEX_SYMBOLS
 from ..portfolio import load_portfolio
 from ..reports.cash_defect_flag import cash_flag
+from .epochs import (
+    CALIBRATION_NOTE,
+    GROUP_CONFIRMATORY,
+    GROUP_EXPLORATORY,
+    anchored_spy,
+    anchored_spy_benchmarks,
+    book_group,
+    closed_epochs,
+    flatten_tables,
+    inception_curve_point,
+    keys_by_group,
+    leaderboard_tables,
+)
 
 EASTERN = ZoneInfo("America/New_York")
 
@@ -327,9 +340,16 @@ def _consensus_picks(
 def _compute_trade_analytics(
     model_keys: list[str],
     portfolios: list[dict[str, Any]],
+    since: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
     """Walk all trade history and compute per-trade returns, agreement stats,
     and confidence calibration data.
+
+    `since` maps a model key to its current epoch's first date (YYYY-MM-DD):
+    records dated before it are a closed epoch and are not read, so no reader
+    pools across an epoch boundary (h_res_45 section 3.2 item 3). The dashboard
+    calls this once per group, so agreement is counted only among that group's
+    books (dashboard_lane_scope_ruling_2026-12-09.md section 1 item 3).
 
     Returns (trade_list, agreement_returns, confidence_calibration).
 
@@ -375,6 +395,8 @@ def _compute_trade_analytics(
                         try:
                             rec = json.loads(line)
                         except json.JSONDecodeError:
+                            continue
+                        if since and str(rec.get("date", "")) < since.get(key, ""):
                             continue
                         all_records.append((rec.get("timestamp", ""), key, rec))
 
@@ -1181,43 +1203,6 @@ def _principal_epoch(epochs: dict[str, tuple[str, float]]) -> tuple[str, float] 
     return max(counts, key=lambda e: (counts[e], e[0]))
 
 
-def _spy_epoch_curve(spy_df: Any, start: str, capital: float) -> list[dict[str, Any]]:
-    """SPY bought with `capital` on the epoch's first date and held: one point
-    per date from `start` (finding R3). The series is EOD, so SPY is bought at
-    the first date's CLOSE, while a book incepts at that date's first tick: the
-    window starts up to one session later than the book's. Disclosed; alpha
-    for a re-incepted book stays None (compute_metrics) until SPY is anchored at
-    the epoch's first tick."""
-    if spy_df is None or not len(spy_df):
-        return []
-    win = spy_df[spy_df["date_str"] >= start]
-    if not len(win):
-        return []
-    base = float(win.iloc[0]["benchmark_value"])
-    if base <= 0:
-        return []
-    shares = float(capital) / base
-    return [{"date": r["date_str"], "value": float(r["benchmark_value"]) * shares,
-             "benchmark": float(r["benchmark_value"])} for _, r in win.iterrows()]
-
-
-def spy_benchmarks_by_epoch(epochs: dict[str, tuple[str, float]], spy_df: Any) -> list[dict[str, Any]]:
-    """One SPY series per epoch among the public books, each over that epoch's
-    window and scaled to its inception value (h_res_24 section 4.4 item 2: the
-    SPY row covers its table's window only)."""
-    groups: dict[tuple[str, float], list[str]] = {}
-    for key, e in epochs.items():
-        groups.setdefault(e, []).append(key)
-    out = []
-    for (start, capital), books in sorted(groups.items()):
-        curve = _spy_epoch_curve(spy_df, start, capital)
-        out.append({"epoch_start": start, "inception_value": float(capital), "books": sorted(books),
-                    "cumulative_return": (curve[-1]["value"] / curve[0]["value"] - 1.0)
-                    if len(curve) >= 2 else None,
-                    "curve": curve})
-    return out
-
-
 def public_budget_status(status: dict[str, Any], public_keys: list[str]) -> dict[str, Any]:
     """The budget block as published: each provider's `models` list names public
     books only (hub H-OPS-61 item 2; H-OPS-07 (1): no cb_* book is public before
@@ -1247,7 +1232,13 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     # not started.
     model_keys = public_model_keys(settings, run_date)
 
-    leaderboard = build_leaderboard(model_keys)
+    # `legacy_leaderboard` is the single cross-epoch ranking this file published
+    # until 2026-12-10. It is kept for the two readers outside this lane, which
+    # must not change with it: the archived snapshot in data/leaderboard/ (the
+    # daily report's rank arrows read it) and the market brief. The payload's
+    # own `leaderboard` is rebuilt per epoch and group further down
+    # (dashboard_lane_scope_ruling_2026-12-09.md section 1 item 1).
+    leaderboard = legacy_leaderboard = build_leaderboard(model_keys)
     # Recent trade summaries per model — used by the leaderboard hover tooltip
     summaries_by_key = _recent_summaries_per_model(model_keys, n=3)
     # Annotate each leaderboard row with cohort, display_name, and recent
@@ -1301,9 +1292,30 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     for key in model_keys:
         hist = load_eod_history(key)
         eod_dates[key] = hist["date"].iloc[-1].strftime("%Y-%m-%d") if not hist.empty else None
-    annotate_cash_flags(leaderboard, portfolios, eod_dates, state_dates)
+    annotate_cash_flags(legacy_leaderboard, portfolios, eod_dates, state_dates)
+
+    # The canonical SPY end-of-day series every anchored SPY figure is read from.
+    spy_series_df = canonical_spy_series(settings)
+
+    # Leaderboard: one table per group and current epoch, ranked within it, each
+    # with its own SPY row over its window, anchored at the epoch's first
+    # admitted tick (h_res_24 section 4.4 items 1-3 and 5; scope ruling section
+    # 1 items 1 and 4). Rows are copies of the legacy rows: every book-level
+    # figure is carried unchanged, and only rank, alpha, cohort and table change.
+    model_rows = {r["model_key"]: r for r in legacy_leaderboard if r["model_key"] in epochs}
+    tables = leaderboard_tables(model_rows, epochs, settings, spy_series_df)
+    leaderboard = flatten_tables(tables)
+    epochs_closed = closed_epochs(settings, spy_series_df)
 
     equity_curves = {key: _equity_curve(key, settings) for key in model_keys}
+    # h_res_45 section 3.3 item 2: the exploratory book's curve begins with its
+    # inception point, so the plotted curve and the stated cumulative return
+    # share an anchor. Only that book: the scope ruling's section 1 item 6 lists
+    # "DeepSeek's added inception point" as the one permitted new curve point.
+    groups = keys_by_group(model_keys, settings)
+    for key in groups[GROUP_EXPLORATORY]:
+        if equity_curves.get(key):
+            equity_curves[key] = [inception_curve_point(epochs[key])] + equity_curves[key]
     # Synthetic SPY buy-and-hold equity curve for the leaderboard sparkline.
     # Built from the benchmark_value field of whichever model has the LONGEST
     # benchmark series (model perf logs differ in length — Sonnet was added
@@ -1317,12 +1329,14 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     # every model's alpha use, so all four surfaces agree. Previously this
     # anchored on the first raw benchmark point, which was the pre-inception
     # 2026-04-08 seed (676.01) and overstated SPY at 10.32% vs the canonical 9.61%.
-    spy_series_df = canonical_spy_series(settings)
     # Finding R3: the line is the principal epoch's, from its start and at its
-    # inception value, like the SPY row above.
+    # inception value. Scope ruling section 1 item 4: SPY is bought at the
+    # epoch's anchor (its first admitted tick), not at the first date's close.
     if principal is not None:
-        spy_curve = _spy_epoch_curve(spy_series_df, principal[0], principal[1])
-    spy_benchmarks = spy_benchmarks_by_epoch(epochs, spy_series_df)
+        spy_curve = anchored_spy(principal[0], principal[1],
+                                 [k for k, e in epochs.items() if e == principal],
+                                 spy_series_df, settings)["curve"]
+    spy_benchmarks = anchored_spy_benchmarks(epochs, spy_series_df, settings)
     if spy_curve:
         equity_curves["spy_benchmark"] = spy_curve
 
@@ -1366,8 +1380,11 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
 
     # Market brief — Bloomberg-style summary for the dashboard banner
     try:
+        # The brief reads the legacy ranking: it is outside this lane, and its
+        # cross-epoch "cumulative leader" line is reported to Research, not
+        # changed here.
         market_brief = _build_market_brief(
-            leaderboard, portfolios, model_keys, settings, prices or {}, universe,
+            legacy_leaderboard, portfolios, model_keys, settings, prices or {}, universe,
         )
     except Exception:
         logger.exception("_build_market_brief failed; market_brief banner will be hidden")
@@ -1376,17 +1393,31 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
             "macro_sentence": "", "macro_sentiment": "neutral",
         }
 
-    # Consensus picks + trade analytics (agreement returns, confidence calibration)
+    # Consensus picks + trade analytics (agreement returns, confidence calibration),
+    # computed per group and within each book's current epoch, never pooled
+    # (scope ruling section 1 item 3). A fallback or DeepSeek is never counted in
+    # the confirmatory arms' consensus. The unsuffixed keys carry the default
+    # view, the five confirmatory arms; the *_by_group keys carry every group.
     recent_all = _recent_trades(model_keys, limit=50)
-    consensus_picks = _consensus_picks(portfolios, model_keys, recent_all)
-    try:
-        _, agreement_returns, confidence_calibration = _compute_trade_analytics(
-            model_keys, portfolios,
-        )
-    except Exception:
-        logger.exception("_compute_trade_analytics failed; using empty fallbacks")
-        agreement_returns = {"high_avg": None, "high_count": 0, "low_avg": None, "low_count": 0}
-        confidence_calibration = {}
+    since = {k: epochs[k][0] for k in model_keys}
+    empty_agreement = {"high_avg": None, "high_count": 0, "low_avg": None, "low_count": 0}
+    consensus_by_group: dict[str, list[dict[str, Any]]] = {}
+    agreement_by_group: dict[str, dict[str, Any]] = {}
+    confidence_calibration: dict[str, Any] = {}
+    for group, keys in groups.items():
+        if not keys:
+            continue
+        group_ports = [p for p in portfolios if p["model_key"] in keys]
+        group_trades = [t for t in _recent_trades(keys, limit=50) if t["date"] >= since[t["model_key"]]]
+        consensus_by_group[group] = _consensus_picks(group_ports, keys, group_trades)
+        try:
+            _, agreement_by_group[group], cal = _compute_trade_analytics(keys, group_ports, since=since)
+            confidence_calibration.update(cal)
+        except Exception:
+            logger.exception("_compute_trade_analytics failed for %s; using empty fallbacks", group)
+            agreement_by_group[group] = dict(empty_agreement)
+    consensus_picks = consensus_by_group.get(GROUP_CONFIRMATORY, [])
+    agreement_returns = agreement_by_group.get(GROUP_CONFIRMATORY, dict(empty_agreement))
 
     # Model correlation matrix — pairwise Pearson correlation of daily returns
     try:
@@ -1404,13 +1435,18 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
         "experiment_start": inception_str,
         "experiment_end": settings["experiment_end_date"],
         "leaderboard": leaderboard,
+        "leaderboard_tables": tables,
+        "closed_epochs": epochs_closed,
         "portfolios": portfolios,
         "recent_trades": recent_all,
         "equity_curves": equity_curves,
         "intraday_curves": intraday_curves,
         "intraday_session_date": session_date,
         "universe": universe,
-        "models": {k: settings["models"][k] for k in model_keys},
+        # The stale cohort tags (core / expansion / refreshed) are replaced by the
+        # book's group here too, not only on leaderboard rows (scope ruling
+        # section 1 item 1). settings.json itself is not changed.
+        "models": {k: {**settings["models"][k], "cohort": book_group(k, settings)} for k in model_keys},
         "benchmark_ticker": settings["benchmark_ticker"],
         "max_positions": settings.get("portfolio_rules", {}).get("max_positions", 10),
         "prompt_version": settings["prompt_version"],
@@ -1418,8 +1454,11 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
         "budget_status": budget_status,
         "spy_benchmarks": spy_benchmarks,
         "consensus_picks": consensus_picks,
+        "consensus_picks_by_group": consensus_by_group,
         "agreement_returns": agreement_returns,
+        "agreement_returns_by_group": agreement_by_group,
         "confidence_calibration": confidence_calibration,
+        "confidence_calibration_note": CALIBRATION_NOTE,
         "correlation_matrix": correlation_matrix,
         "mvp_trade": mvp_trade,
         "ticker_tape": ticker_tape,
@@ -1443,6 +1482,6 @@ def build_dashboard_payload(prices: dict[str, float] | None = None,
     LEADERBOARD_DIR.mkdir(parents=True, exist_ok=True)
     snap_path = LEADERBOARD_DIR / leaderboard_snapshot_name(run_date)
     with open(snap_path, "w", encoding="utf-8") as f:
-        json.dump(leaderboard, f, indent=2, default=str)
+        json.dump(legacy_leaderboard, f, indent=2, default=str)
 
     return payload
