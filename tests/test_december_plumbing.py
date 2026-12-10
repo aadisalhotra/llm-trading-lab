@@ -142,13 +142,16 @@ def test_public_from_must_name_its_offset():
 
 def _stub_dashboard(monkeypatch, tmp_path, settings):
     """Drive build_dashboard_payload with every reader stubbed, recording the
-    book keys each panel is built from."""
+    book keys each panel is built from. A panel built per group (consensus and
+    the analytics since 2026-12-10, dashboard_lane_scope_ruling_2026-12-09.md
+    section 1 item 3) is called once per group, so the recorder keeps the union
+    of the keys across calls, in order of first appearance."""
     from src.dashboard import build_data as bd
     seen: dict[str, list] = {}
 
     def rec(name, ret):
         def f(keys, *a, **k):
-            seen[name] = list(keys)
+            seen[name] = list(dict.fromkeys(seen.get(name, []) + list(keys)))
             return ret() if callable(ret) else ret
         return f
 
@@ -162,7 +165,8 @@ def _stub_dashboard(monkeypatch, tmp_path, settings):
     monkeypatch.setattr(bd, "load_settings", lambda: settings)
     monkeypatch.setattr(bd, "load_universe", lambda: {"tickers": []})
     monkeypatch.setattr(bd, "build_leaderboard",
-                        rec("leaderboard", lambda: [{"model_key": k} for k in seen["leaderboard"]]))
+                        rec("leaderboard", lambda: [{"model_key": k, "cumulative_return": 0.0}
+                                                   for k in seen["leaderboard"]]))
     monkeypatch.setattr(bd, "_recent_summaries_per_model", rec("summaries", {}))
     monkeypatch.setattr(bd, "compute_spy_benchmark_metrics", lambda **k: None)
     monkeypatch.setattr(bd, "_starting_capital_guarded", lambda *a, **k: 2000.0)
@@ -181,7 +185,8 @@ def _stub_dashboard(monkeypatch, tmp_path, settings):
                         lambda lb, p, keys, *a: seen.__setitem__("market_brief", list(keys)) or {})
     monkeypatch.setattr(bd, "_recent_trades", rec("trade_feed", []))
     monkeypatch.setattr(bd, "_consensus_picks",
-                        lambda p, keys, r: seen.__setitem__("consensus", list(keys)) or [])
+                        lambda p, keys, r: seen.__setitem__(
+                            "consensus", list(dict.fromkeys(seen.get("consensus", []) + list(keys)))) or [])
     monkeypatch.setattr(bd, "_compute_trade_analytics", rec("analytics", (None, {}, {})))
     monkeypatch.setattr(bd, "_compute_correlation_matrix", rec("correlation", None))
     monkeypatch.setattr(bd, "DATA_DIR", tmp_path)
@@ -197,9 +202,12 @@ def test_the_dashboard_shows_no_refreshed_book_before_the_open_of_12_07(monkeypa
     assert list(payload["models"]) == expected
     assert [p["model_key"] for p in payload["portfolios"]] == expected
     assert loaded == expected, "a book that is not public must not even be loaded (load incepts)"
-    for panel in ("leaderboard", "cost_tracker", "trade_feed", "consensus", "correlation",
+    for panel in ("leaderboard", "cost_tracker", "trade_feed", "correlation",
                   "market_brief", "mvp"):
         assert seen[panel] == expected, panel
+    # Built per group (confirmatory, fallback, exploratory), so in group order.
+    for panel in ("consensus", "analytics"):
+        assert sorted(seen[panel]) == sorted(expected), panel
 
 
 @pytest.mark.parametrize("when,shown", [(et(2026, 12, 3, 16, 5), False), (et(2026, 12, 7, 10, 5), True)])

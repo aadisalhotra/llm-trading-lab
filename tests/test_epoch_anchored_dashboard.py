@@ -126,14 +126,22 @@ def test_the_principal_epoch_is_the_one_most_books_share_and_a_tie_goes_later():
     assert bd._principal_epoch({}) is None
 
 
-def test_every_epoch_gets_its_own_spy_series():
+def test_every_epoch_gets_its_own_spy_series(tmp_path, monkeypatch):
+    # Scope ruling 2026-12-09 section 1 item 4: each series is bought at its
+    # epoch's anchor (the first admitted tick), not at the first date's close.
+    from src.dashboard import epochs as ep
     spy = pd.DataFrame({"date_str": [r[0] for r in VENUE], "benchmark_value": [r[2] for r in VENUE]})
-    out = {e["epoch_start"]: e for e in bd.spy_benchmarks_by_epoch(EPOCH, spy)}
+    monkeypatch.setattr(ep, "_spy_inception_anchor", lambda: ("2026-04-09", 680.0))
+    (tmp_path / "claude_2026-11-06.jsonl").write_text(
+        '{"timestamp": "2026-11-06T09:32:00-05:00", "benchmark_value": 688.0}\n', encoding="utf-8")
+    settings = {**SETTINGS, "phase_b_start_date": "2027-01-04"}
+    out = {e["epoch_start"]: e for e in ep.anchored_spy_benchmarks(EPOCH, spy, settings, intraday_dir=tmp_path)}
     assert set(out) == {"2026-04-09", "2026-11-06"}
     venue = out["2026-11-06"]
     assert venue["books"] == ["claude", "gpt"] and venue["inception_value"] == 2000.0
-    assert venue["curve"][0] == {"date": "2026-11-06", "value": pytest.approx(2000.0), "benchmark": 690.0}
-    assert venue["cumulative_return"] == pytest.approx(686.55 / 690.0 - 1.0)
+    assert venue["curve"][0] == {"date": "2026-11-06", "value": 2000.0, "benchmark": 688.0, "point": "inception"}
+    assert venue["curve"][1]["value"] == pytest.approx(2000.0 * 690.0 / 688.0)
+    assert venue["cumulative_return"] == pytest.approx(686.55 / 688.0 - 1.0)
     paper = out["2026-04-09"]
-    assert paper["books"] == ["deepseek"]
+    assert paper["books"] == ["deepseek"] and paper["anchor"]["source"] == "ledger:spy_benchmark_anchor"
     assert paper["curve"][0]["value"] == pytest.approx(100_000.0)
