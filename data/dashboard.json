@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-10T15:04:45.359578",
+  "generated_at": "2026-12-10T15:35:17.710637",
   "phase": "Phase A - Paper Trading",
   "mode": "broker_paper",
   "experiment_day": 246,
@@ -161,25 +161,25 @@
       "display_name": "Gemini 3.1 Pro",
       "recent_summaries": [
         {
+          "timestamp": "2026-12-10T15:34:44.591915",
+          "side": "BUY",
+          "ticker": "META",
+          "confidence": 6,
+          "summary": "Initiating a 10% position in Meta Platforms (META) to capture its relative strength amid today's tech sell-off."
+        },
+        {
+          "timestamp": "2026-12-10T15:34:44.591829",
+          "side": "SELL",
+          "ticker": "DIS",
+          "confidence": 8,
+          "summary": "Trimming Walt Disney (DIS) to 19% to mechanically rebalance the position below the 20% portfolio maximum limit."
+        },
+        {
           "timestamp": "2026-12-10T15:03:45.194318",
           "side": "BUY",
           "ticker": "AVGO",
           "confidence": 8,
           "summary": "Initiating a 15% position in Broadcom (AVGO) following a strong earnings beat and raised AI outlook."
-        },
-        {
-          "timestamp": "2026-12-09T19:04:21.422428",
-          "side": "SELL",
-          "ticker": "LLY",
-          "confidence": 8,
-          "summary": "Trimming Eli Lilly from roughly 20% to 10% to reduce exposure following the emergence of strong competitor obesity trial data from MBX Biosciences."
-        },
-        {
-          "timestamp": "2026-12-09T16:34:10.362984",
-          "side": "SELL",
-          "ticker": "LOW",
-          "confidence": 8,
-          "summary": "Exiting Lowe's completely to avoid downside from newly released, surprisingly weak housing market data."
         }
       ]
     },
@@ -205,6 +205,13 @@
       "display_name": "Claude Opus 5.5",
       "recent_summaries": [
         {
+          "timestamp": "2026-12-10T15:34:35.815626",
+          "side": "BUY",
+          "ticker": "AVGO",
+          "confidence": 5,
+          "summary": "Small starter in Broadcom after it beat forecasts and raised its AI outlook, showing relative strength while other chip stocks sell off."
+        },
+        {
           "timestamp": "2026-12-09T15:35:02.113075",
           "side": "BUY",
           "ticker": "GE",
@@ -217,13 +224,6 @@
           "ticker": "LOW",
           "confidence": 5,
           "summary": "Small starter in Lowe's as it holds its uptrend into today's analyst and investor conference outlining market-share growth plans."
-        },
-        {
-          "timestamp": "2026-12-08T16:34:23.808873",
-          "side": "BUY",
-          "ticker": "TMUS",
-          "confidence": 4,
-          "summary": "Small starter in T-Mobile as it pulls back to its 20-day average within a month-long uptrend, adding defensive telecom exposure."
         }
       ]
     },
@@ -518,182 +518,182 @@
   "portfolios": [
     {
       "model_key": "claude",
-      "total_value": 1996.46548653183,
+      "total_value": 1990.7223128190992,
       "cash": 50.41787002372749,
-      "cash_pct": 0.025253564543863537,
+      "cash_pct": 0.02532642031440829,
       "settled_cash": 50.41787002372749,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.025253564543863537,
+      "settled_cash_pct": 0.02532642031440829,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.1828,
           "avg_cost": 1429.8253729421667,
-          "current_price": 1384.81494140625,
-          "market_value": 253.14417128906248,
-          "weight": 0.12679616702456156,
-          "gross_weight": 0.12679616702456156,
+          "current_price": 1393.0699462890625,
+          "market_value": 254.65318618164062,
+          "weight": 0.1279199939347751,
+          "gross_weight": 0.1279199939347751,
           "direction": "long",
-          "unrealized_pl": -8.227906884765577,
-          "unrealized_pl_pct": -0.031479670446257546
+          "unrealized_pl": -6.7188919921874515,
+          "unrealized_pl_pct": -0.02570623472534428
         },
         {
           "ticker": "DIS",
           "shares": 1.8179,
           "avg_cost": 132.02000427246094,
-          "current_price": 132.14500427246094,
-          "market_value": 240.22640326690674,
-          "weight": 0.12032584829914453,
-          "gross_weight": 0.12032584829914453,
+          "current_price": 131.88299560546875,
+          "market_value": 239.75009771118164,
+          "weight": 0.12043372205522077,
+          "gross_weight": 0.12043372205522077,
           "direction": "long",
-          "unrealized_pl": 0.2272375,
-          "unrealized_pl_pct": 0.0009468262078073941
+          "unrealized_pl": -0.24906805572509766,
+          "unrealized_pl_pct": -0.0010377871728395327
         },
         {
           "ticker": "META",
           "shares": 0.2495,
           "avg_cost": 641.0598754882812,
-          "current_price": 666.9000244140625,
-          "market_value": 166.3915560913086,
-          "weight": 0.08334306664141562,
-          "gross_weight": 0.08334306664141562,
+          "current_price": 655.5640258789062,
+          "market_value": 163.5632244567871,
+          "weight": 0.0821627523856716,
+          "gross_weight": 0.0821627523856716,
           "direction": "long",
-          "unrealized_pl": 6.447117156982422,
-          "unrealized_pl_pct": 0.040308479619161064
+          "unrealized_pl": 3.6187855224609375,
+          "unrealized_pl_pct": 0.022625266289794776
         },
         {
           "ticker": "CMCSA",
           "shares": 2.9519,
           "avg_cost": 25.0049991607666,
-          "current_price": 26.875,
-          "market_value": 79.3323125,
-          "weight": 0.03973638063626761,
-          "gross_weight": 0.03973638063626761,
+          "current_price": 26.579999923706055,
+          "market_value": 78.4615017747879,
+          "weight": 0.03941358434048851,
+          "gross_weight": 0.03941358434048851,
           "direction": "long",
-          "unrealized_pl": 5.520055477333069,
-          "unrealized_pl_pct": 0.07478507906400855
+          "unrealized_pl": 4.649244752120972,
+          "unrealized_pl_pct": 0.0629874351449955
         },
         {
           "ticker": "MA",
           "shares": 0.2973,
           "avg_cost": 678.6601890155935,
-          "current_price": 668.3150024414062,
-          "market_value": 198.69005022583008,
-          "weight": 0.09952090410086953,
-          "gross_weight": 0.09952090410086953,
+          "current_price": 666.93359375,
+          "market_value": 198.279357421875,
+          "weight": 0.09960171549043818,
+          "gross_weight": 0.09960171549043818,
           "direction": "long",
-          "unrealized_pl": -3.0756239685058575,
-          "unrealized_pl_pct": -0.01524354417958873
+          "unrealized_pl": -3.4863167724609356,
+          "unrealized_pl_pct": -0.017279038103889754
         },
         {
           "ticker": "EOG",
           "shares": 0.9216,
           "avg_cost": 151.91000366210938,
-          "current_price": 149.0449981689453,
-          "market_value": 137.3598703125,
-          "weight": 0.06880152511482449,
-          "gross_weight": 0.06880152511482449,
+          "current_price": 148.1300048828125,
+          "market_value": 136.5166125,
+          "weight": 0.06857642154353324,
+          "gross_weight": 0.06857642154353324,
           "direction": "long",
-          "unrealized_pl": -2.6403890624999997,
-          "unrealized_pl_pct": -0.018859886933691672
+          "unrealized_pl": -3.483646875,
+          "unrealized_pl_pct": -0.02488314586381457
         },
         {
           "ticker": "V",
           "shares": 0.3654,
           "avg_cost": 437.42999267578125,
-          "current_price": 433.07000732421875,
-          "market_value": 158.24378067626952,
-          "weight": 0.07926196658233421,
-          "gross_weight": 0.07926196658233421,
+          "current_price": 432.6600036621094,
+          "market_value": 158.09396533813478,
+          "weight": 0.07941537818715406,
+          "gross_weight": 0.07941537818715406,
           "direction": "long",
-          "unrealized_pl": -1.5931386474609375,
-          "unrealized_pl_pct": -0.009967275734551806
+          "unrealized_pl": -1.7429539855957032,
+          "unrealized_pl_pct": -0.010904576946115685
         },
         {
           "ticker": "CSCO",
           "shares": 1.5727,
           "avg_cost": 113.99775001116927,
-          "current_price": 119.59500122070312,
-          "market_value": 188.0870584197998,
-          "weight": 0.09421002250659298,
-          "gross_weight": 0.09421002250659298,
+          "current_price": 118.18000030517578,
+          "market_value": 185.86168647994995,
+          "weight": 0.09336394397305355,
+          "gross_weight": 0.09336394397305355,
           "direction": "long",
-          "unrealized_pl": 8.802796977233887,
-          "unrealized_pl_pct": 0.049099663887975264
+          "unrealized_pl": 6.577425037384034,
+          "unrealized_pl_pct": 0.03668713017227754
         },
         {
           "ticker": "MCD",
           "shares": 0.4849,
           "avg_cost": 287.5610046386719,
-          "current_price": 279.41009521484375,
-          "market_value": 135.48595516967774,
-          "weight": 0.06786290876735257,
-          "gross_weight": 0.06786290876735257,
+          "current_price": 281.1000061035156,
+          "market_value": 136.3053929595947,
+          "weight": 0.06847031958293072,
+          "gross_weight": 0.06847031958293072,
           "direction": "long",
-          "unrealized_pl": -3.9523759796142577,
-          "unrealized_pl_pct": -0.02834497477872555
+          "unrealized_pl": -3.1329381896972657,
+          "unrealized_pl_pct": -0.02246827083969427
         },
         {
           "ticker": "KO",
           "shares": 1.2403,
           "avg_cost": 96.36499786376953,
-          "current_price": 94.5199966430664,
-          "market_value": 117.23315183639527,
-          "weight": 0.05872034985190123,
-          "gross_weight": 0.05872034985190123,
+          "current_price": 95.01499938964844,
+          "market_value": 117.84710374298095,
+          "weight": 0.05919816288997909,
+          "gross_weight": 0.05919816288997909,
           "direction": "long",
-          "unrealized_pl": -2.288355014038086,
-          "unrealized_pl_pct": -0.019145968573686778
+          "unrealized_pl": -1.6744031074523926,
+          "unrealized_pl_pct": -0.014009220194552086
         },
         {
           "ticker": "LOW",
           "shares": 0.6089,
           "avg_cost": 231.30499267578125,
-          "current_price": 227.9199981689453,
-          "market_value": 138.7804868850708,
-          "weight": 0.06951309092057184,
-          "gross_weight": 0.06951309092057184,
+          "current_price": 229.23500061035156,
+          "market_value": 139.58119187164306,
+          "weight": 0.070115852408355,
+          "gross_weight": 0.070115852408355,
           "direction": "long",
-          "unrealized_pl": -2.0611231552124023,
-          "unrealized_pl_pct": -0.014634333948773226
+          "unrealized_pl": -1.2604181686401368,
+          "unrealized_pl_pct": -0.008949188867406699
         },
         {
           "ticker": "SLB",
           "shares": 2.7099,
           "avg_cost": 48.30500030517578,
-          "current_price": 47.630001068115234,
-          "market_value": 129.0725398944855,
-          "weight": 0.0646505240211813,
-          "gross_weight": 0.0646505240211813,
+          "current_price": 47.0099983215332,
+          "market_value": 127.39239445152283,
+          "weight": 0.06399305098013397,
+          "gross_weight": 0.06399305098013397,
           "direction": "long",
-          "unrealized_pl": -1.8291804325103762,
-          "unrealized_pl_pct": -0.013973692843310515
+          "unrealized_pl": -3.5093258754730225,
+          "unrealized_pl_pct": -0.02680885985842385
         },
         {
           "ticker": "ABT",
           "shares": 0.0388,
           "avg_cost": 105.87999725341797,
-          "current_price": 103.0999984741211,
-          "market_value": 4.000279940795899,
-          "weight": 0.002003680989118928,
-          "gross_weight": 0.002003680989118928,
+          "current_price": 103.05999755859375,
+          "market_value": 3.9987279052734377,
+          "weight": 0.002008681913858073,
+          "gross_weight": 0.002008681913858073,
           "direction": "long",
-          "unrealized_pl": -0.10786395263671876,
-          "unrealized_pl_pct": -0.026256128177290172
+          "unrealized_pl": -0.10941598815917969,
+          "unrealized_pl_pct": -0.026633923006955773
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.0017672567340849543,
-      "gross_long_value": 1946.0476165081027,
+      "cumulative_return": -0.004638843590450414,
+      "gross_long_value": 1940.304442795372,
       "gross_short_value": 0.0,
-      "gross_value": 1946.0476165081027,
-      "net_value": 1946.0476165081027,
-      "long_exposure_pct": 0.9747464354561365,
+      "gross_value": 1940.304442795372,
+      "net_value": 1940.304442795372,
+      "long_exposure_pct": 0.9746735796855919,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.9747464354561365,
-      "net_exposure_pct": 0.9747464354561365,
+      "gross_exposure_pct": 0.9746735796855919,
+      "net_exposure_pct": 0.9746735796855919,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "anthropic",
@@ -704,110 +704,110 @@
     },
     {
       "model_key": "gpt",
-      "total_value": 1980.6965394218444,
+      "total_value": 1968.314212738037,
       "cash": 1.7358349754332778,
-      "cash_pct": 0.0008763760328172025,
+      "cash_pct": 0.0008818891639351792,
       "settled_cash": 1.7358349754332778,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.0008763760328172025,
+      "settled_cash_pct": 0.0008818891639351792,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.2796,
           "avg_cost": 1430.43994140625,
-          "current_price": 1384.81494140625,
-          "market_value": 387.19425761718753,
-          "weight": 0.1954838865575075,
-          "gross_weight": 0.1954838865575075,
+          "current_price": 1393.0699462890625,
+          "market_value": 389.5023569824219,
+          "weight": 0.19788626961170083,
+          "gross_weight": 0.19788626961170083,
           "direction": "long",
-          "unrealized_pl": -12.75675,
-          "unrealized_pl_pct": -0.03189578162585882
+          "unrealized_pl": -10.448650634765626,
+          "unrealized_pl_pct": -0.02612482638065139
         },
         {
           "ticker": "AMZN",
           "shares": 1.1734,
           "avg_cost": 255.66000366210938,
-          "current_price": 256.2001953125,
-          "market_value": 300.6253091796875,
-          "weight": 0.1517775707668165,
-          "gross_weight": 0.1517775707668165,
+          "current_price": 253.4149932861328,
+          "market_value": 297.3571531219482,
+          "weight": 0.15107199409402602,
+          "gross_weight": 0.15107199409402602,
           "direction": "long",
-          "unrealized_pl": 0.6338608825683594,
-          "unrealized_pl_pct": 0.0021129298390552
+          "unrealized_pl": -2.6342951751708985,
+          "unrealized_pl_pct": -0.00878123423225663
         },
         {
           "ticker": "MA",
           "shares": 0.4409,
           "avg_cost": 679.39501953125,
-          "current_price": 668.3150024414062,
-          "market_value": 294.660084576416,
-          "weight": 0.14876589053991374,
-          "gross_weight": 0.14876589053991374,
+          "current_price": 666.93359375,
+          "market_value": 294.051021484375,
+          "weight": 0.14939231733501193,
+          "gross_weight": 0.14939231733501193,
           "direction": "long",
-          "unrealized_pl": -4.885179534912109,
-          "unrealized_pl_pct": -0.016308652214566455
+          "unrealized_pl": -5.494242626953125,
+          "unrealized_pl_pct": -0.018341944558038947
         },
         {
           "ticker": "V",
           "shares": 0.6863,
           "avg_cost": 437.42999267578125,
-          "current_price": 433.07000732421875,
-          "market_value": 297.21594602661133,
-          "weight": 0.15005627571468733,
-          "gross_weight": 0.15005627571468733,
+          "current_price": 432.6600036621094,
+          "market_value": 296.93456051330566,
+          "weight": 0.15085729635628287,
+          "gross_weight": 0.15085729635628287,
           "direction": "long",
-          "unrealized_pl": -2.992257946777344,
-          "unrealized_pl_pct": -0.009967275734551806
+          "unrealized_pl": -3.273643460083008,
+          "unrealized_pl_pct": -0.010904576946115685
         },
         {
           "ticker": "GOOGL",
           "shares": 1.0344,
           "avg_cost": 289.17999267578125,
-          "current_price": 279.9999084472656,
-          "market_value": 289.6319052978516,
-          "weight": 0.1462272991007465,
-          "gross_weight": 0.1462272991007465,
+          "current_price": 276.0299987792969,
+          "market_value": 285.5254307373047,
+          "weight": 0.14506089977378286,
+          "gross_weight": 0.14506089977378286,
           "direction": "long",
-          "unrealized_pl": -9.495879125976563,
-          "unrealized_pl_pct": -0.031745226021939965
+          "unrealized_pl": -13.602353686523438,
+          "unrealized_pl_pct": -0.04547338761166542
         },
         {
           "ticker": "META",
           "shares": 0.4582,
           "avg_cost": 653.3900146484375,
-          "current_price": 666.9000244140625,
-          "market_value": 305.57359118652346,
-          "weight": 0.15427582423894115,
-          "gross_weight": 0.15427582423894115,
+          "current_price": 655.5640258789062,
+          "market_value": 300.37943665771485,
+          "weight": 0.15260746211849477,
+          "gross_weight": 0.15260746211849477,
           "direction": "long",
-          "unrealized_pl": 6.190286474609375,
-          "unrealized_pl_pct": 0.020676792517091425
+          "unrealized_pl": 0.9961319458007812,
+          "unrealized_pl_pct": 0.003327279544727224
         },
         {
           "ticker": "CSCO",
           "shares": 0.8701,
           "avg_cost": 114.99500274658203,
-          "current_price": 119.59500122070312,
-          "market_value": 104.05961056213378,
-          "weight": 0.05253687704857014,
-          "gross_weight": 0.05253687704857014,
+          "current_price": 118.18000030517578,
+          "market_value": 102.82841826553344,
+          "weight": 0.052241871546765524,
+          "gross_weight": 0.052241871546765524,
           "direction": "long",
-          "unrealized_pl": 4.0024586723327635,
-          "unrealized_pl_pct": 0.04000172498154764
+          "unrealized_pl": 2.771266375732422,
+          "unrealized_pl_pct": 0.027696834492996425
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.009651730289077842,
-      "gross_long_value": 1978.9607044464112,
+      "cumulative_return": -0.01584289363098146,
+      "gross_long_value": 1966.5783777626038,
       "gross_short_value": 0.0,
-      "gross_value": 1978.9607044464112,
-      "net_value": 1978.9607044464112,
-      "long_exposure_pct": 0.9991236239671829,
+      "gross_value": 1966.5783777626038,
+      "net_value": 1966.5783777626038,
+      "long_exposure_pct": 0.9991181108360649,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.9991236239671829,
-      "net_exposure_pct": 0.9991236239671829,
+      "gross_exposure_pct": 0.9991181108360649,
+      "net_exposure_pct": 0.9991181108360649,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "openai",
@@ -818,81 +818,93 @@
     },
     {
       "model_key": "gemini",
-      "total_value": 2001.7583858619691,
-      "cash": 220.08000874862688,
-      "cash_pct": 0.10994334296437035,
-      "settled_cash": 220.08000874862688,
-      "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.10994334296437035,
+      "total_value": 1981.5824905235288,
+      "cash": 44.00620869369524,
+      "cash_pct": 0.022207608769327043,
+      "settled_cash": 21.968560128021416,
+      "unsettled_cash": 22.037648565673827,
+      "settled_cash_pct": 0.011086371742322663,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.1426,
           "avg_cost": 1430.43994140625,
-          "current_price": 1384.81494140625,
-          "market_value": 197.47461064453125,
-          "weight": 0.09865057243634201,
-          "gross_weight": 0.09865057243634201,
+          "current_price": 1393.0699462890625,
+          "market_value": 198.6517743408203,
+          "weight": 0.10024905614115365,
+          "gross_weight": 0.10024905614115365,
           "direction": "long",
-          "unrealized_pl": -6.506125,
-          "unrealized_pl_pct": -0.03189578162585882
+          "unrealized_pl": -5.328961303710938,
+          "unrealized_pl_pct": -0.02612482638065139
         },
         {
           "ticker": "AMZN",
           "shares": 1.4843,
           "avg_cost": 255.66000366210938,
-          "current_price": 256.2001953125,
-          "market_value": 380.2779499023437,
-          "weight": 0.1899719529530502,
-          "gross_weight": 0.1899719529530502,
+          "current_price": 253.4149932861328,
+          "market_value": 376.14387453460694,
+          "weight": 0.18981994256279017,
+          "gross_weight": 0.18981994256279017,
           "direction": "long",
-          "unrealized_pl": 0.8018064666748047,
-          "unrealized_pl_pct": 0.0021129298390552
+          "unrealized_pl": -3.3322689010620117,
+          "unrealized_pl_pct": -0.00878123423225663
         },
         {
           "ticker": "DIS",
-          "shares": 3.022,
+          "shares": 2.8548999999999998,
           "avg_cost": 132.13009643554688,
-          "current_price": 132.14500427246094,
-          "market_value": 399.34220291137694,
-          "weight": 0.1994957062409996,
-          "gross_weight": 0.1994957062409996,
+          "current_price": 131.88299560546875,
+          "market_value": 376.5127641540527,
+          "weight": 0.19000610166603715,
+          "gross_weight": 0.19000610166603715,
           "direction": "long",
-          "unrealized_pl": 0.04505148315429687,
-          "unrealized_pl_pct": 0.00011282695855241442
+          "unrealized_pl": -0.705448159790039,
+          "unrealized_pl_pct": -0.0018701328216971236
         },
         {
           "ticker": "CSCO",
           "shares": 2.5827999999999998,
           "avg_cost": 112.625,
-          "current_price": 119.59500122070312,
-          "market_value": 308.889969152832,
-          "weight": 0.15430931691579858,
-          "gross_weight": 0.15430931691579858,
+          "current_price": 118.18000030517578,
+          "market_value": 305.235304788208,
+          "weight": 0.15403613336710784,
+          "gross_weight": 0.15403613336710784,
           "direction": "long",
-          "unrealized_pl": 18.00211915283203,
-          "unrealized_pl_pct": 0.06188680329148166
+          "unrealized_pl": 14.347454788208006,
+          "unrealized_pl_pct": 0.049322977182470806
         },
         {
           "ticker": "SLB",
           "shares": 4.1036,
           "avg_cost": 49.15999984741211,
-          "current_price": 47.630001068115234,
-          "market_value": 195.4544723831177,
-          "weight": 0.09764139057119714,
-          "gross_weight": 0.09764139057119714,
+          "current_price": 47.0099983215332,
+          "market_value": 192.91022911224366,
+          "weight": 0.09735160157843203,
+          "gross_weight": 0.09735160157843203,
           "direction": "long",
-          "unrealized_pl": -6.278502990722656,
-          "unrealized_pl_pct": -0.031122839382543566
+          "unrealized_pl": -8.82274626159668,
+          "unrealized_pl_pct": -0.043734774868842585
         },
         {
           "ticker": "AVGO",
           "shares": 0.8848,
           "avg_cost": 339.3299865722656,
-          "current_price": 339.3299865722656,
-          "market_value": 300.2391721191406,
-          "weight": 0.14998771791824209,
-          "gross_weight": 0.14998771791824209,
+          "current_price": 327.7699890136719,
+          "market_value": 290.01088627929687,
+          "weight": 0.14635317362068373,
+          "gross_weight": 0.14635317362068373,
+          "direction": "long",
+          "unrealized_pl": -10.22828583984375,
+          "unrealized_pl_pct": -0.03406712644339749
+        },
+        {
+          "ticker": "META",
+          "shares": 0.3022,
+          "avg_cost": 655.5640258789062,
+          "current_price": 655.5640258789062,
+          "market_value": 198.11144862060547,
+          "weight": 0.09997638229446858,
+          "gross_weight": 0.09997638229446858,
           "direction": "long",
           "unrealized_pl": 0.0,
           "unrealized_pl_pct": 0.0
@@ -901,15 +913,15 @@
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": 0.0008791929309845958,
-      "gross_long_value": 1781.6783771133423,
+      "cumulative_return": -0.00920875473823557,
+      "gross_long_value": 1937.5762818298338,
       "gross_short_value": 0.0,
-      "gross_value": 1781.6783771133423,
-      "net_value": 1781.6783771133423,
-      "long_exposure_pct": 0.8900566570356296,
+      "gross_value": 1937.5762818298338,
+      "net_value": 1937.5762818298338,
+      "long_exposure_pct": 0.9777923912306731,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.8900566570356296,
-      "net_exposure_pct": 0.8900566570356296,
+      "gross_exposure_pct": 0.9777923912306731,
+      "net_exposure_pct": 0.9777923912306731,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "google",
@@ -920,110 +932,110 @@
     },
     {
       "model_key": "grok",
-      "total_value": 1966.5814936386107,
+      "total_value": 1963.0436756240842,
       "cash": 97.38178581237781,
-      "cash_pct": 0.04951830683212623,
+      "cash_pct": 0.04960754924692062,
       "settled_cash": 1.5231442932127663,
       "unsettled_cash": 95.85864151916505,
-      "settled_cash_pct": 0.0007745136919775506,
+      "settled_cash_pct": 0.0007759095287212769,
       "holdings": [
         {
           "ticker": "AMZN",
           "shares": 1.5645,
           "avg_cost": 255.66000366210938,
-          "current_price": 256.2001953125,
-          "market_value": 400.8252055664062,
-          "weight": 0.20381825358520533,
-          "gross_weight": 0.20381825358520533,
+          "current_price": 253.4149932861328,
+          "market_value": 396.4677569961548,
+          "weight": 0.20196583597158688,
+          "gross_weight": 0.20196583597158688,
           "direction": "long",
-          "unrealized_pl": 0.8451298370361328,
-          "unrealized_pl_pct": 0.0021129298390552
+          "unrealized_pl": -3.512318733215332,
+          "unrealized_pl_pct": -0.00878123423225663
         },
         {
           "ticker": "LLY",
           "shares": 0.2796,
           "avg_cost": 1430.43994140625,
-          "current_price": 1384.81494140625,
-          "market_value": 387.19425761718753,
-          "weight": 0.19688696292000213,
-          "gross_weight": 0.19688696292000213,
+          "current_price": 1393.0699462890625,
+          "market_value": 389.5023569824219,
+          "weight": 0.19841757054060072,
+          "gross_weight": 0.19841757054060072,
           "direction": "long",
-          "unrealized_pl": -12.75675,
-          "unrealized_pl_pct": -0.03189578162585882
+          "unrealized_pl": -10.448650634765626,
+          "unrealized_pl_pct": -0.02612482638065139
         },
         {
           "ticker": "COST",
           "shares": 0.2697,
           "avg_cost": 1112.0,
-          "current_price": 1073.31005859375,
-          "market_value": 289.47172280273435,
-          "weight": 0.14719538637941093,
-          "gross_weight": 0.14719538637941093,
+          "current_price": 1070.7650146484375,
+          "market_value": 288.78532445068356,
+          "weight": 0.14711100320214418,
+          "gross_weight": 0.14711100320214418,
           "direction": "long",
-          "unrealized_pl": -10.434677197265625,
-          "unrealized_pl_pct": -0.034793112775404644
+          "unrealized_pl": -11.121075549316407,
+          "unrealized_pl_pct": -0.03708182135931881
         },
         {
           "ticker": "DIS",
           "shares": 2.2657,
           "avg_cost": 132.13009643554688,
-          "current_price": 132.14500427246094,
-          "market_value": 299.40093618011474,
-          "weight": 0.1522443576066389,
-          "gross_weight": 0.1522443576066389,
+          "current_price": 131.88299560546875,
+          "market_value": 298.80730314331055,
+          "weight": 0.15221632959761566,
+          "gross_weight": 0.15221632959761566,
           "direction": "long",
-          "unrealized_pl": 0.0337766860961914,
-          "unrealized_pl_pct": 0.00011282695855241442
+          "unrealized_pl": -0.5598563507080078,
+          "unrealized_pl_pct": -0.0018701328216971236
         },
         {
           "ticker": "MA",
           "shares": 0.2949,
           "avg_cost": 676.02001953125,
-          "current_price": 668.3150024414062,
-          "market_value": 197.0860942199707,
-          "weight": 0.10021760850363635,
-          "gross_weight": 0.10021760850363635,
+          "current_price": 666.93359375,
+          "market_value": 196.678716796875,
+          "weight": 0.10019069837269289,
+          "gross_weight": 0.10019069837269289,
           "direction": "long",
-          "unrealized_pl": -2.272209539794922,
-          "unrealized_pl_pct": -0.011397616738016647
+          "unrealized_pl": -2.679586962890625,
+          "unrealized_pl_pct": -0.013441060203439714
         },
         {
           "ticker": "ISRG",
           "shares": 0.244,
           "avg_cost": 415.1050109863281,
-          "current_price": 403.04998779296875,
-          "market_value": 98.34419702148438,
-          "weight": 0.05000768965822304,
-          "gross_weight": 0.05000768965822304,
+          "current_price": 399.2099914550781,
+          "market_value": 97.40723791503906,
+          "weight": 0.04962051487930939,
+          "gross_weight": 0.04962051487930939,
           "direction": "long",
-          "unrealized_pl": -2.9414256591796875,
-          "unrealized_pl_pct": -0.029040900192256247
+          "unrealized_pl": -3.878384765625,
+          "unrealized_pl_pct": -0.03829156264214195
         },
         {
           "ticker": "LOW",
           "shares": 0.8638,
           "avg_cost": 231.94000244140625,
-          "current_price": 227.9199981689453,
-          "market_value": 196.87729441833497,
-          "weight": 0.1001114345147571,
-          "gross_weight": 0.1001114345147571,
+          "current_price": 229.23500061035156,
+          "market_value": 198.0131935272217,
+          "weight": 0.10087049818912969,
+          "gross_weight": 0.10087049818912969,
           "direction": "long",
-          "unrealized_pl": -3.472479690551758,
-          "unrealized_pl_pct": -0.01733208687654686
+          "unrealized_pl": -2.336580581665039,
+          "unrealized_pl_pct": -0.011662506693894015
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.016709253180694605,
-      "gross_long_value": 1869.199707826233,
+      "cumulative_return": -0.018478162187957836,
+      "gross_long_value": 1865.6618898117067,
       "gross_short_value": 0.0,
-      "gross_value": 1869.199707826233,
-      "net_value": 1869.199707826233,
-      "long_exposure_pct": 0.9504816931678738,
+      "gross_value": 1865.6618898117067,
+      "net_value": 1865.6618898117067,
+      "long_exposure_pct": 0.9503924507530795,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.9504816931678738,
-      "net_exposure_pct": 0.9504816931678738,
+      "gross_exposure_pct": 0.9503924507530795,
+      "net_exposure_pct": 0.9503924507530795,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "xai",
@@ -1034,206 +1046,206 @@
     },
     {
       "model_key": "deepseek",
-      "total_value": 125561.1957233822,
+      "total_value": 125376.1648693142,
       "cash": 5055.848996359658,
-      "cash_pct": 0.04026601504733958,
+      "cash_pct": 0.04032543986035639,
       "settled_cash": 5055.848996359658,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.04026601504733958,
+      "settled_cash_pct": 0.04032543986035639,
       "holdings": [
         {
           "ticker": "PM",
           "shares": 39.7723,
           "avg_cost": 194.10477491894983,
-          "current_price": 185.27999877929688,
-          "market_value": 7369.011695449829,
-          "weight": 0.05868860720062066,
-          "gross_weight": 0.05868860720062066,
+          "current_price": 185.72500610351562,
+          "market_value": 7386.710660250855,
+          "weight": 0.058916387081630626,
+          "gross_weight": 0.058916387081630626,
           "direction": "long",
-          "unrealized_pl": -350.9816440591192,
-          "unrealized_pl_pct": -0.04546398275538466
+          "unrealized_pl": -333.2826792580938,
+          "unrealized_pl_pct": -0.043171368756555584
         },
         {
           "ticker": "V",
           "shares": 17.2653,
           "avg_cost": 371.58682199791383,
-          "current_price": 433.07000732421875,
-          "market_value": 7477.083597454834,
-          "weight": 0.059549318198014255,
-          "gross_weight": 0.059549318198014255,
+          "current_price": 432.6600036621094,
+          "market_value": 7470.004761227417,
+          "weight": 0.059580740637694356,
+          "gross_weight": 0.059580740637694356,
           "direction": "long",
-          "unrealized_pl": 1061.5256396142522,
-          "unrealized_pl_pct": 0.16546115654943794
+          "unrealized_pl": 1054.4468033868354,
+          "unrealized_pl_pct": 0.1643577706438104
         },
         {
           "ticker": "MA",
           "shares": 8.469899999999997,
           "avg_cost": 574.6428100014641,
-          "current_price": 668.3150024414062,
-          "market_value": 5660.561239178465,
-          "weight": 0.04508209090051176,
-          "gross_weight": 0.04508209090051176,
+          "current_price": 666.93359375,
+          "market_value": 5648.860845703123,
+          "weight": 0.0450553009943414,
+          "gross_weight": 0.0450553009943414,
           "direction": "long",
-          "unrealized_pl": 793.3941027470656,
-          "unrealized_pl_pct": 0.16300942221778336
+          "unrealized_pl": 781.6937092717238,
+          "unrealized_pl_pct": 0.16060547899015876
         },
         {
           "ticker": "DIS",
           "shares": 57.3443,
           "avg_cost": 101.38644778646619,
-          "current_price": 132.14500427246094,
-          "market_value": 7577.762768501281,
-          "weight": 0.06035115168220828,
-          "gross_weight": 0.06035115168220828,
+          "current_price": 131.88299560546875,
+          "market_value": 7562.738064898681,
+          "weight": 0.06032038125254268,
+          "gross_weight": 0.06032038125254268,
           "direction": "long",
-          "unrealized_pl": 1763.8278906998285,
-          "unrealized_pl_pct": 0.30337936832323487
+          "unrealized_pl": 1748.8031870972284,
+          "unrealized_pl_pct": 0.30079511103133316
         },
         {
           "ticker": "TMO",
           "shares": 12.444399999999998,
           "avg_cost": 662.6955904477375,
-          "current_price": 682.989990234375,
-          "market_value": 8499.400634472655,
-          "weight": 0.0676913005288455,
-          "gross_weight": 0.0676913005288455,
+          "current_price": 683.9400024414062,
+          "market_value": 8511.222966381834,
+          "weight": 0.0678854946253421,
+          "gross_weight": 0.0678854946253421,
           "direction": "long",
-          "unrealized_pl": 252.55162870483218,
-          "unrealized_pl_pct": 0.03062401512725632
+          "unrealized_pl": 264.3739606140119,
+          "unrealized_pl_pct": 0.03205757258670672
         },
         {
           "ticker": "ABBV",
           "shares": 49.4639,
           "avg_cost": 273.08924325941587,
-          "current_price": 288.7699890136719,
-          "market_value": 14283.689859573366,
-          "weight": 0.11375879129919304,
-          "gross_weight": 0.11375879129919304,
+          "current_price": 290.4599914550781,
+          "market_value": 14367.28397133484,
+          "weight": 0.1145934236089497,
+          "gross_weight": 0.1145934236089497,
           "direction": "long",
-          "unrealized_pl": 775.6308399139439,
-          "unrealized_pl_pct": 0.0574198586773349
+          "unrealized_pl": 859.2249516754184,
+          "unrealized_pl_pct": 0.06360832081240653
         },
         {
           "ticker": "SLB",
           "shares": 239.25399999999996,
           "avg_cost": 49.19669044829329,
-          "current_price": 47.630001068115234,
-          "market_value": 11395.668275550841,
-          "weight": 0.09075788271924462,
-          "gross_weight": 0.09075788271924462,
+          "current_price": 47.0099983215332,
+          "market_value": 11247.330138420104,
+          "weight": 0.08970867907902394,
+          "gross_weight": 0.08970867907902394,
           "direction": "long",
-          "unrealized_pl": -374.8367009651202,
-          "unrealized_pl_pct": -0.03184542224084519
+          "unrealized_pl": -523.1748380958575,
+          "unrealized_pl_pct": -0.04444795182022143
         },
         {
           "ticker": "RTX",
           "shares": 56.25599999999999,
           "avg_cost": 186.00708921449316,
-          "current_price": 203.25999450683594,
-          "market_value": 11434.594250976561,
-          "weight": 0.09106789868557451,
-          "gross_weight": 0.09106789868557451,
+          "current_price": 203.90499877929688,
+          "market_value": 11470.879611328124,
+          "weight": 0.09149170915608075,
+          "gross_weight": 0.09149170915608075,
           "direction": "long",
-          "unrealized_pl": 970.579440126035,
-          "unrealized_pl_pct": 0.09275402010322131
+          "unrealized_pl": 1006.8648004775974,
+          "unrealized_pl_pct": 0.09622165284337547
         },
         {
           "ticker": "UNP",
           "shares": 8.460000000000003,
           "avg_cost": 289.7699565620175,
-          "current_price": 288.19000244140625,
-          "market_value": 2438.0874206542976,
-          "weight": 0.019417523117775417,
-          "gross_weight": 0.019417523117775417,
+          "current_price": 287.1600036621094,
+          "market_value": 2429.3736309814462,
+          "weight": 0.01937667844214012,
+          "gross_weight": 0.01937667844214012,
           "direction": "long",
-          "unrealized_pl": -13.366411860371283,
-          "unrealized_pl_pct": -0.005452442825186754
+          "unrealized_pl": -22.080201533222848,
+          "unrealized_pl_pct": -0.009006982403814368
         },
         {
           "ticker": "BLK",
           "shares": 4.3871,
           "avg_cost": 1105.4560076691018,
-          "current_price": 1130.739990234375,
-          "market_value": 4960.669411157227,
-          "weight": 0.03950798160672058,
-          "gross_weight": 0.03950798160672058,
+          "current_price": 1120.009033203125,
+          "market_value": 4913.59162956543,
+          "weight": 0.03919079543298449,
+          "gross_weight": 0.03919079543298449,
           "direction": "long",
-          "unrealized_pl": 110.9233599121099,
-          "unrealized_pl_pct": 0.022871993448735584
+          "unrealized_pl": 63.845578320313024,
+          "unrealized_pl_pct": 0.013164726079610167
         },
         {
           "ticker": "LLY",
           "shares": 6.5497,
           "avg_cost": 1339.6567263513589,
-          "current_price": 1384.81494140625,
-          "market_value": 9070.122421728514,
-          "weight": 0.07223666810015462,
-          "gross_weight": 0.07223666810015462,
+          "current_price": 1393.0699462890625,
+          "market_value": 9124.190227209472,
+          "weight": 0.07277452007500843,
+          "gross_weight": 0.07277452007500843,
           "direction": "long",
-          "unrealized_pl": 295.7727611450203,
-          "unrealized_pl_pct": 0.03370879581807684
+          "unrealized_pl": 349.8405666259774,
+          "unrealized_pl_pct": 0.039870825777270635
         },
         {
           "ticker": "PG",
           "shares": 58.83500000000001,
           "avg_cost": 166.1205049829782,
-          "current_price": 175.14999389648438,
-          "market_value": 10304.94989089966,
-          "weight": 0.08207113536575421,
-          "gross_weight": 0.08207113536575421,
+          "current_price": 175.0,
+          "market_value": 10296.125000000002,
+          "weight": 0.08212186910272909,
+          "gross_weight": 0.08212186910272909,
           "direction": "long",
-          "unrealized_pl": 531.2499802261365,
-          "unrealized_pl_pct": 0.054355053365816586
+          "unrealized_pl": 522.4250893264783,
+          "unrealized_pl_pct": 0.05345213113776448
         },
         {
           "ticker": "COST",
           "shares": 3.8913,
           "avg_cost": 1055.18994140625,
-          "current_price": 1073.31005859375,
-          "market_value": 4176.571431005859,
-          "weight": 0.03326323397084448,
-          "gross_weight": 0.03326323397084448,
+          "current_price": 1070.7650146484375,
+          "market_value": 4166.667901501465,
+          "weight": 0.03323333351155373,
+          "gross_weight": 0.03323333351155373,
           "direction": "long",
-          "unrealized_pl": 70.51081201171876,
-          "unrealized_pl_pct": 0.017172374826992076
+          "unrealized_pl": 60.60728250732422,
+          "unrealized_pl_pct": 0.014760445139792244
         },
         {
           "ticker": "WMT",
           "shares": 46.712900000000005,
           "avg_cost": 128.10729574840775,
-          "current_price": 124.16500091552734,
-          "market_value": 5800.1072712669375,
-          "weight": 0.04619346954965986,
-          "gross_weight": 0.04619346954965986,
+          "current_price": 123.88999938964844,
+          "market_value": 5787.261152488709,
+          "weight": 0.04615918152003659,
+          "gross_weight": 0.04615918152003659,
           "direction": "long",
-          "unrealized_pl": -184.15602429885917,
-          "unrealized_pl_pct": -0.030773382654355252
+          "unrealized_pl": -197.00214307708794,
+          "unrealized_pl_pct": -0.03292003265014465
         },
         {
           "ticker": "CSCO",
           "shares": 84.0927,
           "avg_cost": 95.4165865185084,
-          "current_price": 119.59500122070312,
-          "market_value": 10057.066559152221,
-          "weight": 0.08009693202753865,
-          "gross_weight": 0.08009693202753865,
+          "current_price": 118.18000030517578,
+          "market_value": 9938.075311663055,
+          "weight": 0.0792660656195857,
+          "gross_weight": 0.0792660656195857,
           "direction": "long",
-          "unrealized_pl": 2033.2281740272506,
-          "unrealized_pl_pct": 0.2533984455365601
+          "unrealized_pl": 1914.2369265380844,
+          "unrealized_pl_pct": 0.23856872916169403
         }
       ],
       "halted": false,
       "inception_value": 100000.0,
       "inception_date": "2026-04-09",
-      "cumulative_return": 0.255611957233822,
-      "gross_long_value": 120505.34672702255,
+      "cumulative_return": 0.253761648693142,
+      "gross_long_value": 120320.31587295455,
       "gross_short_value": 0.0,
-      "gross_value": 120505.34672702255,
-      "net_value": 120505.34672702255,
-      "long_exposure_pct": 0.9597339849526605,
+      "gross_value": 120320.31587295455,
+      "net_value": 120320.31587295455,
+      "long_exposure_pct": 0.9596745601396437,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.9597339849526605,
-      "net_exposure_pct": 0.9597339849526605,
+      "gross_exposure_pct": 0.9596745601396437,
+      "net_exposure_pct": 0.9596745601396437,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "deepseek",
@@ -1244,170 +1256,170 @@
     },
     {
       "model_key": "claude_opus",
-      "total_value": 1999.7886530376431,
+      "total_value": 1984.7558893060682,
       "cash": 208.70746723365767,
-      "cash_pct": 0.10436476220456335,
+      "cash_pct": 0.10515523261988063,
       "settled_cash": 208.70746723365767,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.10436476220456335,
+      "settled_cash_pct": 0.10515523261988063,
       "holdings": [
         {
           "ticker": "META",
           "shares": 0.3678,
           "avg_cost": 642.6891756457048,
-          "current_price": 666.9000244140625,
-          "market_value": 245.2858289794922,
-          "weight": 0.12265587596314612,
-          "gross_weight": 0.12265587596314612,
+          "current_price": 655.5640258789062,
+          "market_value": 241.11644871826172,
+          "weight": 0.12148418352977577,
+          "gross_weight": 0.12148418352977577,
           "direction": "long",
-          "unrealized_pl": 8.904750177001949,
-          "unrealized_pl_pct": 0.03767116311556551
+          "unrealized_pl": 4.73536991577148,
+          "unrealized_pl_pct": 0.020032779018358537
         },
         {
           "ticker": "V",
           "shares": 0.45840000000000003,
           "avg_cost": 436.7426047333456,
-          "current_price": 433.07000732421875,
-          "market_value": 198.51929135742188,
-          "weight": 0.0992701358995485,
-          "gross_weight": 0.0992701358995485,
+          "current_price": 432.6600036621094,
+          "market_value": 198.33134567871096,
+          "weight": 0.09992732443688766,
+          "gross_weight": 0.09992732443688766,
           "direction": "long",
-          "unrealized_pl": -1.6835186523437553,
-          "unrealized_pl_pct": -0.008409066047882274
+          "unrealized_pl": -1.8714643310546928,
+          "unrealized_pl_pct": -0.009347842475155077
         },
         {
           "ticker": "LLY",
           "shares": 0.1968,
           "avg_cost": 1426.741869360451,
-          "current_price": 1384.81494140625,
-          "market_value": 272.53158046875,
-          "weight": 0.13628019143661976,
-          "gross_weight": 0.13628019143661976,
+          "current_price": 1393.0699462890625,
+          "market_value": 274.1561654296875,
+          "weight": 0.138130924264717,
+          "gross_weight": 0.138130924264717,
           "direction": "long",
-          "unrealized_pl": -8.251219421386736,
-          "unrealized_pl_pct": -0.029386484587429207
+          "unrealized_pl": -6.626634460449235,
+          "unrealized_pl_pct": -0.02360057119966774
         },
         {
           "ticker": "AMZN",
           "shares": 0.7824,
           "avg_cost": 255.60035712587322,
-          "current_price": 256.2001953125,
-          "market_value": 200.4510328125,
-          "weight": 0.10023610870479661,
-          "gross_weight": 0.10023610870479661,
+          "current_price": 253.4149932861328,
+          "market_value": 198.2718907470703,
+          "weight": 0.09989736864637407,
+          "gross_weight": 0.09989736864637407,
           "direction": "long",
-          "unrealized_pl": 0.4693133972167954,
-          "unrealized_pl_pct": 0.0023467814887729865
+          "unrealized_pl": -1.709828668212892,
+          "unrealized_pl_pct": -0.008549924829190259
         },
         {
           "ticker": "MA",
           "shares": 0.2356,
           "avg_cost": 679.39501953125,
-          "current_price": 668.3150024414062,
-          "market_value": 157.45501457519532,
-          "weight": 0.07873582757659114,
-          "gross_weight": 0.07873582757659114,
+          "current_price": 666.93359375,
+          "market_value": 157.1295546875,
+          "weight": 0.07916820175927898,
+          "gross_weight": 0.07916820175927898,
           "direction": "long",
-          "unrealized_pl": -2.6104520263671875,
-          "unrealized_pl_pct": -0.016308652214566455
+          "unrealized_pl": -2.9359119140625,
+          "unrealized_pl_pct": -0.018341944558038947
         },
         {
           "ticker": "CSCO",
           "shares": 0.6721,
           "avg_cost": 112.84500122070312,
-          "current_price": 119.59500122070312,
-          "market_value": 80.37980032043457,
-          "weight": 0.04019414761571884,
-          "gross_weight": 0.04019414761571884,
+          "current_price": 118.18000030517578,
+          "market_value": 79.42877820510864,
+          "weight": 0.04001941933165362,
+          "gross_weight": 0.04001941933165362,
           "direction": "long",
-          "unrealized_pl": 4.536675,
-          "unrealized_pl_pct": 0.059816561894472375
+          "unrealized_pl": 3.5856528846740723,
+          "unrealized_pl_pct": 0.04727723006567586
         },
         {
           "ticker": "GOOGL",
           "shares": 0.4842,
           "avg_cost": 289.25,
-          "current_price": 279.9999084472656,
-          "market_value": 135.57595567016602,
-          "weight": 0.06779514198374342,
-          "gross_weight": 0.06779514198374342,
+          "current_price": 276.0299987792969,
+          "market_value": 133.65372540893554,
+          "weight": 0.06734013292469182,
+          "gross_weight": 0.06734013292469182,
           "direction": "long",
-          "unrealized_pl": -4.4788943298339845,
-          "unrealized_pl_pct": -0.03197957321602207
+          "unrealized_pl": -6.401124591064454,
+          "unrealized_pl_pct": -0.04570441217183452
         },
         {
           "ticker": "DIS",
           "shares": 1.0642,
           "avg_cost": 131.89999389648438,
-          "current_price": 132.14500427246094,
-          "market_value": 140.62871354675295,
-          "weight": 0.07032178792150882,
-          "gross_weight": 0.07032178792150882,
+          "current_price": 131.88299560546875,
+          "market_value": 140.34988392333986,
+          "weight": 0.07071392743034535,
+          "gross_weight": 0.07071392743034535,
           "direction": "long",
-          "unrealized_pl": 0.26074004211425783,
-          "unrealized_pl_pct": 0.0018575465300540994
+          "unrealized_pl": -0.018089581298828126,
+          "unrealized_pl_pct": -0.0001288725686292569
         },
         {
           "ticker": "CMCSA",
           "shares": 2.2081,
           "avg_cost": 25.104999542236328,
-          "current_price": 26.875,
-          "market_value": 59.3426875,
-          "weight": 0.02967447955555679,
-          "gross_weight": 0.02967447955555679,
+          "current_price": 26.579999923706055,
+          "market_value": 58.69129783153534,
+          "weight": 0.02957104102714396,
+          "gross_weight": 0.02957104102714396,
           "direction": "long",
-          "unrealized_pl": 3.908338010787964,
-          "unrealized_pl_pct": 0.07050390320803812
+          "unrealized_pl": 3.256948342323303,
+          "unrealized_pl_pct": 0.058753252673365175
         },
         {
           "ticker": "JPM",
           "shares": 0.3262,
           "avg_cost": 309.5199890136719,
-          "current_price": 311.3500061035156,
-          "market_value": 101.5623719909668,
-          "weight": 0.050786552787313484,
-          "gross_weight": 0.050786552787313484,
+          "current_price": 307.6700134277344,
+          "market_value": 100.36195838012695,
+          "weight": 0.05056639908256757,
+          "gross_weight": 0.05056639908256757,
           "direction": "long",
-          "unrealized_pl": 0.5969515747070312,
-          "unrealized_pl_pct": 0.005912435883948408
+          "unrealized_pl": -0.6034620361328125,
+          "unrealized_pl_pct": -0.005976917974935048
         },
         {
           "ticker": "ABT",
           "shares": 0.5759,
           "avg_cost": 105.91999816894531,
-          "current_price": 103.0999984741211,
-          "market_value": 59.37528912124633,
-          "weight": 0.029690782088925415,
-          "gross_weight": 0.029690782088925415,
+          "current_price": 103.05999755859375,
+          "market_value": 59.35225259399414,
+          "weight": 0.02990405667205024,
+          "gross_weight": 0.02990405667205024,
           "direction": "long",
-          "unrealized_pl": -1.6240378242492675,
-          "unrealized_pl_pct": -0.026623864648545825
+          "unrealized_pl": -1.6470743515014648,
+          "unrealized_pl_pct": -0.02700151680317986
         },
         {
           "ticker": "AVGO",
           "shares": 0.4125,
           "avg_cost": 339.3299865722656,
-          "current_price": 339.3299865722656,
-          "market_value": 139.97361946105957,
-          "weight": 0.06999420626196781,
-          "gross_weight": 0.06999420626196781,
+          "current_price": 327.7699890136719,
+          "market_value": 135.20512046813965,
+          "weight": 0.06812178827463337,
+          "gross_weight": 0.06812178827463337,
           "direction": "long",
-          "unrealized_pl": 0.0,
-          "unrealized_pl_pct": 0.0
+          "unrealized_pl": -4.7684989929199215,
+          "unrealized_pl_pct": -0.03406712644339749
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.00010567348117840325,
-      "gross_long_value": 1791.0811858039856,
+      "cumulative_return": -0.007622055346965917,
+      "gross_long_value": 1776.0484220724106,
       "gross_short_value": 0.0,
-      "gross_value": 1791.0811858039856,
-      "net_value": 1791.0811858039856,
-      "long_exposure_pct": 0.8956352377954367,
+      "gross_value": 1776.0484220724106,
+      "net_value": 1776.0484220724106,
+      "long_exposure_pct": 0.8948447673801194,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.8956352377954367,
-      "net_exposure_pct": 0.8956352377954367,
+      "gross_exposure_pct": 0.8948447673801194,
+      "net_exposure_pct": 0.8948447673801194,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "anthropic",
@@ -1418,62 +1430,62 @@
     },
     {
       "model_key": "cb_sonnet",
-      "total_value": 1988.120701196338,
+      "total_value": 1987.1262609314454,
       "cash": 1520.7330862,
-      "cash_pct": 0.7649098393698679,
+      "cash_pct": 0.7652926319272594,
       "settled_cash": 1520.7330862,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.7649098393698679,
+      "settled_cash_pct": 0.7652926319272594,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.1398,
           "avg_cost": 1422.2,
-          "current_price": 1384.81494140625,
-          "market_value": 193.59712880859377,
-          "weight": 0.09737694934321545,
-          "gross_weight": 0.09737694934321545,
+          "current_price": 1393.0699462890625,
+          "market_value": 194.75117849121094,
+          "weight": 0.09800644393875771,
+          "gross_weight": 0.09800644393875771,
           "direction": "long",
-          "unrealized_pl": -5.226431191406257,
-          "unrealized_pl_pct": -0.02628678005466889
+          "unrealized_pl": -4.072381508789069,
+          "unrealized_pl_pct": -0.02048238905283195
         },
         {
           "ticker": "AMZN",
           "shares": 0.6258,
           "avg_cost": 256.866,
-          "current_price": 256.2001953125,
-          "market_value": 160.3300822265625,
-          "weight": 0.08064403842789071,
-          "gross_weight": 0.08064403842789071,
+          "current_price": 253.4149932861328,
+          "market_value": 158.58710279846193,
+          "weight": 0.07980726032181057,
+          "gross_weight": 0.07980726032181057,
           "direction": "long",
-          "unrealized_pl": -0.4166605734374909,
-          "unrealized_pl_pct": -0.0025920312049861893
+          "unrealized_pl": -2.159640001538077,
+          "unrealized_pl_pct": -0.01343504673202045
         },
         {
           "ticker": "UNP",
           "shares": 0.3937,
           "avg_cost": 304.03,
-          "current_price": 288.19000244140625,
-          "market_value": 113.46040396118164,
-          "weight": 0.05706917285902593,
-          "gross_weight": 0.05706917285902593,
+          "current_price": 287.1600036621094,
+          "market_value": 113.05489344177246,
+          "weight": 0.05689366381217222,
+          "gross_weight": 0.05689366381217222,
           "direction": "long",
-          "unrealized_pl": -6.236207038818349,
-          "unrealized_pl_pct": -0.05210011366836731
+          "unrealized_pl": -6.641717558227528,
+          "unrealized_pl_pct": -0.05548793322333523
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.005939649401831004,
-      "gross_long_value": 467.3876149963379,
+      "cumulative_return": -0.006436869534277356,
+      "gross_long_value": 466.39317473144536,
       "gross_short_value": 0.0,
-      "gross_value": 467.3876149963379,
-      "net_value": 467.3876149963379,
-      "long_exposure_pct": 0.23509016063013208,
+      "gross_value": 466.39317473144536,
+      "net_value": 466.39317473144536,
+      "long_exposure_pct": 0.2347073680727405,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.23509016063013208,
-      "net_exposure_pct": 0.23509016063013208,
+      "gross_exposure_pct": 0.2347073680727405,
+      "net_exposure_pct": 0.2347073680727405,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "anthropic",
@@ -1484,158 +1496,170 @@
     },
     {
       "model_key": "cb_opus",
-      "total_value": 1996.482210878259,
-      "cash": 600.4280365999998,
-      "cash_pct": 0.30074299351551426,
-      "settled_cash": 600.4280365999998,
+      "total_value": 1994.2319619744123,
+      "cash": 540.6300865999998,
+      "cash_pct": 0.2710968918905215,
+      "settled_cash": 540.6300865999998,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.30074299351551426,
+      "settled_cash_pct": 0.2710968918905215,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.1677,
           "avg_cost": 1422.184,
-          "current_price": 1384.81494140625,
-          "market_value": 232.2334656738281,
-          "weight": 0.11632132979119701,
-          "gross_weight": 0.11632132979119701,
+          "current_price": 1393.0699462890625,
+          "market_value": 233.61782999267575,
+          "weight": 0.11714676850399074,
+          "gross_weight": 0.11714676850399074,
           "direction": "long",
-          "unrealized_pl": -6.266791126171869,
-          "unrealized_pl_pct": -0.026275825486540394
+          "unrealized_pl": -4.882426807324213,
+          "unrealized_pl_pct": -0.020471369183549748
         },
         {
           "ticker": "DIS",
           "shares": 1.5149,
           "avg_cost": 132.55,
-          "current_price": 132.14500427246094,
-          "market_value": 200.18646697235107,
-          "weight": 0.10026959713519731,
-          "gross_weight": 0.10026959713519731,
+          "current_price": 131.88299560546875,
+          "market_value": 199.78955004272458,
+          "weight": 0.10018370673636212,
+          "gross_weight": 0.10018370673636212,
           "direction": "long",
-          "unrealized_pl": -0.613528027648943,
-          "unrealized_pl_pct": -0.003055418540468313
+          "unrealized_pl": -1.0104449572754077,
+          "unrealized_pl_pct": -0.005032096526075169
         },
         {
           "ticker": "AMT",
           "shares": 0.6269,
           "avg_cost": 191.778,
-          "current_price": 188.5449981689453,
-          "market_value": 118.19885935211182,
-          "weight": 0.059203562500121536,
-          "gross_weight": 0.059203562500121536,
+          "current_price": 188.8699951171875,
+          "market_value": 118.40259993896484,
+          "weight": 0.05937253147910586,
+          "gross_weight": 0.05937253147910586,
           "direction": "long",
-          "unrealized_pl": -2.0267688478881785,
-          "unrealized_pl_pct": -0.016858043315993942
+          "unrealized_pl": -1.823028261035151,
+          "unrealized_pl_pct": -0.01516339143599621
         },
         {
           "ticker": "MA",
           "shares": 0.2346,
           "avg_cost": 681.154,
-          "current_price": 668.3150024414062,
-          "market_value": 156.78669957275392,
-          "weight": 0.0785314783765506,
-          "gross_weight": 0.0785314783765506,
+          "current_price": 666.93359375,
+          "market_value": 156.46262109375002,
+          "weight": 0.07845758370999249,
+          "gross_weight": 0.07845758370999249,
           "direction": "long",
-          "unrealized_pl": -3.012028827246093,
-          "unrealized_pl_pct": -0.018848891085707087
+          "unrealized_pl": -3.3361073062499993,
+          "unrealized_pl_pct": -0.02087693274942226
         },
         {
           "ticker": "CSCO",
           "shares": 1.0637,
           "avg_cost": 112.63,
-          "current_price": 119.59500122070312,
-          "market_value": 127.21320279846192,
-          "weight": 0.06371867583157699,
-          "gross_weight": 0.06371867583157699,
+          "current_price": 118.18000030517578,
+          "market_value": 125.70806632461549,
+          "weight": 0.0630358296936314,
+          "gross_weight": 0.0630358296936314,
           "direction": "long",
-          "unrealized_pl": 7.40867179846192,
-          "unrealized_pl_pct": 0.061839662795908135
+          "unrealized_pl": 5.903535324615484,
+          "unrealized_pl_pct": 0.049276394434660364
         },
         {
           "ticker": "META",
           "shares": 0.1527,
           "avg_cost": 653.436,
-          "current_price": 666.9000244140625,
-          "market_value": 101.83563372802735,
-          "weight": 0.05100753373766828,
-          "gross_weight": 0.05100753373766828,
+          "current_price": 655.5640258789062,
+          "market_value": 100.10462675170899,
+          "weight": 0.05019708271679652,
+          "gross_weight": 0.05019708271679652,
           "direction": "long",
-          "unrealized_pl": 2.0559565280273384,
-          "unrealized_pl_pct": 0.020604962711057384
+          "unrealized_pl": 0.324949551708979,
+          "unrealized_pl_pct": 0.003256670705174214
         },
         {
           "ticker": "CMCSA",
           "shares": 3.9633,
           "avg_cost": 25.18,
-          "current_price": 26.875,
-          "market_value": 106.51368749999999,
-          "weight": 0.0533506819743434,
-          "gross_weight": 0.0533506819743434,
+          "current_price": 26.579999923706055,
+          "market_value": 105.34451369762421,
+          "weight": 0.05282460401112349,
+          "gross_weight": 0.05282460401112349,
           "direction": "long",
-          "unrealized_pl": 6.717793500000001,
-          "unrealized_pl_pct": 0.06731532962668796
+          "unrealized_pl": 5.548619697624208,
+          "unrealized_pl_pct": 0.055599679257587464
         },
         {
           "ticker": "KO",
           "shares": 1.033,
           "avg_cost": 96.48,
-          "current_price": 94.5199966430664,
-          "market_value": 97.63915653228759,
-          "weight": 0.0489055980565616,
-          "gross_weight": 0.0489055980565616,
+          "current_price": 95.01499938964844,
+          "market_value": 98.15049436950683,
+          "weight": 0.04921719049790567,
+          "gross_weight": 0.04921719049790567,
           "direction": "long",
-          "unrealized_pl": -2.024683467712406,
-          "unrealized_pl_pct": -0.020315126004701423
+          "unrealized_pl": -1.513345630493168,
+          "unrealized_pl_pct": -0.015184500521886024
         },
         {
           "ticker": "TMUS",
           "shares": 0.4878,
           "avg_cost": 164.924,
-          "current_price": 160.3699951171875,
-          "market_value": 78.22848361816406,
-          "weight": 0.039183160857592166,
-          "gross_weight": 0.039183160857592166,
+          "current_price": 161.3300018310547,
+          "market_value": 78.69677489318848,
+          "weight": 0.03946219717352931,
+          "gross_weight": 0.03946219717352931,
           "direction": "long",
-          "unrealized_pl": -2.2214435818359406,
-          "unrealized_pl_pct": -0.027612748191970238
+          "unrealized_pl": -1.7531523068115267,
+          "unrealized_pl_pct": -0.021791844540184124
         },
         {
           "ticker": "LOW",
           "shares": 0.3472,
           "avg_cost": 231.958,
-          "current_price": 227.9199981689453,
-          "market_value": 79.13382336425781,
-          "weight": 0.039636628332113504,
-          "gross_weight": 0.039636628332113504,
+          "current_price": 229.23500061035156,
+          "market_value": 79.59039221191406,
+          "weight": 0.03991029816467021,
+          "gross_weight": 0.03991029816467021,
           "direction": "long",
-          "unrealized_pl": -1.401994235742187,
-          "unrealized_pl_pct": -0.017408331814615985
+          "unrealized_pl": -0.945425388085937,
+          "unrealized_pl_pct": -0.011739191533158722
         },
         {
           "ticker": "GE",
           "shares": 0.2902,
           "avg_cost": 345.34,
-          "current_price": 337.989990234375,
-          "market_value": 98.08469516601563,
-          "weight": 0.0491287598915634,
-          "gross_weight": 0.0491287598915634,
+          "current_price": 337.4100036621094,
+          "market_value": 97.91638306274415,
+          "weight": 0.04909979627736028,
+          "gross_weight": 0.04909979627736028,
           "direction": "long",
-          "unrealized_pl": -2.132972833984368,
-          "unrealized_pl_pct": -0.021283401186149797
+          "unrealized_pl": -2.3012849372558524,
+          "unrealized_pl_pct": -0.022962866560174322
+        },
+        {
+          "ticker": "AVGO",
+          "shares": 0.1825,
+          "avg_cost": 327.66,
+          "current_price": 327.7699890136719,
+          "market_value": 59.81802299499512,
+          "weight": 0.02999551914501039,
+          "gross_weight": 0.02999551914501039,
+          "direction": "long",
+          "unrealized_pl": 0.02007299499511262,
+          "unrealized_pl_pct": 0.0003356803200629255
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.0017588945608705275,
-      "gross_long_value": 1396.0541742782593,
+      "cumulative_return": -0.0028840190127937815,
+      "gross_long_value": 1453.6018753744127,
       "gross_short_value": 0.0,
-      "gross_value": 1396.0541742782593,
-      "net_value": 1396.0541742782593,
-      "long_exposure_pct": 0.6992570064844859,
+      "gross_value": 1453.6018753744127,
+      "net_value": 1453.6018753744127,
+      "long_exposure_pct": 0.7289031081094786,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.6992570064844859,
-      "net_exposure_pct": 0.6992570064844859,
+      "gross_exposure_pct": 0.7289031081094786,
+      "net_exposure_pct": 0.7289031081094786,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "anthropic",
@@ -1646,74 +1670,74 @@
     },
     {
       "model_key": "cb_astra",
-      "total_value": 1994.2182350468138,
+      "total_value": 1994.6012237110594,
       "cash": 1241.8783979999998,
-      "cash_pct": 0.6227394656086108,
+      "cash_pct": 0.6226198917543129,
       "settled_cash": 1241.8783979999998,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.6227394656086108,
+      "settled_cash_pct": 0.6226198917543129,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.1677,
           "avg_cost": 1422.2,
-          "current_price": 1384.81494140625,
-          "market_value": 232.2334656738281,
-          "weight": 0.116453385889522,
-          "gross_weight": 0.116453385889522,
+          "current_price": 1393.0699462890625,
+          "market_value": 233.61782999267575,
+          "weight": 0.11712508105154855,
+          "gross_weight": 0.11712508105154855,
           "direction": "long",
-          "unrealized_pl": -6.269474326171882,
-          "unrealized_pl_pct": -0.02628678005466889
+          "unrealized_pl": -4.885110007324226,
+          "unrealized_pl_pct": -0.02048238905283195
         },
         {
           "ticker": "DIS",
           "shares": 1.5149,
           "avg_cost": 132.55,
-          "current_price": 132.14500427246094,
-          "market_value": 200.18646697235107,
-          "weight": 0.10038343018543892,
-          "gross_weight": 0.10038343018543892,
+          "current_price": 131.88299560546875,
+          "market_value": 199.78955004272458,
+          "weight": 0.10016515966585327,
+          "gross_weight": 0.10016515966585327,
           "direction": "long",
-          "unrealized_pl": -0.613528027648943,
-          "unrealized_pl_pct": -0.003055418540468313
+          "unrealized_pl": -1.0104449572754077,
+          "unrealized_pl_pct": -0.005032096526075169
         },
         {
           "ticker": "GE",
           "shares": 0.4789,
           "avg_cost": 331.6,
-          "current_price": 337.989990234375,
-          "market_value": 161.86340632324217,
-          "weight": 0.08116634552759591,
-          "gross_weight": 0.08116634552759591,
+          "current_price": 337.4100036621094,
+          "market_value": 161.58565075378417,
+          "weight": 0.08101150687812457,
+          "gross_weight": 0.08101150687812457,
           "direction": "long",
-          "unrealized_pl": 3.0601663232421767,
-          "unrealized_pl_pct": 0.01927017561632982
+          "unrealized_pl": 2.782410753784169,
+          "unrealized_pl_pct": 0.017521120814563806
         },
         {
           "ticker": "MA",
           "shares": 0.2365,
           "avg_cost": 676.598,
-          "current_price": 668.3150024414062,
-          "market_value": 158.05649807739258,
-          "weight": 0.07925737278883233,
-          "gross_weight": 0.07925737278883233,
+          "current_price": 666.93359375,
+          "market_value": 157.729794921875,
+          "weight": 0.07907836065016069,
+          "gross_weight": 0.07907836065016069,
           "direction": "long",
-          "unrealized_pl": -1.9589289226074114,
-          "unrealized_pl_pct": -0.01224212539586833
+          "unrealized_pl": -2.2856320781249897,
+          "unrealized_pl_pct": -0.0142838232598973
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.002890882476593082,
-      "gross_long_value": 752.339837046814,
+      "cumulative_return": -0.0026993881444702383,
+      "gross_long_value": 752.7228257110596,
       "gross_short_value": 0.0,
-      "gross_value": 752.339837046814,
-      "net_value": 752.339837046814,
-      "long_exposure_pct": 0.3772605343913892,
+      "gross_value": 752.7228257110596,
+      "net_value": 752.7228257110596,
+      "long_exposure_pct": 0.37738010824568713,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.3772605343913892,
-      "net_exposure_pct": 0.3772605343913892,
+      "gross_exposure_pct": 0.37738010824568713,
+      "net_exposure_pct": 0.37738010824568713,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "openai",
@@ -1724,122 +1748,122 @@
     },
     {
       "model_key": "cb_grok",
-      "total_value": 1998.2151129132324,
+      "total_value": 1992.6623244015746,
       "cash": 576.8882856,
-      "cash_pct": 0.28870179285099323,
+      "cash_pct": 0.2895062944361373,
       "settled_cash": 576.8882856,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.28870179285099323,
+      "settled_cash_pct": 0.2895062944361373,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.2097,
           "avg_cost": 1422.2,
-          "current_price": 1384.81494140625,
-          "market_value": 290.39569321289065,
-          "weight": 0.14532754323408043,
-          "gross_weight": 0.14532754323408043,
+          "current_price": 1393.0699462890625,
+          "market_value": 292.1267677368164,
+          "weight": 0.14660124003927577,
+          "gross_weight": 0.14660124003927577,
           "direction": "long",
-          "unrealized_pl": -7.839646787109384,
-          "unrealized_pl_pct": -0.02628678005466889
+          "unrealized_pl": -6.1085722631836035,
+          "unrealized_pl_pct": -0.02048238905283195
         },
         {
           "ticker": "AMZN",
           "shares": 0.9387,
           "avg_cost": 256.866,
-          "current_price": 256.2001953125,
-          "market_value": 240.49512333984376,
-          "weight": 0.12035497168731837,
-          "gross_weight": 0.12035497168731837,
+          "current_price": 253.4149932861328,
+          "market_value": 237.88065419769288,
+          "weight": 0.11937830674303128,
+          "gross_weight": 0.11937830674303128,
           "direction": "long",
-          "unrealized_pl": -0.6249908601562363,
-          "unrealized_pl_pct": -0.0025920312049861893
+          "unrealized_pl": -3.239460002307115,
+          "unrealized_pl_pct": -0.01343504673202045
         },
         {
           "ticker": "META",
           "shares": 0.3119,
           "avg_cost": 648.456,
-          "current_price": 666.9000244140625,
-          "market_value": 208.0061176147461,
-          "weight": 0.10409595857349431,
-          "gross_weight": 0.10409595857349431,
+          "current_price": 655.5640258789062,
+          "market_value": 204.47041967163088,
+          "weight": 0.1026116754292709,
+          "gross_weight": 0.1026116754292709,
           "direction": "long",
-          "unrealized_pl": 5.752691214746089,
-          "unrealized_pl_pct": 0.028442985204952143
+          "unrealized_pl": 2.2169932716308542,
+          "unrealized_pl_pct": 0.01096146211756266
         },
         {
           "ticker": "DIS",
           "shares": 1.2119,
           "avg_cost": 132.55,
-          "current_price": 132.14500427246094,
-          "market_value": 160.1465306777954,
-          "weight": 0.08014479003930412,
-          "gross_weight": 0.08014479003930412,
+          "current_price": 131.88299560546875,
+          "market_value": 159.8290023742676,
+          "weight": 0.08020877416963587,
+          "gross_weight": 0.08020877416963587,
           "direction": "long",
-          "unrealized_pl": -0.49081432220460364,
-          "unrealized_pl_pct": -0.003055418540468313
+          "unrealized_pl": -0.8083426257324356,
+          "unrealized_pl_pct": -0.005032096526075169
         },
         {
           "ticker": "CMCSA",
           "shares": 3.9992,
           "avg_cost": 24.97,
-          "current_price": 26.875,
-          "market_value": 107.4785,
-          "weight": 0.05378725208584036,
-          "gross_weight": 0.05378725208584036,
+          "current_price": 26.579999923706055,
+          "market_value": 106.29873569488525,
+          "weight": 0.05334508230179356,
+          "gross_weight": 0.05334508230179356,
           "direction": "long",
-          "unrealized_pl": 7.618476000000005,
-          "unrealized_pl_pct": 0.07629154985983178
+          "unrealized_pl": 6.438711694885258,
+          "unrealized_pl_pct": 0.0644773697919927
         },
         {
           "ticker": "MA",
           "shares": 0.2352,
           "avg_cost": 679.262,
-          "current_price": 668.3150024414062,
-          "market_value": 157.18768857421875,
-          "weight": 0.0786640475084047,
-          "gross_weight": 0.0786640475084047,
+          "current_price": 666.93359375,
+          "market_value": 156.86278124999998,
+          "weight": 0.07872020227868169,
+          "gross_weight": 0.07872020227868169,
           "direction": "long",
-          "unrealized_pl": -2.5747338257812364,
-          "unrealized_pl_pct": -0.016116016439302827
+          "unrealized_pl": -2.8996411499999866,
+          "unrealized_pl_pct": -0.01814970696137863
         },
         {
           "ticker": "V",
           "shares": 0.2743,
           "avg_cost": 437.322,
-          "current_price": 433.07000732421875,
-          "market_value": 118.7911030090332,
-          "weight": 0.05944860602913046,
-          "gross_weight": 0.05944860602913046,
+          "current_price": 432.6600036621094,
+          "market_value": 118.6786390045166,
+          "weight": 0.0595578275110699,
+          "gross_weight": 0.0595578275110699,
           "direction": "long",
-          "unrealized_pl": -1.1663215909667977,
-          "unrealized_pl_pct": -0.009722796190864469
+          "unrealized_pl": -1.278785595483399,
+          "unrealized_pl_pct": -0.010660328860406354
         },
         {
           "ticker": "LOW",
           "shares": 0.6091,
           "avg_cost": 231.958,
-          "current_price": 227.9199981689453,
-          "market_value": 138.8260708847046,
-          "weight": 0.06947503799143409,
-          "gross_weight": 0.06947503799143409,
+          "current_price": 229.23500061035156,
+          "market_value": 139.62703887176514,
+          "weight": 0.07007059709110382,
+          "gross_weight": 0.07007059709110382,
           "direction": "long",
-          "unrealized_pl": -2.4595469152954093,
-          "unrealized_pl_pct": -0.017408331814615985
+          "unrealized_pl": -1.6585789282348622,
+          "unrealized_pl_pct": -0.011739191533158722
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": -0.0008924435433838029,
-      "gross_long_value": 1421.3268273132323,
+      "cumulative_return": -0.0036688377992126764,
+      "gross_long_value": 1415.7740388015745,
       "gross_short_value": 0.0,
-      "gross_value": 1421.3268273132323,
-      "net_value": 1421.3268273132323,
-      "long_exposure_pct": 0.7112982071490068,
+      "gross_value": 1415.7740388015745,
+      "net_value": 1415.7740388015745,
+      "long_exposure_pct": 0.7104937055638627,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.7112982071490068,
-      "net_exposure_pct": 0.7112982071490068,
+      "gross_exposure_pct": 0.7104937055638627,
+      "net_exposure_pct": 0.7104937055638627,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "xai",
@@ -1850,122 +1874,122 @@
     },
     {
       "model_key": "cb_argon",
-      "total_value": 2003.2596923932006,
+      "total_value": 1991.3428122305804,
       "cash": 0.6241828000001135,
-      "cash_pct": 0.000311583566708933,
+      "cash_pct": 0.00031344818991810964,
       "settled_cash": 0.6241828000001135,
       "unsettled_cash": 0.0,
-      "settled_cash_pct": 0.000311583566708933,
+      "settled_cash_pct": 0.00031344818991810964,
       "holdings": [
         {
           "ticker": "LLY",
           "shares": 0.2248,
           "avg_cost": 1421.052,
-          "current_price": 1384.81494140625,
-          "market_value": 311.306398828125,
-          "weight": 0.1553999214431464,
-          "gross_weight": 0.1553999214431464,
+          "current_price": 1393.0699462890625,
+          "market_value": 313.16212392578126,
+          "weight": 0.1572617843609741,
+          "gross_weight": 0.1572617843609741,
           "direction": "long",
-          "unrealized_pl": -8.146090771874979,
-          "unrealized_pl_pct": -0.025500163677156018
+          "unrealized_pl": -6.290365674218729,
+          "unrealized_pl_pct": -0.01969108358521532
         },
         {
           "ticker": "MA",
           "shares": 0.4415,
           "avg_cost": 679.262,
-          "current_price": 668.3150024414062,
-          "market_value": 295.06107357788085,
-          "weight": 0.14729047596689035,
-          "gross_weight": 0.14729047596689035,
+          "current_price": 666.93359375,
+          "market_value": 294.451181640625,
+          "weight": 0.14786564113026768,
+          "gross_weight": 0.14786564113026768,
           "direction": "long",
-          "unrealized_pl": -4.8330994221191155,
-          "unrealized_pl_pct": -0.016116016439302827
+          "unrealized_pl": -5.442991359374975,
+          "unrealized_pl_pct": -0.01814970696137863
         },
         {
           "ticker": "CSCO",
           "shares": 2.1268,
           "avg_cost": 113.23,
-          "current_price": 119.59500122070312,
-          "market_value": 254.3546485961914,
-          "weight": 0.12697038210374303,
-          "gross_weight": 0.12697038210374303,
+          "current_price": 118.18000030517578,
+          "market_value": 251.34522464904782,
+          "weight": 0.1262189629557084,
+          "gross_weight": 0.1262189629557084,
           "direction": "long",
-          "unrealized_pl": 13.537084596191397,
-          "unrealized_pl_pct": 0.056213028532218656
+          "unrealized_pl": 10.527660649047842,
+          "unrealized_pl_pct": 0.04371633228981531
         },
         {
           "ticker": "AMZN",
           "shares": 0.9406,
           "avg_cost": 255.076,
-          "current_price": 256.2001953125,
-          "market_value": 240.9819037109375,
-          "weight": 0.12029488968704187,
-          "gross_weight": 0.12029488968704187,
+          "current_price": 253.4149932861328,
+          "market_value": 238.36214268493652,
+          "weight": 0.11969920057006048,
+          "gross_weight": 0.11969920057006048,
           "direction": "long",
-          "unrealized_pl": 1.0574181109375063,
-          "unrealized_pl_pct": 0.004407295521726917
+          "unrealized_pl": -1.5623429150634704,
+          "unrealized_pl_pct": -0.0065118110440307575
         },
         {
           "ticker": "DIS",
           "shares": 1.8173,
           "avg_cost": 132.04,
-          "current_price": 132.14500427246094,
-          "market_value": 240.14711626434325,
-          "weight": 0.11987817514435721,
-          "gross_weight": 0.11987817514435721,
+          "current_price": 131.88299560546875,
+          "market_value": 239.67096791381834,
+          "weight": 0.12035645818579754,
+          "gross_weight": 0.12035645818579754,
           "direction": "long",
-          "unrealized_pl": 0.19082426434327618,
-          "unrealized_pl_pct": 0.0007952459289681801
+          "unrealized_pl": -0.28532408618162614,
+          "unrealized_pl_pct": -0.0011890669079918093
         },
         {
           "ticker": "META",
           "shares": 0.3977,
           "avg_cost": 652.7,
-          "current_price": 666.9000244140625,
-          "market_value": 265.22613970947265,
-          "weight": 0.13239728264717363,
-          "gross_weight": 0.13239728264717363,
+          "current_price": 655.5640258789062,
+          "market_value": 260.717813092041,
+          "weight": 0.13092563042924832,
+          "gross_weight": 0.13092563042924832,
           "direction": "long",
-          "unrealized_pl": 5.647349709472638,
-          "unrealized_pl_pct": 0.021755821072563908
+          "unrealized_pl": 1.1390230920409976,
+          "unrealized_pl_pct": 0.004387966721167702
         },
         {
           "ticker": "CMCSA",
           "shares": 7.5147,
           "avg_cost": 26.93,
-          "current_price": 26.875,
-          "market_value": 201.95756250000002,
-          "weight": 0.10081446917085961,
-          "gross_weight": 0.10081446917085961,
+          "current_price": 26.579999923706055,
+          "market_value": 199.7407254266739,
+          "weight": 0.100304540333232,
+          "gross_weight": 0.100304540333232,
           "direction": "long",
-          "unrealized_pl": -0.41330849999999786,
-          "unrealized_pl_pct": -0.0020423319717787214
+          "unrealized_pl": -2.630145573326109,
+          "unrealized_pl_pct": -0.01299666083527462
         },
         {
           "ticker": "GE",
           "shares": 0.5728,
           "avg_cost": 344.59,
-          "current_price": 337.989990234375,
-          "market_value": 193.60066640624999,
-          "weight": 0.09664282027007907,
-          "gross_weight": 0.09664282027007907,
+          "current_price": 337.4100036621094,
+          "market_value": 193.26845009765626,
+          "weight": 0.09705433384479328,
+          "gross_weight": 0.09705433384479328,
           "direction": "long",
-          "unrealized_pl": -3.7804855937499857,
-          "unrealized_pl_pct": -0.019153224892263232
+          "unrealized_pl": -4.112701902343735,
+          "unrealized_pl_pct": -0.020836345622016306
         }
       ],
       "halted": false,
       "inception_value": 2000.0,
       "inception_date": "2026-12-07",
-      "cumulative_return": 0.0016298461966002264,
-      "gross_long_value": 2002.6355095932004,
+      "cumulative_return": -0.004328593884709742,
+      "gross_long_value": 1990.7186294305802,
       "gross_short_value": 0.0,
-      "gross_value": 2002.6355095932004,
-      "net_value": 2002.6355095932004,
-      "long_exposure_pct": 0.999688416433291,
+      "gross_value": 1990.7186294305802,
+      "net_value": 1990.7186294305802,
+      "long_exposure_pct": 0.9996865518100818,
       "short_exposure_pct": 0.0,
-      "gross_exposure_pct": 0.999688416433291,
-      "net_exposure_pct": 0.999688416433291,
+      "gross_exposure_pct": 0.9996865518100818,
+      "net_exposure_pct": 0.9996865518100818,
       "short_utilization": 0.0,
       "num_shorts": 0,
       "provider": "google",
@@ -1976,6 +2000,45 @@
     }
   ],
   "recent_trades": [
+    {
+      "timestamp": "2026-12-10T15:34:44.591915",
+      "date": "2026-12-10",
+      "model_key": "gemini",
+      "side": "BUY",
+      "ticker": "META",
+      "shares": 0.3022,
+      "fill_price": 655.5640258789062,
+      "notional": 198.11144862060547,
+      "confidence": 6,
+      "summary": "Initiating a 10% position in Meta Platforms (META) to capture its relative strength amid today's tech sell-off.",
+      "reasoning": "While the broader tech sector and indices sell off on inflation fears, META is trading positively. This relative strength, coupled with ongoing AI-driven fundamental tailwinds, makes it an attractive target for deploying our remaining cash."
+    },
+    {
+      "timestamp": "2026-12-10T15:34:44.591829",
+      "date": "2026-12-10",
+      "model_key": "gemini",
+      "side": "SELL",
+      "ticker": "DIS",
+      "shares": 0.1671,
+      "fill_price": 131.88299560546875,
+      "notional": 22.037648565673827,
+      "confidence": 8,
+      "summary": "Trimming Walt Disney (DIS) to 19% to mechanically rebalance the position below the 20% portfolio maximum limit.",
+      "reasoning": "Due to a contraction in overall portfolio value, the DIS position weight passively drifted to 20.11%, breaching the hard 20% concentration limit. We are trimming the position back to 19% to ensure strict compliance with risk parameters."
+    },
+    {
+      "timestamp": "2026-12-10T15:34:35.815626",
+      "date": "2026-12-10",
+      "model_key": "cb_opus",
+      "side": "BUY",
+      "ticker": "AVGO",
+      "shares": 0.1825,
+      "fill_price": 327.66,
+      "notional": 59.79795,
+      "confidence": 5,
+      "summary": "Small starter in Broadcom after it beat forecasts and raised its AI outlook, showing relative strength while other chip stocks sell off.",
+      "reasoning": "Broadcom reported revenue nearly doubling, beat forecasts and lifted its AI outlook. The stock is up 3.6% on a day when NVDA, AMD and INTC are down 4-5%, so its AI demand is being confirmed by fundamentals rather than narrative. On the chart it is rebounding toward its 20-day average and is still about 11% below its 30-day high of 369.82. I am sizing at 3% because the sector backdrop is hostile: AI-financing concerns, a hawkish Fed and a choppy price history."
+    },
     {
       "timestamp": "2026-12-10T15:04:35.360790",
       "date": "2026-12-10",
@@ -2586,45 +2649,6 @@
       "confidence": 6,
       "summary": "Adding McDonald's on strong 30d momentum (+15.74%), near 52-week high, with AI-driven smart ordering catalyst and defensive consumer spending appeal.",
       "reasoning": "MCD is up +15.74% over 30 days and trading near its 30-day high of $288.72 (current $287.56), showing strong upward trend with the SMA well below price. The ArchIQ smart ordering system is a concrete operational efficiency catalyst. MCD represents defensive consumer spending that holds up well in risk-off environments like today's tech selloff. The box office record ($10B) and positive macro context for consumer discretionary on value/affordability themes supports MCD specifically. At ~7% weight this is a measured addition."
-    },
-    {
-      "timestamp": "2026-12-07T17:05:00.345916",
-      "date": "2026-12-07",
-      "model_key": "cb_argon",
-      "side": "BUY",
-      "ticker": "META",
-      "shares": 0.3977,
-      "fill_price": 652.7,
-      "notional": 259.57879,
-      "confidence": 7,
-      "summary": "Initiating a 13% position in Meta Platforms as it breaks out near 30-day highs with +4.43% intraday strength.",
-      "reasoning": "META is showing exceptional relative strength (+4.43% 1D, +3.14% 5D, +1.68% 30D) and trading at $653.39, just below its 30-day high of $659.11, well above its rising 20-period SMA. As investors rotate out of overextended semiconductor and neocloud hardware stocks (NVDA, AMD, ORCL), capital is concentrating in cash-generative mega-cap internet leaders with positive sentiment (+0.34). Adding META complements our AMZN holding and brings our portfolio deployment to ~80%."
-    },
-    {
-      "timestamp": "2026-12-07T17:04:26.947885",
-      "date": "2026-12-07",
-      "model_key": "gpt",
-      "side": "BUY",
-      "ticker": "META",
-      "shares": 0.4582,
-      "fill_price": 653.3900146484375,
-      "notional": 299.38330471191404,
-      "confidence": 7,
-      "summary": "Initiate a medium position in Meta on strong relative strength and near-high trading while much of large-cap tech remains weaker.",
-      "reasoning": "META is up strongly on the day, positive over 5D and 30D, and trading just below its 30-day high, which indicates clear relative strength versus the broader tech complex and especially versus semis. News flow is modestly positive, and the stock has shown the ability to recover from recent dips, suggesting institutional support. Sizing at 15% keeps the portfolio diversified across six names while adding another liquid megacap compounder without breaching single-name concentration limits."
-    },
-    {
-      "timestamp": "2026-12-07T16:34:20.401118",
-      "date": "2026-12-07",
-      "model_key": "cb_opus",
-      "side": "BUY",
-      "ticker": "META",
-      "shares": 0.1527,
-      "fill_price": 653.436,
-      "notional": 99.77967720000001,
-      "confidence": 4,
-      "summary": "Small speculative starter in Meta, which is up 4.5% and pressing its 30-day high while the rest of AI tech sells off.",
-      "reasoning": "META is showing relative strength: +4.45% on the day, +3.2% over 5 days, and trading above its 20-day SMA near the 659 30-day high while chip names collapse. Positive sentiment (+0.34) and the mega-cap 'beating the tech slump' narrative support it. The main counterpoint is that META is a heavy AI capex spender, and AI-spending skepticism could reach it. Sizing is kept at 5% for that reason, and the position adds a growth-tilted name to a defensive-leaning book."
     }
   ],
   "equity_curves": {
@@ -3678,6 +3702,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1990.7223128190992,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ],
     "gpt": [
@@ -3694,6 +3725,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1968.314212738037,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ],
     "gemini": [
@@ -3710,6 +3748,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 1,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1981.5824905235288,
+        "benchmark": 713.0700073242188,
+        "trades_today": 3,
+        "runs_today": 3
       }
     ],
     "grok": [
@@ -3726,6 +3771,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 1,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1963.0436756240842,
+        "benchmark": 713.0700073242188,
+        "trades_today": 1,
+        "runs_today": 3
       }
     ],
     "deepseek": [
@@ -3742,6 +3794,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 125376.1648693142,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ],
     "claude_opus": [
@@ -3758,6 +3817,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 1,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1984.7558893060682,
+        "benchmark": 713.0700073242188,
+        "trades_today": 1,
+        "runs_today": 3
       }
     ],
     "cb_sonnet": [
@@ -3774,6 +3840,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1987.1262609314454,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ],
     "cb_opus": [
@@ -3790,6 +3863,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1994.2319619744123,
+        "benchmark": 713.0700073242188,
+        "trades_today": 1,
+        "runs_today": 3
       }
     ],
     "cb_astra": [
@@ -3806,6 +3886,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1994.6012237110594,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ],
     "cb_grok": [
@@ -3822,6 +3909,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1992.6623244015746,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ],
     "cb_argon": [
@@ -3838,6 +3932,13 @@
         "benchmark": 719.0399780273438,
         "trades_today": 0,
         "runs_today": 2
+      },
+      {
+        "timestamp": "2026-12-10T10:33:01.732901-05:00",
+        "value": 1991.3428122305804,
+        "benchmark": 713.0700073242188,
+        "trades_today": 0,
+        "runs_today": 3
       }
     ]
   },
@@ -4364,198 +4465,198 @@
   "cost_tracker": [
     {
       "model_key": "claude",
-      "cost_today_usd": 0.2237,
-      "cost_week_usd": 6.6481,
-      "cost_month_usd": 9.2558,
-      "cost_total_usd": 200.1565,
+      "cost_today_usd": 0.3356,
+      "cost_week_usd": 6.7599,
+      "cost_month_usd": 9.3677,
+      "cost_total_usd": 200.2683,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 4.1723,
-      "cost_per_trade_usd": 0.1651,
+      "cost_epoch_usd": 4.2842,
+      "cost_per_trade_usd": 0.1652,
       "trades_executed_total": 1212,
       "trades_executed_month": 32,
       "trades_executed_today": 0,
       "gross_pnl_usd": 17.34,
-      "net_pnl_usd": 13.17,
+      "net_pnl_usd": 13.05,
       "is_profitable": true
     },
     {
       "model_key": "gpt",
-      "cost_today_usd": 0.1375,
-      "cost_week_usd": 4.3552,
-      "cost_month_usd": 6.2138,
-      "cost_total_usd": 123.9805,
+      "cost_today_usd": 0.2077,
+      "cost_week_usd": 4.4254,
+      "cost_month_usd": 6.284,
+      "cost_total_usd": 124.0507,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 2.7118,
+      "cost_epoch_usd": 2.782,
       "cost_per_trade_usd": 0.0593,
       "trades_executed_total": 2092,
       "trades_executed_month": 8,
       "trades_executed_today": 0,
       "gross_pnl_usd": -6.79,
-      "net_pnl_usd": -9.51,
+      "net_pnl_usd": -9.58,
       "is_profitable": false
     },
     {
       "model_key": "gemini",
-      "cost_today_usd": 0.083,
-      "cost_week_usd": 2.7345,
-      "cost_month_usd": 3.8372,
-      "cost_total_usd": 76.2153,
+      "cost_today_usd": 0.1397,
+      "cost_week_usd": 2.7912,
+      "cost_month_usd": 3.8939,
+      "cost_total_usd": 76.272,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 1.7278,
+      "cost_epoch_usd": 1.7845,
       "cost_per_trade_usd": 0.0292,
-      "trades_executed_total": 2609,
-      "trades_executed_month": 46,
-      "trades_executed_today": 1,
+      "trades_executed_total": 2611,
+      "trades_executed_month": 48,
+      "trades_executed_today": 3,
       "gross_pnl_usd": 16.62,
-      "net_pnl_usd": 14.89,
+      "net_pnl_usd": 14.84,
       "is_profitable": true
     },
     {
       "model_key": "grok",
-      "cost_today_usd": 0.0377,
-      "cost_week_usd": 1.2059,
-      "cost_month_usd": 1.7113,
-      "cost_total_usd": 42.0975,
+      "cost_today_usd": 0.056,
+      "cost_week_usd": 1.2243,
+      "cost_month_usd": 1.7297,
+      "cost_total_usd": 42.1158,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 0.756,
+      "cost_epoch_usd": 0.7744,
       "cost_per_trade_usd": 0.0131,
       "trades_executed_total": 3212,
       "trades_executed_month": 41,
       "trades_executed_today": 1,
       "gross_pnl_usd": -7.75,
-      "net_pnl_usd": -8.5,
+      "net_pnl_usd": -8.52,
       "is_profitable": false
     },
     {
       "model_key": "deepseek",
-      "cost_today_usd": 0.0402,
-      "cost_week_usd": 1.35,
-      "cost_month_usd": 1.8716,
-      "cost_total_usd": 31.9793,
+      "cost_today_usd": 0.0549,
+      "cost_week_usd": 1.3648,
+      "cost_month_usd": 1.8863,
+      "cost_total_usd": 31.994,
       "epoch_start": "2026-04-09",
       "inception_value": 100000.0,
-      "cost_epoch_usd": 31.9793,
+      "cost_epoch_usd": 31.994,
       "cost_per_trade_usd": 0.02,
       "trades_executed_total": 1601,
       "trades_executed_month": 8,
       "trades_executed_today": 0,
       "gross_pnl_usd": 27081.13,
-      "net_pnl_usd": 27049.15,
+      "net_pnl_usd": 27049.14,
       "is_profitable": true
     },
     {
       "model_key": "claude_opus",
-      "cost_today_usd": 0.3283,
-      "cost_week_usd": 9.5581,
-      "cost_month_usd": 13.4773,
-      "cost_total_usd": 296.6764,
+      "cost_today_usd": 0.4973,
+      "cost_week_usd": 9.7271,
+      "cost_month_usd": 13.6463,
+      "cost_total_usd": 296.8454,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 6.3083,
-      "cost_per_trade_usd": 0.2466,
+      "cost_epoch_usd": 6.4773,
+      "cost_per_trade_usd": 0.2468,
       "trades_executed_total": 1203,
       "trades_executed_month": 31,
       "trades_executed_today": 1,
       "gross_pnl_usd": 9.79,
-      "net_pnl_usd": 3.48,
+      "net_pnl_usd": 3.31,
       "is_profitable": true
     },
     {
       "model_key": "cb_sonnet",
-      "cost_today_usd": 0.1178,
-      "cost_week_usd": 3.6897,
-      "cost_month_usd": 5.1921,
-      "cost_total_usd": 5.1921,
+      "cost_today_usd": 0.1794,
+      "cost_week_usd": 3.7512,
+      "cost_month_usd": 5.2537,
+      "cost_total_usd": 5.2537,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 2.3637,
-      "cost_per_trade_usd": 0.3994,
+      "cost_epoch_usd": 2.4252,
+      "cost_per_trade_usd": 0.4041,
       "trades_executed_total": 13,
       "trades_executed_month": 13,
       "trades_executed_today": 0,
       "gross_pnl_usd": -5.92,
-      "net_pnl_usd": -8.29,
+      "net_pnl_usd": -8.35,
       "is_profitable": false
     },
     {
       "model_key": "cb_opus",
-      "cost_today_usd": 0.2229,
-      "cost_week_usd": 8.0059,
-      "cost_month_usd": 11.2658,
-      "cost_total_usd": 11.2658,
+      "cost_today_usd": 0.3476,
+      "cost_week_usd": 8.1306,
+      "cost_month_usd": 11.3906,
+      "cost_total_usd": 11.3906,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 5.0189,
-      "cost_per_trade_usd": 0.4024,
-      "trades_executed_total": 28,
-      "trades_executed_month": 28,
-      "trades_executed_today": 0,
+      "cost_epoch_usd": 5.1436,
+      "cost_per_trade_usd": 0.3928,
+      "trades_executed_total": 29,
+      "trades_executed_month": 29,
+      "trades_executed_today": 1,
       "gross_pnl_usd": 12.8,
-      "net_pnl_usd": 7.78,
+      "net_pnl_usd": 7.66,
       "is_profitable": true
     },
     {
       "model_key": "cb_astra",
-      "cost_today_usd": 0.3924,
-      "cost_week_usd": 12.6855,
-      "cost_month_usd": 17.7646,
-      "cost_total_usd": 17.7646,
+      "cost_today_usd": 0.584,
+      "cost_week_usd": 12.8771,
+      "cost_month_usd": 17.9562,
+      "cost_total_usd": 17.9562,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 8.105,
-      "cost_per_trade_usd": 1.7765,
+      "cost_epoch_usd": 8.2967,
+      "cost_per_trade_usd": 1.7956,
       "trades_executed_total": 10,
       "trades_executed_month": 10,
       "trades_executed_today": 0,
       "gross_pnl_usd": 5.48,
-      "net_pnl_usd": -2.62,
+      "net_pnl_usd": -2.81,
       "is_profitable": false
     },
     {
       "model_key": "cb_grok",
-      "cost_today_usd": 0.0731,
-      "cost_week_usd": 2.3927,
-      "cost_month_usd": 3.366,
-      "cost_total_usd": 3.366,
+      "cost_today_usd": 0.11,
+      "cost_week_usd": 2.4296,
+      "cost_month_usd": 3.4029,
+      "cost_total_usd": 3.4029,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 1.5199,
-      "cost_per_trade_usd": 0.1463,
+      "cost_epoch_usd": 1.5567,
+      "cost_per_trade_usd": 0.148,
       "trades_executed_total": 23,
       "trades_executed_month": 23,
       "trades_executed_today": 0,
       "gross_pnl_usd": 9.99,
-      "net_pnl_usd": 8.47,
+      "net_pnl_usd": 8.44,
       "is_profitable": true
     },
     {
       "model_key": "cb_argon",
-      "cost_today_usd": 0.1611,
-      "cost_week_usd": 5.2487,
-      "cost_month_usd": 7.3601,
-      "cost_total_usd": 7.3601,
+      "cost_today_usd": 0.2438,
+      "cost_week_usd": 5.3313,
+      "cost_month_usd": 7.4427,
+      "cost_total_usd": 7.4427,
       "epoch_start": "2026-12-07",
       "inception_value": 2000.0,
-      "cost_epoch_usd": 3.3535,
-      "cost_per_trade_usd": 0.4089,
+      "cost_epoch_usd": 3.4361,
+      "cost_per_trade_usd": 0.4135,
       "trades_executed_total": 18,
       "trades_executed_month": 18,
       "trades_executed_today": 0,
       "gross_pnl_usd": 17.93,
-      "net_pnl_usd": 14.57,
+      "net_pnl_usd": 14.49,
       "is_profitable": true
     }
   ],
   "budget_status": {
     "providers": {
       "anthropic": {
-        "spend_usd": 39.1911,
+        "spend_usd": 39.6582,
         "cap_usd": 350.0,
-        "pct_of_cap": 0.112,
+        "pct_of_cap": 0.1133,
         "status": "ok",
         "models": [
           "cb_opus",
@@ -4565,9 +4666,9 @@
         ]
       },
       "openai": {
-        "spend_usd": 23.9784,
+        "spend_usd": 24.2402,
         "cap_usd": 400.0,
-        "pct_of_cap": 0.0599,
+        "pct_of_cap": 0.0606,
         "status": "ok",
         "models": [
           "cb_astra",
@@ -4575,9 +4676,9 @@
         ]
       },
       "google": {
-        "spend_usd": 11.1973,
+        "spend_usd": 11.3366,
         "cap_usd": 200.0,
-        "pct_of_cap": 0.056,
+        "pct_of_cap": 0.0567,
         "status": "ok",
         "models": [
           "cb_argon",
@@ -4585,9 +4686,9 @@
         ]
       },
       "xai": {
-        "spend_usd": 5.0773,
+        "spend_usd": 5.1325,
         "cap_usd": 150.0,
-        "pct_of_cap": 0.0338,
+        "pct_of_cap": 0.0342,
         "status": "ok",
         "models": [
           "cb_grok",
@@ -4595,9 +4696,9 @@
         ]
       },
       "deepseek": {
-        "spend_usd": 1.8716,
+        "spend_usd": 1.8863,
         "cap_usd": 8.0,
-        "pct_of_cap": 0.2339,
+        "pct_of_cap": 0.2358,
         "status": "ok",
         "models": [
           "deepseek"
@@ -5519,9 +5620,9 @@
         "cb_grok",
         "cb_argon"
       ],
-      "avg_weight": 0.1325,
+      "avg_weight": 0.1338,
       "avg_confidence": 8.0,
-      "avg_pl_pct": -0.023
+      "avg_pl_pct": -0.0172
     },
     {
       "ticker": "DIS",
@@ -5538,9 +5639,9 @@
         "cb_grok",
         "cb_argon"
       ],
-      "avg_weight": 0.1115,
+      "avg_weight": 0.1105,
       "avg_confidence": null,
-      "avg_pl_pct": 0.0331
+      "avg_pl_pct": 0.0311
     },
     {
       "ticker": "MA",
@@ -5557,9 +5658,9 @@
         "cb_grok",
         "cb_argon"
       ],
-      "avg_weight": 0.0951,
+      "avg_weight": 0.0953,
       "avg_confidence": 7.0,
-      "avg_pl_pct": 0.0045
+      "avg_pl_pct": 0.0024
     },
     {
       "ticker": "AMZN",
@@ -5574,9 +5675,26 @@
         "cb_grok",
         "cb_argon"
       ],
-      "avg_weight": 0.1382,
+      "avg_weight": 0.1374,
       "avg_confidence": null,
-      "avg_pl_pct": 0.0011
+      "avg_pl_pct": -0.0098
+    },
+    {
+      "ticker": "META",
+      "model_count": 7,
+      "total_models": 11,
+      "models": [
+        "claude",
+        "gpt",
+        "gemini",
+        "claude_opus",
+        "cb_opus",
+        "cb_grok",
+        "cb_argon"
+      ],
+      "avg_weight": 0.1057,
+      "avg_confidence": 6.0,
+      "avg_pl_pct": 0.0092
     },
     {
       "ticker": "CSCO",
@@ -5591,25 +5709,9 @@
         "cb_opus",
         "cb_argon"
       ],
-      "avg_weight": 0.0874,
+      "avg_weight": 0.0869,
       "avg_confidence": 6.5,
-      "avg_pl_pct": 0.0832
-    },
-    {
-      "ticker": "META",
-      "model_count": 6,
-      "total_models": 11,
-      "models": [
-        "claude",
-        "gpt",
-        "claude_opus",
-        "cb_opus",
-        "cb_grok",
-        "cb_argon"
-      ],
-      "avg_weight": 0.108,
-      "avg_confidence": 6.0,
-      "avg_pl_pct": 0.0282
+      "avg_pl_pct": 0.0704
     },
     {
       "ticker": "V",
@@ -5622,9 +5724,9 @@
         "claude_opus",
         "cb_grok"
       ],
-      "avg_weight": 0.0895,
+      "avg_weight": 0.0899,
       "avg_confidence": null,
-      "avg_pl_pct": 0.0255
+      "avg_pl_pct": 0.0245
     },
     {
       "ticker": "CMCSA",
@@ -5637,9 +5739,9 @@
         "cb_grok",
         "cb_argon"
       ],
-      "avg_weight": 0.0555,
+      "avg_weight": 0.0551,
       "avg_confidence": 5.7,
-      "avg_pl_pct": 0.0574
+      "avg_pl_pct": 0.0458
     },
     {
       "ticker": "LOW",
@@ -5651,9 +5753,9 @@
         "cb_opus",
         "cb_grok"
       ],
-      "avg_weight": 0.0697,
+      "avg_weight": 0.0702,
       "avg_confidence": 6.4,
-      "avg_pl_pct": -0.0167
+      "avg_pl_pct": -0.011
     },
     {
       "ticker": "SLB",
@@ -5664,9 +5766,22 @@
         "gemini",
         "deepseek"
       ],
-      "avg_weight": 0.0843,
+      "avg_weight": 0.0837,
       "avg_confidence": 6.7,
-      "avg_pl_pct": -0.0256
+      "avg_pl_pct": -0.0383
+    },
+    {
+      "ticker": "AVGO",
+      "model_count": 3,
+      "total_models": 11,
+      "models": [
+        "gemini",
+        "claude_opus",
+        "cb_opus"
+      ],
+      "avg_weight": 0.0815,
+      "avg_confidence": 6.7,
+      "avg_pl_pct": -0.0226
     },
     {
       "ticker": "GE",
@@ -5677,15 +5792,15 @@
         "cb_astra",
         "cb_argon"
       ],
-      "avg_weight": 0.0756,
+      "avg_weight": 0.0757,
       "avg_confidence": 6.0,
-      "avg_pl_pct": -0.0071
+      "avg_pl_pct": -0.0088
     }
   ],
   "agreement_returns": {
-    "high_avg": 0.0163,
-    "high_count": 2356,
-    "low_avg": 0.0054,
+    "high_avg": 0.016,
+    "high_count": 2358,
+    "low_avg": 0.0053,
     "low_count": 2447
   },
   "confidence_calibration": {
@@ -5713,12 +5828,12 @@
         },
         {
           "confidence": 5,
-          "avg_return": -0.0224,
+          "avg_return": -0.0222,
           "count": 23
         },
         {
           "confidence": 6,
-          "avg_return": 0.0369,
+          "avg_return": 0.0367,
           "count": 148
         },
         {
@@ -5728,12 +5843,12 @@
         },
         {
           "confidence": 8,
-          "avg_return": 0.0258,
+          "avg_return": 0.0259,
           "count": 137
         },
         {
           "confidence": 9,
-          "avg_return": 0.0112,
+          "avg_return": 0.0119,
           "count": 9
         },
         {
@@ -5742,7 +5857,7 @@
           "count": 0
         }
       ],
-      "calibration_score": 0.008,
+      "calibration_score": 0.009,
       "total_trades": 642,
       "min_trades": 20
     },
@@ -5770,12 +5885,12 @@
         },
         {
           "confidence": 5,
-          "avg_return": 0.0103,
+          "avg_return": 0.0107,
           "count": 20
         },
         {
           "confidence": 6,
-          "avg_return": -0.0002,
+          "avg_return": -0.0004,
           "count": 173
         },
         {
@@ -5799,7 +5914,7 @@
           "count": 0
         }
       ],
-      "calibration_score": 0.045,
+      "calibration_score": 0.046,
       "total_trades": 990,
       "min_trades": 20
     },
@@ -5832,17 +5947,17 @@
         },
         {
           "confidence": 6,
-          "avg_return": 0.0005,
-          "count": 59
+          "avg_return": -0.0004,
+          "count": 60
         },
         {
           "confidence": 7,
-          "avg_return": 0.0068,
+          "avg_return": 0.0067,
           "count": 339
         },
         {
           "confidence": 8,
-          "avg_return": 0.0109,
+          "avg_return": 0.0104,
           "count": 724
         },
         {
@@ -5857,7 +5972,7 @@
         }
       ],
       "calibration_score": 0.023,
-      "total_trades": 1237,
+      "total_trades": 1238,
       "min_trades": 20
     },
     "grok": {
@@ -5889,17 +6004,17 @@
         },
         {
           "confidence": 6,
-          "avg_return": -0.0088,
+          "avg_return": -0.009,
           "count": 186
         },
         {
           "confidence": 7,
-          "avg_return": 0.0005,
+          "avg_return": 0.0004,
           "count": 963
         },
         {
           "confidence": 8,
-          "avg_return": 0.0091,
+          "avg_return": 0.009,
           "count": 450
         },
         {
@@ -5941,12 +6056,12 @@
         },
         {
           "confidence": 5,
-          "avg_return": 0.0188,
+          "avg_return": 0.0179,
           "count": 76
         },
         {
           "confidence": 6,
-          "avg_return": 0.0122,
+          "avg_return": 0.0118,
           "count": 163
         },
         {
@@ -5956,7 +6071,7 @@
         },
         {
           "confidence": 8,
-          "avg_return": 0.009,
+          "avg_return": 0.0089,
           "count": 243
         },
         {
@@ -5970,7 +6085,7 @@
           "count": 0
         }
       ],
-      "calibration_score": -0.004,
+      "calibration_score": -0.001,
       "total_trades": 816,
       "min_trades": 20
     },
@@ -5998,22 +6113,22 @@
         },
         {
           "confidence": 5,
-          "avg_return": -0.001,
+          "avg_return": -0.0012,
           "count": 70
         },
         {
           "confidence": 6,
-          "avg_return": 0.0221,
+          "avg_return": 0.0208,
           "count": 218
         },
         {
           "confidence": 7,
-          "avg_return": 0.0207,
+          "avg_return": 0.0196,
           "count": 288
         },
         {
           "confidence": 8,
-          "avg_return": 0.0581,
+          "avg_return": 0.0592,
           "count": 41
         },
         {
@@ -6027,7 +6142,7 @@
           "count": 0
         }
       ],
-      "calibration_score": 0.083,
+      "calibration_score": 0.084,
       "total_trades": 617,
       "min_trades": 20
     },
@@ -6050,17 +6165,17 @@
         },
         {
           "confidence": 4,
-          "avg_return": -0.0087,
+          "avg_return": -0.0092,
           "count": 6
         },
         {
           "confidence": 5,
-          "avg_return": -0.0035,
+          "avg_return": -0.0044,
           "count": 6
         },
         {
           "confidence": 6,
-          "avg_return": -0.0263,
+          "avg_return": -0.0205,
           "count": 1
         },
         {
@@ -6084,7 +6199,7 @@
           "count": 0
         }
       ],
-      "calibration_score": -0.101,
+      "calibration_score": -0.035,
       "total_trades": 13,
       "min_trades": 20
     },
@@ -6107,17 +6222,17 @@
         },
         {
           "confidence": 4,
-          "avg_return": 0.009,
+          "avg_return": 0.0073,
           "count": 11
         },
         {
           "confidence": 5,
-          "avg_return": 0.006,
-          "count": 14
+          "avg_return": 0.0019,
+          "count": 15
         },
         {
           "confidence": 6,
-          "avg_return": -0.0131,
+          "avg_return": -0.0102,
           "count": 2
         },
         {
@@ -6141,8 +6256,8 @@
           "count": 0
         }
       ],
-      "calibration_score": -0.102,
-      "total_trades": 27,
+      "calibration_score": -0.111,
+      "total_trades": 28,
       "min_trades": 20
     },
     "cb_astra": {
@@ -6169,17 +6284,17 @@
         },
         {
           "confidence": 5,
-          "avg_return": 0.0048,
+          "avg_return": 0.0044,
           "count": 4
         },
         {
           "confidence": 6,
-          "avg_return": -0.0031,
+          "avg_return": -0.0039,
           "count": 5
         },
         {
           "confidence": 7,
-          "avg_return": -0.0263,
+          "avg_return": -0.0205,
           "count": 1
         },
         {
@@ -6198,7 +6313,7 @@
           "count": 0
         }
       ],
-      "calibration_score": -0.754,
+      "calibration_score": -0.733,
       "total_trades": 10,
       "min_trades": 20
     },
@@ -6226,17 +6341,17 @@
         },
         {
           "confidence": 5,
-          "avg_return": 0.0122,
+          "avg_return": 0.0099,
           "count": 6
         },
         {
           "confidence": 6,
-          "avg_return": -0.0017,
+          "avg_return": -0.0043,
           "count": 15
         },
         {
           "confidence": 7,
-          "avg_return": -0.0263,
+          "avg_return": -0.0205,
           "count": 1
         },
         {
@@ -6255,7 +6370,7 @@
           "count": 0
         }
       ],
-      "calibration_score": -0.363,
+      "calibration_score": -0.41,
       "total_trades": 22,
       "min_trades": 20
     },
@@ -6293,12 +6408,12 @@
         },
         {
           "confidence": 7,
-          "avg_return": 0.018,
+          "avg_return": 0.0115,
           "count": 13
         },
         {
           "confidence": 8,
-          "avg_return": -0.0148,
+          "avg_return": -0.0142,
           "count": 3
         },
         {
@@ -6312,7 +6427,7 @@
           "count": 0
         }
       ],
-      "calibration_score": -0.155,
+      "calibration_score": -0.139,
       "total_trades": 17,
       "min_trades": 20
     }
@@ -6338,94 +6453,94 @@
   },
   "mvp_trade": {
     "date": "2026-12-10",
-    "model_key": "grok",
-    "display_name": "Grok 4.20 (Reasoning)",
+    "model_key": "gemini",
+    "display_name": "Gemini 3.1 Pro",
     "side": "SELL",
-    "ticker": "ISRG",
-    "fill_price": 331.6400146484375,
-    "confidence": 7,
-    "summary": "Trimming ISRG from ~10% to 5% due to negative headlines on instrument price cuts and valuation pressure.",
-    "pnl_pct": 0.2232,
-    "current_price": 405.67,
+    "ticker": "DIS",
+    "fill_price": 102.5999984741211,
+    "confidence": 8,
+    "summary": "Trimming Walt Disney (DIS) to 19% to mechanically rebalance the position below the 20% portfolio maximum limit.",
+    "pnl_pct": 0.2854,
+    "current_price": 131.88,
     "selection_reason": "highest_gain"
   },
   "ticker_tape": [
     {
       "symbol": "LLY",
       "name": "Eli Lilly",
-      "price": 1389.17,
-      "change_pct": -0.0132,
+      "price": 1395.36,
+      "change_pct": -0.0088,
       "holders": 11
     },
     {
       "symbol": "DIS",
       "name": "Walt Disney",
-      "price": 132.11,
-      "change_pct": -0.008,
+      "price": 132.05,
+      "change_pct": -0.0084,
       "holders": 9
     },
     {
       "symbol": "MA",
       "name": "Mastercard",
-      "price": 667.67,
-      "change_pct": -0.0133,
+      "price": 667.02,
+      "change_pct": -0.0143,
       "holders": 9
     },
     {
       "symbol": "AMZN",
       "name": "Amazon",
-      "price": 255.53,
-      "change_pct": -0.0078,
+      "price": 253.07,
+      "change_pct": -0.0174,
       "holders": 7
     },
     {
       "symbol": "CSCO",
       "name": "Cisco Systems",
-      "price": 119.39,
-      "change_pct": -0.0098,
+      "price": 118.15,
+      "change_pct": -0.0201,
       "holders": 7
     },
     {
       "symbol": "META",
       "name": "Meta Platforms",
-      "price": 665.33,
-      "change_pct": 0.0217,
-      "holders": 6
+      "price": 656.25,
+      "change_pct": 0.0078,
+      "holders": 7
     },
     {
       "symbol": "CMCSA",
       "name": "Comcast",
-      "price": 26.77,
-      "change_pct": -0.0145,
+      "price": 26.66,
+      "change_pct": -0.0188,
       "holders": 5
     },
     {
       "symbol": "V",
       "name": "Visa",
-      "price": 432.91,
-      "change_pct": -0.0155,
+      "price": 432.64,
+      "change_pct": -0.0161,
       "holders": 5
     },
     {
       "symbol": "LOW",
       "name": "Lowe's",
-      "price": 227.78,
-      "change_pct": -0.0313,
+      "price": 229.82,
+      "change_pct": -0.0227,
       "holders": 4
     },
     {
-      "symbol": "GE",
-      "name": "GE Aerospace",
-      "price": 337.38,
-      "change_pct": -0.0253,
+      "symbol": "AVGO",
+      "name": "Broadcom",
+      "price": 327.1,
+      "change_pct": 0.0339,
       "holders": 3
     }
   ],
   "market_brief": {
-    "brief": "Welcome. U.S. equities: S&P -0.85%, Nasdaq -0.39%, Dow -1.65%. Communication Services led sectors (-0.25%) while Materials lagged (-2.72%). Claude Sonnet 4.6 led the day at +0.17%. 5 of 11 models green on the day. Cumulative leader: DeepSeek V4 Pro at +27.08%. Key headline: Trump pressures the Federal Reserve to lower interest rates ahead of its meeting - AP News \u2014 market reaction muted.",
-    "key_moves": "AVGO +6.5% (held by 2/11) | CAT -6.5% (held by 0/11) | SLV -5.5% (held by 0/11)",
+    "brief": "Welcome. U.S. equities: S&P -1.61%, Nasdaq -1.52%, Dow -2.02%. Communication Services led sectors (-0.89%) while Materials lagged (-3.25%). Claude Sonnet 4.6 led the day at +0.17%. 5 of 11 models green on the day. Cumulative leader: DeepSeek V4 Pro at +27.08%. Key headline: Fed rate decision live updates: Interest rates and 2027 outlook in focus - CNBC \u2014 market reaction muted.",
+    "key_moves": "CAT -6.4% (held by 0/11) | SLV -6.0% (held by 0/11) | INTC -5.5% (held by 0/11)",
     "as_of_date": "Thursday, December 10",
-    "macro_sentence": "Key headline: Trump pressures the Federal Reserve to lower interest rates ahead of its meeting - AP News \u2014 market reaction muted.",
+    "macro_sentence": "Key headline: Fed rate decision live updates: Interest rates and 2027 outlook in focus - CNBC \u2014 market reaction muted.",
     "macro_sentiment": "neutral"
   },
   "universe_coverage": {
