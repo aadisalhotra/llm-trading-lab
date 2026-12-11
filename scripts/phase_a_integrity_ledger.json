@@ -4294,6 +4294,20 @@
         "first_cycle": "20261209T143317Z, the 09:30 ET slot of 2026-12-09 (tick commit 66b50092b). No tick ran between the landing and it.",
         "values": "true when a venue book abstains through CycleBarrier.abstain; false when it registers; null on books with no barrier (paper). First cycle: 5 venue rows false, 6 paper rows null.",
         "through_2026_12_11": "65 venue rows false and 78 paper rows null on each of 2026-12-09, 12-10 and 12-11. No row is true: no venue call failed in those sessions."
+      },
+      {
+        "id": "unallocated_cash_baseline_restatement",
+        "date": "2026-12-11",
+        "type": "restatement",
+        "scope": "the registered unallocated cash of the paper venue account the refreshed arms trade on from 2026-12-07 (reconciliation level 2)",
+        "authority": "fee_modelling_principles_2026-12-10.md (sha256 d8438d39e1b31ae70b93c1fcc1a8d2e8a93a94b5411c4392fc342ec2b7f31a12, 3,907 B) section 4. Hub H-OPS-99 item 3, H-OPS-104, H-OPS-105.",
+        "restates": "reconciliation.unallocated_cash_usd.broker_paper: registered 89,999.99, restated 90,000.00.",
+        "applies_from": "The venue-path handover of 2026-12-06; the first session it governs is 2026-12-07.",
+        "evidence": "data/state_archive/handover_2026-12-04.json (operational_events.2026-12[venue_path_handover_2026_12_06]): venue cash 100000.0, five fresh books' cash 10000.0, implied_unallocated 90000.0 against registered_unallocated 89999.99. The note reads 'venue: 0 positions, 0 open orders, implied unallocated 90000.0 vs registered 89999.99'.",
+        "cause": "A registration error. 89,999.99 was the old account's figure (99,999.99 cash less 10,000 book capital, read 2026-10-04). It was carried to the new account, which held 100,000.00.",
+        "effect": "Level 2's cash delta from the 2026-12-07 close carries +$0.010 from this error alone. Per section 4 it is corrected by this restatement. It is not carried as a standing offset, and it is not absorbed into the $1.00 tolerance.",
+        "not_edited": "The entries that keep 89,999.99 for the old account stand: operational_events.2026-11[paper_account_configuration_aligned_2026_11_02], [barrier_probe_clears_against_live_venue] and [paper_epoch_closure_and_broker_paper_cutover]. So does operational_events.2026-12[venue_path_handover_2026_12_06], which records the figure as registered at the handover. This entry restates only the new account's figure.",
+        "config": "config/settings.json still reads 89999.99 at reconciliation.unallocated_cash_usd.broker_paper, and level 2 reads it from there. That value changes in a code lane, not this docs lane. Until it changes, the reconciliation rows' unallocated_cash stays 89999.99, and their cash delta includes the +$0.010 this entry restates."
       }
     ]
   }
