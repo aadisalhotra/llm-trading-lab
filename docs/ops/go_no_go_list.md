@@ -64,18 +64,30 @@ Both expire on 2027-04-14. If they lapse:
 **What.** Fees are modelled or reconciled before the cumulative drift can reach the $1.00 tolerance in Phase B.
 
 The internal books model no fees: `Portfolio.buy`/`sell` move cash by shares × fill price only (`src/execution/reconciliation.py`). They also carry each order's exact amount, while the venue settles its cash rounded half-up to the cent. Level 2's cash difference therefore only grows. At the 2026-12-10 close it was −$0.064, made up of three terms:
-- +$0.010: the handover baseline (89,999.99 registered against 90,000.00 at the venue);
+- +$0.010: the handover baseline (89,999.99 registered against 90,000.00 at the venue). This is a registration error, restated to 90,000.00 in the ledger under the principles' §4 (`operational_events.2026-12[unallocated_cash_baseline_restatement]`). `config/settings.json` still reads 89,999.99 until a code lane changes it, and until then level 2 carries the cent;
 - −$0.060: the venue's posted fees, CAT $0.01 and REG $0.01 per trading day for 12-07 to 12-09, each posted the following night;
 - −$0.014: cent rounding over 35 orders.
 
 At the 2026-12-11 close it was −$0.086. From +$0.007 at the 12-07 close that is about **−$0.023 per session**. At that rate the drift reaches the $1.00 cash tolerance (`reconciliation.cash_tolerance_usd`) in about 40 sessions. `h_res_53_rulings_2026-12-10.md` §3 puts it at roughly 45 sessions, about mid-February 2027, counting on from December without a reset. The live account starts a new baseline on 2027-01-04, and from there the same rate crosses $1.00 around **early March 2027**. Either way it is inside Phase B, and it comes sooner if the books' own sells add REG and TAF fees above the $0.01 floors. On paper the account ends at about −$0.40 on 12-31.
 
-**Design.** Per H-OPS-99 item 2 and `fee_modelling_principles_2026-12-10.md` (sha256 d8438d39…1a12, 3,907 B). On 2026-12-11 that file had not yet reached Operations, so the points below are H-OPS-99 item 2 as the hub relayed it, and the design is checked against the file itself once it is verified:
-- posted fees are taken from the activity record, with a rate table only for provisional valuation;
-- each fee is allocated by its own base: per-day CAT and per-sell REG/TAF to the books, and the probe's fees to the probe's administrative cash;
-- cent rounding is half-up, per order;
-- gross and net P&L both carry the fees, as does the cost tracker;
-- a replay from 2026-12-07 agrees within one cent per book, with the account total exact.
+**Design.** It must meet `fee_modelling_principles_2026-12-10.md` (sha256 d8438d39e1b31ae70b93c1fcc1a8d2e8a93a94b5411c4392fc342ec2b7f31a12, 3,907 B, in `docs/ops/research_rulings/`):
+- **Posted fees, not estimates (§1).** Fees enter the books from the venue's own fee activities, at the amounts posted. A rate table values a book only provisionally, between the order and the overnight posting. The posted amount then replaces it, and the replacement is logged. A design built on fixed rates does not meet the ruling.
+- **Allocation (§2).**
+  - A fee posted against an identifiable order goes in full to the book that placed it.
+  - A fee posted as an account-level aggregate is split across the books whose orders created it, by each book's share of that fee's own base on the day: sale notional for REG, shares sold for TAF, executed shares for CAT.
+  - A cent left over after rounding goes to the book with the largest share, with ties broken in the barrier's rotation order.
+  - Fees the barrier probe causes go to the probe's administrative cash, never to a book.
+  - No fee is split by equal shares or by capital.
+- **Cent rounding (§3).** Each book's cash is rounded half-up to the cent per order, as the venue settles. A test reproduces the −$0.014 of 12-07 to 12-10 book by book.
+- **Reporting (§5).**
+  - Gross and net P&L for every live book.
+  - Fees on their own line in the cost tracker, beside API costs.
+  - Paper books (DeepSeek and the December fallbacks) get no venue fees, and the difference is disclosed wherever paper and venue books share a report.
+  - Whether the estimands use gross or net returns is for the deposit text, or for Research at the freeze.
+- **Before it lands (§6).**
+  - A replay from 12-07, using the activity record, agrees with the venue's allocation within one cent per book. The account total is exact after §4's restatement.
+  - The design lands outside market hours, staged-and-halt. It is recorded as a book-keeping regime event, not an executor-class one.
+  - The tolerance stays at $1.00. Any drift that persists for three sessions in a row goes to the hub, even inside the tolerance.
 
 Research rules on the design before anything is built.
 
