@@ -4257,6 +4257,43 @@
           "shorting": "At the first read on 2026-12-06, the new account's no_shorting was false while shorting_enabled was false (multiplier 1). The PI re-saved the dashboard settings, setting Max Margin Multiplier to 1 and toggling Shorting Enabled on, then off. The re-read showed no_shorting true. No API PATCH was made. All other fields were unchanged between the two reads."
         },
         "old_account_history": "Exported before the change, GET only: data/venue_history/2026-12-04_close/ (merge 00fe985ee), MANIFEST.json sha256 96c6ab8ccf2a37d116aad3d2975e54154bbe97e91f1b0f35aa43b88356ee3646."
+      },
+      {
+        "id": "spy_epoch_anchors_2026_12_11",
+        "date": "2026-12-11",
+        "type": "record_addition",
+        "scope": "the SPY anchors of the venue epoch from 2026-12-07 and the paper epoch from 2026-11-06",
+        "authority": "h_res_53_rulings_2026-12-10.md (sha256 de71ff8cce499659fa891387b99c663934ed9210a6b69b12e92d180dd7765790, 6,325 B) section 2 item 6; h_res_57_rulings_2026-12-11.md (sha256 2cbad8eab37fbfcd6782d071e3ea9b7a3b037e4b56e9d68c0ffb9ff8f612bb3c, 6,934 B) section 1 item 4 and section 2(b). Hub H-OPS-99 item 3, H-OPS-100 item 1, H-OPS-104, H-OPS-106.",
+        "adds_to": "spy_benchmark_anchor, which is not edited. The 2026-04-09 anchor is not decided here (H-RES-57 section 1); it is recorded in its own dated correction.",
+        "rule": "An epoch's SPY anchor is the benchmark_value of its first admitted intraday tick at or after 09:30 ET on the epoch's start date, read by code across every book's file (src/dashboard/epochs.py, landed in ecaf524dd). A tick withheld by an admission guard is not the first real tick.",
+        "venue_epoch_2026_12_07": {
+          "benchmark_value": 722.6950073242188,
+          "pinned": "722.695, pinned here.",
+          "row": "2026-12-07T09:32:27.347738-05:00, the 09:30 ET slot (cycle 20261207T143312Z), the first line of all eleven books' data/intraday/*_2026-12-07.jsonl, every one at 722.6950073242188",
+          "commit": "ac6951fe8, intraday tick 2026-12-07T14:39:12Z, by llm-trading-lab-bot. The first line of each file is unchanged since.",
+          "admitted": "The tick was admitted, and no guard withheld it. It committed decision rows for all eleven books. data/admission holds no TICK_WITHHELD_* record; data/state/missed_slots.jsonl and data/state/spacing_guard_skips.jsonl have no 2026-12-07 entry; the V venue check (shadow) returned proceed for all five venue books at the 09:30 boundary. The 09:30 slot is the session's first.",
+          "benchmark_class": "current: 722.695 lies inside SPY's own 30-minute bar of 14:30Z [722.081, 725.64] (yfinance, read 2026-12-11), 2.46 minutes into the bar. It is the session's first bar, so there is no prior bar."
+        },
+        "paper_epoch_2026_11_06": {
+          "benchmark_value": 735.47998046875,
+          "confirmed": "735.48 is the benchmark_value of 2026-11-06's first admitted intraday tick.",
+          "row": "2026-11-06T09:32:24.147236-05:00, the 09:30 ET slot (cycle 20261106T143249Z), the first line of all six books' data/intraday/*_2026-11-06.jsonl, every one at 735.47998046875",
+          "commit": "5972a3305, intraday tick 2026-11-06T14:36:38Z, by llm-trading-lab-bot. The first line of each file is unchanged since.",
+          "admitted": "The tick was admitted, and no guard withheld it. It committed decision rows for all six books. It belongs to the session's first slot, so no earlier in-session tick exists that a guard could have withheld. data/admission holds no TICK_WITHHELD_* record, and data/state/missed_slots.jsonl and data/state/spacing_guard_skips.jsonl have no 2026-11-06 entry.",
+          "benchmark_class": "current: 735.48 lies inside SPY's own 30-minute bar of 14:30Z [734.58, 742.2104] (yfinance, read 2026-12-11), 2.41 minutes into the bar. It is the session's first bar, so there is no prior bar."
+        }
+      },
+      {
+        "id": "abstained_row_field_first_cycle",
+        "date": "2026-12-11",
+        "type": "record_addition",
+        "scope": "the abstained field of the decision rows",
+        "authority": "h_res_53_rulings_2026-12-10.md (sha256 de71ff8cce499659fa891387b99c663934ed9210a6b69b12e92d180dd7765790, 6,325 B) section 2 item 6. Hub H-OPS-93, H-OPS-99 item 3.",
+        "adds_to": "regime_boundaries.barrier_early_return_registration, which is not edited.",
+        "merge": "b8ef84870, landing review/abstained-row-field-2026-12-08 (556d35db) on main, 2026-12-08T18:42:50-05:00, after the end-of-day tick",
+        "first_cycle": "20261209T143317Z, the 09:30 ET slot of 2026-12-09 (tick commit 66b50092b). No tick ran between the landing and it.",
+        "values": "true when a venue book abstains through CycleBarrier.abstain; false when it registers; null on books with no barrier (paper). First cycle: 5 venue rows false, 6 paper rows null.",
+        "through_2026_12_11": "65 venue rows false and 78 paper rows null on each of 2026-12-09, 12-10 and 12-11. No row is true: no venue call failed in those sessions."
       }
     ]
   }
