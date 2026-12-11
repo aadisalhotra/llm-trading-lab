@@ -4308,6 +4308,47 @@
         "effect": "Level 2's cash delta from the 2026-12-07 close carries +$0.010 from this error alone. Per section 4 it is corrected by this restatement. It is not carried as a standing offset, and it is not absorbed into the $1.00 tolerance.",
         "not_edited": "The entries that keep 89,999.99 for the old account stand: operational_events.2026-11[paper_account_configuration_aligned_2026_11_02], [barrier_probe_clears_against_live_venue] and [paper_epoch_closure_and_broker_paper_cutover]. So does operational_events.2026-12[venue_path_handover_2026_12_06], which records the figure as registered at the handover. This entry restates only the new account's figure.",
         "config": "config/settings.json still reads 89999.99 at reconciliation.unallocated_cash_usd.broker_paper, and level 2 reads it from there. That value changes in a code lane, not this docs lane. Until it changes, the reconciliation rows' unallocated_cash stays 89999.99, and their cash delta includes the +$0.010 this entry restates."
+      },
+      {
+        "id": "staleness_check_top_ten_fixed",
+        "date": "2026-12-11",
+        "type": "registration",
+        "scope": "the ten most-traded universe names of the daily staleness check's escalation rule (h_res_53_rulings_2026-12-10.md section 1.2 item 2)",
+        "authority": "h_res_57_rulings_2026-12-11.md (sha256 2cbad8eab37fbfcd6782d071e3ea9b7a3b037e4b56e9d68c0ffb9ff8f612bb3c, 6,934 B) section 2(a). Hub H-OPS-106.",
+        "list": [
+          "NVDA",
+          "AMD",
+          "AAPL",
+          "MSFT",
+          "TSLA",
+          "AMZN",
+          "GOOGL",
+          "META",
+          "AVGO",
+          "INTC"
+        ],
+        "frozen": "Fixed through Phase B. It is computed once and not recomputed. The universe itself changes only by a documented decision.",
+        "computation": {
+          "universe": "config/universe.json version v2, 79 symbols (blob e4fe86da405195557f39bf7c38efa5c4bed5df2c, unchanged since c425e1d33 on 2026-04-14)",
+          "window": "the 20 NYSE sessions from 2026-11-02 to 2026-11-30, taken as the dates on which SPY has a daily bar (2026-11-26 closed). Every symbol has a bar on every session.",
+          "measure": "median over the window of each session's dollar volume = unadjusted daily Close x Volume",
+          "source": "yfinance download, interval=1d, auto_adjust=False, read 2026-12-11",
+          "script": "top_ten_dollar_volume.py (Operations, read-only)",
+          "medians_usd": {
+            "NVDA": 55160998069,
+            "AMD": 22630490922,
+            "AAPL": 16201232273,
+            "MSFT": 14333572265,
+            "TSLA": 12120245895,
+            "AMZN": 11448482848,
+            "GOOGL": 10433727510,
+            "META": 9652478218,
+            "AVGO": 9485073490,
+            "INTC": 7467069736
+          },
+          "eleventh": "LLY, 4321253064: the tenth name's median is 1.73 times the eleventh's, so a revision of the source's figures would not change the list."
+        },
+        "use": "From the first daily report after this entry reaches main, a prior-bar price on one of these ten, more than 5 minutes into a bar, is reported to the hub. Until then the report says its list is per session."
       }
     ]
   }
