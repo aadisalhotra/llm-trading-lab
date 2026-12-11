@@ -40,111 +40,30 @@
     ]
   },
   "daily": {
-    "date": "2026-12-10",
-    "sent_count": 10,
+    "date": "2026-12-11",
+    "sent_count": 1,
     "dedup_keys": [
-      "macro_event:Geopolitical shock",
-      "oversized:gemini:CSCO:2026-12-10T18:04:12.807956",
-      "negative:claude",
-      "negative:gemini",
-      "negative:claude_opus",
-      "negative:cb_opus",
-      "negative:cb_astra",
-      "negative:cb_grok",
-      "negative:cb_argon",
-      "news:DIS:b3641981fd"
+      "macro_event:Geopolitical shock"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
         "kind": "macro_event",
         "severity": "CRITICAL",
         "title": "Major Market Event Detected",
-        "timestamp": "2026-12-10T14:33:20.631621+00:00",
+        "timestamp": "2026-12-11T14:32:48.593087+00:00",
         "trigger": {
-          "headline": "Japan deepens Middle East oil ties despite Iran war risks - Reuters",
+          "headline": "Oil falls over 5% after US House vote to curb Iran war, Netanyahu ouster - Reuters",
           "source": "Reuters",
-          "headline_time": "2026-12-10T09:57:27+00:00",
+          "headline_time": "2026-12-11T12:39:56+00:00",
           "category": "Geopolitical shock",
           "matched_term": "war",
-          "score": 0.8429
+          "score": -0.8402
         },
         "disposition": "sent",
-        "dispatch_id": "a65e64f2dc10"
-      },
-      {
-        "kind": "oversized_trade",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro: 15.4% order in CSCO",
-        "timestamp": "2026-12-10T22:08:19.663731+00:00",
-        "disposition": "sent",
-        "dispatch_id": "f74d6002eedc"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Claude Sonnet 4.6 went negative",
-        "timestamp": "2026-12-10T22:08:19.708605+00:00",
-        "disposition": "sent",
-        "dispatch_id": "8c6aeb9ab335"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Gemini 3.1 Pro went negative",
-        "timestamp": "2026-12-10T22:08:19.710198+00:00",
-        "disposition": "sent",
-        "dispatch_id": "c15fb8189ca7"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Claude Opus 4.6 went negative",
-        "timestamp": "2026-12-10T22:08:19.711593+00:00",
-        "disposition": "sent",
-        "dispatch_id": "2488c7f9868e"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Claude Opus 5.5 went negative",
-        "timestamp": "2026-12-10T22:08:19.713413+00:00",
-        "disposition": "sent",
-        "dispatch_id": "13b70f61c665"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "GPT-6 Astra went negative",
-        "timestamp": "2026-12-10T22:08:19.716555+00:00",
-        "disposition": "sent",
-        "dispatch_id": "cd6ad2a29319"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Grok 4.7 went negative",
-        "timestamp": "2026-12-10T22:08:19.718975+00:00",
-        "disposition": "sent",
-        "dispatch_id": "27a61e095307"
-      },
-      {
-        "kind": "negative_return",
-        "severity": "WARN",
-        "title": "Gemini 4 Argon went negative",
-        "timestamp": "2026-12-10T22:08:19.725354+00:00",
-        "disposition": "sent",
-        "dispatch_id": "cd908f866f86"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on DIS (held by 9)",
-        "timestamp": "2026-12-10T22:08:19.825179+00:00",
-        "disposition": "sent",
-        "dispatch_id": "83516be3aa94"
+        "dispatch_id": "6c86a04594cb"
       }
     ]
   },
