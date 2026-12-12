@@ -434,6 +434,21 @@ def test_a_range_naming_another_field_is_not_a_rejection():
     assert tp.call_outcome({**rec, "error_message": "must be <= 2"})["class"] == "rejected"
 
 
+def test_a_short_field_name_inside_another_word_does_not_count():
+    # H-OPS-116: whole-token matching. "n" and "seed" occur inside "must",
+    # "between" and "exceeded" only; the range is temperature's.
+    rec = {"http_status": 400, "numeric_fields": ["n", "seed", "top_k", "temperature"],
+           "error_message": "Value must be between 0 and 2; limit exceeded"}
+    o = tp.call_outcome(rec)
+    assert o["class"] == "rejected" and "no other field" in o["basis"]
+    # named as a token, the field takes the range
+    assert tp.call_outcome({**rec, "error_message": "n must be between 1 and 8"})["class"] == "failed"
+    assert tp.call_outcome({**rec, "error_message": "top_k: must be <= 40"})["class"] == "failed"
+    # "_" is part of a name: max_tokens does not name "tokens"
+    assert not tp.names_field("tokens", "max_tokens must be <= 4096")
+    assert tp.names_field("max_tokens", "Max_Tokens must be <= 4096")
+
+
 def test_no_http_response_is_a_failed_call():
     o = tp.call_outcome({"adapter": {"ok": False, "error": "Read timed out"}})
     assert o["class"] == "failed" and "no HTTP response" in o["basis"]
@@ -484,9 +499,14 @@ def test_the_capture_records_each_bodys_system_message(refs):
     assert ref(refs, "gemini-4-argon")[0]["system_message"] == "none"
     assert tp.cmd_summarize(refs) == tp.EXIT_OK
     facts = json.loads((refs / "summary.json").read_text(encoding="utf-8"))["references"]
-    assert facts["grok-4.7"] == {"key_headers": ["authorization"],
-                                 "system_message": "empty system message"}
-    assert facts["gemini-4-argon"] == {"key_headers": ["x-goog-api-key"], "system_message": "none"}
+    assert {k: facts["grok-4.7"][k] for k in ("key_headers", "system_message")} == \
+        {"key_headers": ["authorization"], "system_message": "empty system message"}
+    assert {k: facts["gemini-4-argon"][k] for k in ("key_headers", "system_message")} == \
+        {"key_headers": ["x-goog-api-key"], "system_message": "none"}
+    for arm, f in facts.items():                      # H-OPS-116: listed per arm
+        _, body = ref(refs, arm)
+        assert f["numeric_fields"] == tp.numeric_fields(body)
+        assert "temperature" not in f["numeric_fields"]
 
 
 # ---------------------------------------------------------------- the guards

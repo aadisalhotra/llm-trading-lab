@@ -904,6 +904,13 @@ def numeric_fields(body: bytes) -> list[str]:
     return sorted(set(found))
 
 
+def names_field(field: str, text: str) -> bool:
+    """Whether `text` names `field` as a whole token (hub H-OPS-116): letters,
+    digits and _ count as part of a name, so "n" or "seed" inside another word
+    is not a mention, and "max_tokens" does not name "tokens"."""
+    return re.search(r"(?i)(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" % re.escape(field), text) is not None
+
+
 def call_outcome(rec: dict[str, Any]) -> dict[str, Any]:
     """One call's class under H-RES-60 section 1 item 6: "ok" (2xx),
     "rejected" (400 or 422 whose error body names the temperature parameter or
@@ -929,7 +936,7 @@ def call_outcome(rec: dict[str, Any]) -> dict[str, Any]:
         # request differs from production by the temperature field alone, but
         # a range naming another field is that field's.
         others = [f for f in rec.get("numeric_fields") or []
-                  if f.lower() != "temperature" and f.lower() in text.lower()]
+                  if f.lower() != "temperature" and names_field(f, text)]
         if m and not others:
             return {"class": "rejected",
                     "basis": f"HTTP {status}; the error body names a range and no other field",
@@ -1147,16 +1154,21 @@ def summarize_simple(phase: str, out: Path) -> list[dict[str, Any]]:
 
 
 def reference_facts(out: Path) -> dict[str, Any]:
-    """Per arm, from the references: how the key travels (H-OPS-113 item 1)
-    and what the body carries as its system message (H-RES-60 section 1 item 3)."""
+    """Per arm, from the references: how the key travels (H-OPS-113 item 1),
+    what the body carries as its system message (H-RES-60 section 1 item 3),
+    and its numeric fields (H-OPS-116)."""
     d = out / "references"
     facts = {}
     for p in sorted(d.glob("*.json")) if d.exists() else []:
         if p.name == "inputs.json":
             continue
         r = json.loads(p.read_text(encoding="utf-8"))
+        body = d / f"{r['arm']}.body.bin"
         facts[r["arm"]] = {"key_headers": r.get("key_headers"),
-                           "system_message": r.get("system_message")}
+                           "system_message": r.get("system_message"),
+                           # the fields an error's range could belong to (item 6's guard)
+                           "numeric_fields": numeric_fields(body.read_bytes())
+                           if body.exists() else None}
     return facts
 
 
