@@ -22,8 +22,13 @@ Sources, all read by code:
   ledger operational_events.2026-12[venue_path_handover_2026_12_06]
       the venue epoch's final session, the fresh books' first session, each
       book's mode after it (verify_after.epochs) and the venue books;
-  ledger spy_benchmark_anchor and operational_events.2026-12[spy_epoch_anchors_2026_12_11]
-      the SPY anchor of each epoch start;
+  operational_events.2026-12[spy_epoch_anchors_2026_12_11]
+      the SPY anchor of the 2026-11-06 and 2026-12-07 epochs;
+  the committed record (git history) for the 2026-04-09 epochs: each book's
+      anchor is the benchmark_value of the first production tick carrying that
+      book's decision row (h_res_57_rulings_2026-12-11.md section 1;
+      h_res_61_monthly_builder_rulings_2026-12-12.md sections 1 and 6). The
+      ledger's spy_benchmark_anchor (680.40, withdrawn) is never used here;
   config/settings.json experiment_start_date and starting_capital.
 Each epoch is cross-checked against the book's archived or current state file
 (inception_date, inception_value, inception_epoch); a mismatch raises.
@@ -35,7 +40,9 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -242,11 +249,11 @@ def month_epochs(ledger: dict[str, Any], settings: dict[str, Any], books: list[s
 
 
 def spy_anchors(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """The SPY anchor of each epoch start, from the ledger: the launch anchor
-    (spy_benchmark_anchor) and the per-epoch anchors entry."""
-    out = {ledger["spy_benchmark_anchor"]["date"]: {
-        "benchmark_value": float(ledger["spy_benchmark_anchor"]["benchmark_value"]),
-        "source": "ledger:spy_benchmark_anchor"}}
+    """The SPY anchor of each later epoch start, from the ledger's per-epoch
+    anchors entry (2026-11-06, 2026-12-07). The 2026-04-09 anchors are per book
+    and read from the record (first_tick_anchor); the ledger's withdrawn
+    spy_benchmark_anchor is not an anchor here."""
+    out: dict[str, dict[str, Any]] = {}
     entry = _event(ledger, "2026-12", "spy_epoch_anchors_2026_12_11")
     for name, v in entry.items():
         m = re.search(r"_(\d{4})_(\d{2})_(\d{2})$", name)
@@ -255,3 +262,167 @@ def spy_anchors(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 "benchmark_value": float(v["benchmark_value"]),
                 "source": f"ledger:operational_events.2026-12[spy_epoch_anchors_2026_12_11].{name}"}
     return out
+
+
+# ------------------------------------------------------------- per-book anchors
+# h_res_57_rulings_2026-12-11.md section 1 and h_res_61 sections 1 and 6: on
+# 2026-04-09 "admitted" means a scheduled production tick that committed decision
+# rows, and each book's anchor is the benchmark_value of the first such tick
+# carrying that book's decision row. A production tick is a commit by the tick
+# bot whose subject is "intraday tick <UTC>"; a local or manual run never is.
+PRODUCTION_TICK_AUTHOR = "llm-trading-lab-bot"
+PRODUCTION_TICK_SUBJECT = "intraday tick "
+
+# A book whose anchor waits on a Research answer: the value is read by code but
+# never used, and any build that needs it stops (hub H-OPS-113: the Sonnet book's
+# value stays a failing placeholder check until Research answers H-RES-59).
+PENDING_ANCHORS: dict[tuple[str, str], str] = {
+    ("claude", "2026-04-09"): "H-RES-59 (the Sonnet book's 2026-04-09 anchor)",
+}
+
+
+class AnchorPending(RuntimeError):
+    """A book's SPY anchor awaits a Research ruling; nothing is built on it."""
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True,
+                          encoding="utf-8").stdout
+
+
+def _added_rows(sha: str, path: str) -> list[dict[str, Any]]:
+    """The JSON rows commit `sha` added to `path`."""
+    out = []
+    for line in _git("show", "--format=", sha, "--", path).splitlines():
+        if line.startswith("+{"):
+            out.append(json.loads(line[1:].rstrip("\r")))
+    return out
+
+
+@lru_cache(maxsize=None)
+def first_tick_anchor(book: str, start: str) -> dict[str, Any]:
+    """The SPY benchmark_value of the first production tick that carries a
+    decision row for `book` dated `start`, read from the committed history."""
+    if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+        raise RuntimeError("first_tick_anchor needs the full git history (a shallow clone "
+                           "cannot show which tick first carried a book's row)")
+    trades = f"data/trades/{book}_{start[:7]}.jsonl"
+    intraday = f"data/intraday/{book}_{start}.jsonl"
+    log = _git("log", "--reverse", "--format=%H%x09%an%x09%s", "--", trades)
+    for line in log.splitlines():
+        sha, author, subject = line.split("\t", 2)
+        if author != PRODUCTION_TICK_AUTHOR or not subject.startswith(PRODUCTION_TICK_SUBJECT):
+            continue
+        if not any(r.get("date") == start for r in _added_rows(sha, trades)):
+            continue
+        values = {r["benchmark_value"] for r in _added_rows(sha, intraday)
+                  if r.get("benchmark_value") is not None}
+        if len(values) != 1:
+            raise ValueError(f"{book}: tick {sha[:9]} adds {len(values)} SPY values to {intraday}")
+        tick_utc = subject[len(PRODUCTION_TICK_SUBJECT):].strip()
+        return {"benchmark_value": float(values.pop()), "tick_commit": sha, "tick_utc": tick_utc,
+                "source": (f"first production tick carrying {book}'s decision row: "
+                           f"{sha[:9]} ({subject}), {intraday}")}
+    raise ValueError(f"{book}: no production tick carries a decision row dated {start}")
+
+
+def launch_anchor(book: str, start: str) -> dict[str, Any]:
+    """A book's anchor on the experiment's start, read from the record; a
+    pending one stops whatever needs it."""
+    pending = PENDING_ANCHORS.get((book, start))
+    if pending:
+        raise AnchorPending(f"{book}: the SPY anchor of its epoch from {start} awaits "
+                            f"{pending}; nothing is built on it until Research answers")
+    return first_tick_anchor(book, start)
+
+
+def book_anchor(ep: Epoch, ledger_anchors: dict[str, dict[str, Any]],
+                experiment_start: str) -> dict[str, Any]:
+    """The SPY anchor of one (book, epoch): per book on the experiment's start
+    (read from the record), the epoch's ledgered anchor otherwise."""
+    if ep.start == experiment_start:
+        return launch_anchor(ep.book, ep.start)
+    if ep.start not in ledger_anchors:
+        raise KeyError(f"no ledgered SPY anchor for epochs from {ep.start}")
+    return {**ledger_anchors[ep.start], "tick_commit": None, "tick_utc": None}
+
+
+# ------------------------------------------------------------- regime facts
+# h_res_61 section 3: facts about the model or the configuration are not book
+# statuses. They apply by date to whichever book the model drove, across epoch
+# boundaries. Each is read from its ledger entry (or committed annotation) by
+# code; a fact applies to a row when its dates meet the row's span.
+CLIENT_TIMEOUTS = ROOT / "data" / "annotations" / "client_timeouts_retro_2026-11-19.jsonl"
+_SDK_RETRY_PROVIDERS = ("anthropic", "openai")      # the ledger's "SDK default of 2"
+_ANTHROPIC_RELEASE = re.compile(
+    r"anthropic (\S+), published on PyPI (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}Z)\. It changed "
+    r"the API version the SDK sends from (\S+) to (\S+?),")
+
+
+def _meets(lo: str, hi: str, start: str | None, until: str | None) -> bool:
+    """A regime in force from `start` (inclusive) until `until` (exclusive)
+    meets the dates [lo, hi]."""
+    return (start is None or start <= hi) and (until is None or until > lo)
+
+
+def regime_facts(ledger: dict[str, Any], settings: dict[str, Any], book: str,
+                 lo: str, hi: str) -> list[dict[str, Any]]:
+    """The model and configuration facts in force for `book` on any date in
+    [lo, hi], each with its dates and source."""
+    provider = settings["models"][book]["provider"]
+    facts: list[dict[str, Any]] = []
+
+    splice = ledger["integrity_events"]["deepseek_identity_splice"]
+    if provider == "deepseek":
+        first = min(t["date"] for t in splice["transitions"])
+        if _meets(lo, hi, first, None):
+            facts.append({
+                "id": "deepseek_identity_splice", "kind": "model identity",
+                "in_force_from": first, "in_force_until": None,
+                "statement": f"alias {splice['alias']}: " + "; ".join(
+                    f"{t['date']} -> {t['to']}" for t in splice["transitions"]),
+                "source": "ledger integrity_events.deepseek_identity_splice"})
+
+    if provider == "anthropic":
+        ev = _event(ledger, "2026-12", "production_dependency_lock_majors_crossed")
+        m = _ANTHROPIC_RELEASE.search(ev["omitted_release"])
+        if not m:
+            raise ValueError("ledger production_dependency_lock_majors_crossed: the anthropic "
+                             "API-version change could not be read")
+        version, day, clock, old, new = m.groups()
+        src = ("ledger operational_events.2026-12[production_dependency_lock_majors_crossed]"
+               ".omitted_release")
+        for frm, to, api in ((None, day, old), (day, None, new)):
+            if _meets(lo, hi, frm, to):
+                facts.append({
+                    "id": "anthropic_api_version", "kind": "configuration",
+                    "in_force_from": frm, "in_force_until": to, "value": api,
+                    "statement": (f"Anthropic API version {api}" + (
+                        f"; from the first production install after anthropic {version} "
+                        f"({day} {clock})" if frm else f"; until anthropic {version} ({day} {clock})")),
+                    "source": src})
+
+    rb = ledger["regime_boundaries"]["sdk_automatic_retries_off_2026_12_01"]
+    src = "ledger regime_boundaries.sdk_automatic_retries_off_2026_12_01"
+    if provider in _SDK_RETRY_PROVIDERS and _meets(lo, hi, None, rb["date"]):
+        facts.append({"id": "sdk_automatic_retries", "kind": "configuration",
+                      "in_force_from": None, "in_force_until": rb["date"], "value": "sdk_default",
+                      "statement": "SDK default automatic retries (up to 3 requests on a "
+                                   "connection error or 5xx)", "source": src})
+    if _meets(lo, hi, rb["date"], None):
+        facts.append({"id": "sdk_automatic_retries", "kind": "configuration",
+                      "in_force_from": rb["date"], "in_force_until": None, "value": "off",
+                      "statement": rb["change"], "source": src})
+
+    if CLIENT_TIMEOUTS.exists():
+        for line in CLIENT_TIMEOUTS.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            a = json.loads(line)
+            if a.get("model_key") == book and lo <= a.get("date", "") <= hi:
+                facts.append({"id": "client_timeout", "kind": "configuration (event)",
+                              "date": a["date"],
+                              "value": a.get("client_timeout_ceiling_seconds"),
+                              "statement": a.get("corrected_attribution"),
+                              "source": "data/annotations/client_timeouts_retro_2026-11-19.jsonl"})
+    return facts

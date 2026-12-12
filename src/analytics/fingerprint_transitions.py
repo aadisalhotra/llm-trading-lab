@@ -101,17 +101,27 @@ def month_summary(model_keys: Iterable[str], win_start: str, win_end: str) -> di
     """The monthly data-integrity count: per arm, identifier and leg, the
     transitions whose first row falls in [win_start, win_end]. The previous
     month's rows seed the comparison, so a change across the month boundary is
-    counted in the month it appears."""
+    counted in the month it appears.
+
+    An epoch key (book@start..end) counts over the epoch's dates inside the
+    month, but its comparison is seeded from the book's rows before the epoch:
+    fingerprints are a fact about the model, which applies by date across an
+    epoch boundary (h_res_61_monthly_builder_rulings_2026-12-12.md section 3).
+    A plain book key reads exactly as before."""
+    from .epoch_keys import book_of, parse_epoch_key
     tag = win_start[:7]
     per_arm: dict[str, Any] = {}
     for mk in model_keys:
-        rows = load_rows(mk, (_prev_month(tag), tag))
-        trans = [t for t in transitions(mk, rows)
-                 if win_start <= (t["first_row"] or "")[:10] <= win_end]
+        ek = parse_epoch_key(mk)
+        lo = win_start if ek is None else max(win_start, ek.start)
+        hi = win_end if ek is None or ek.end is None else min(win_end, ek.end)
+        rows = load_rows(book_of(mk), (_prev_month(tag), tag))
+        trans = [t for t in transitions(book_of(mk), rows)
+                 if lo <= (t["first_row"] or "")[:10] <= hi]
         groups: dict[str, Any] = {}
         for r in rows:
             d = (r.get("timestamp") or "")[:10]
-            if not (win_start <= d <= win_end):
+            if not (lo <= d <= hi):
                 continue
             for leg, field in LEGS.items():
                 if r.get(field):

@@ -99,5 +99,5 @@ def test_wiring():
     pipe = (ROOT / "src" / "pipeline.py").read_text(encoding="utf-8")
     assert "record_fingerprint_transitions(executor.cycle_id" in pipe
     build = (ROOT / "scripts" / "build_monthly_data_layer.py").read_text(encoding="utf-8")
-    i = build.index('if month_tag >= "2026-11":')
+    i = build.index('if month_tag >= EPOCH_RULE_FROM:')     # every epoch layer (h_res_61 s4)
     assert 'out["fingerprint_transitions"] = month_summary(' in build[i:i + 200]

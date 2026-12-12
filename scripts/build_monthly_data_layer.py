@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -99,7 +100,10 @@ from scripts.monthly_epochs import (  # noqa: E402
     GROUP_PILOT,
     LABEL_SOURCE,
     LABELS,
+    book_anchor,
+    launch_anchor,
     month_epochs,
+    regime_facts,
     spy_anchors,
 )
 from src.reports.cash_defect_flag import window_flags  # noqa: E402
@@ -120,16 +124,19 @@ EQUITY_CURVE_CAPTION = (
     "excluded as non-estimable; see Data Integrity."
 )
 
-# The first month built under the epoch rule (H-OPS-100; epoch_label_wording
-# section 3): the first month that holds an epoch boundary (the 2026-11-06
-# cutover). Every earlier month is built exactly as before.
-EPOCH_RULE_FROM = "2026-11"
+# The first month built under the epoch rule: the first month without a
+# published layer. h_res_61_monthly_builder_rulings_2026-12-12.md section 4: a
+# layer built from now on is built by the current builder under every ruling in
+# force, so August to October take the epoch rule too; there is no old-rule path
+# for an unbuilt month. The months before it (May to July) are published and are
+# not rebuilt; the legacy path remains only so their reproduce gates can run.
+EPOCH_RULE_FROM = "2026-08"
+# h_res_61 section 7, verbatim.
 EPOCH_EQUITY_CURVE_CAPTION = (
-    "Each curve is indexed to 100 at its own epoch's inception value, at the epoch's "
-    "first admitted tick; no curve crosses an epoch boundary. Each SPY line is indexed "
-    "the same way from its epoch's anchored price. Points are the month's closes "
-    "inside each epoch."
+    "Each curve is indexed to 100 at its book's inception value in that epoch, at the "
+    "book's first admitted tick. No curve crosses an epoch boundary."
 )
+H_RES_61 = "docs/ops/research_rulings/h_res_61_monthly_builder_rulings_2026-12-12.md"
 
 # Phase-A persistent integrity ledger (the carried facts that do not recompute
 # monthly). The builder reads this and combines it with the month's decision logs
@@ -990,7 +997,7 @@ def _data_integrity(model_keys, win_start, win_end, settings, ledger):
 
     for key in model_keys:
         # An epoch key reads its book's file, inside the epoch only (identity
-        # for a plain book key: every month before November 2026).
+        # for a plain book key: every published month, May to July 2026).
         fp = TRADES_DIR / f"{book_of(key)}_{month_tag}.jsonl"
         floor = public_date_floor(book_of(key), settings)   # shakedown rows are not published
         n = succ = fail = 0
@@ -1239,9 +1246,10 @@ def _data_integrity(model_keys, win_start, win_end, settings, ledger):
             }
         }
     # Fingerprint transitions per arm (fingerprint_rotation_ruling_2026-11-22
-    # section 3.3; hub H-OPS-19). From November 2026 only, so every committed
-    # earlier layer rebuilds byte-identical.
-    if month_tag >= "2026-11":
+    # section 3.3; hub H-OPS-19). In every layer built under the epoch rule
+    # (h_res_61 section 4: every ruling in force); the published May to July
+    # layers predate it and rebuild byte-identical.
+    if month_tag >= EPOCH_RULE_FROM:
         from src.analytics.fingerprint_transitions import month_summary
         out["fingerprint_transitions"] = month_summary(model_keys, win_start, win_end)
     return out
@@ -1260,7 +1268,7 @@ def _pinned_snapshots(model_keys, win_start, win_end, settings):
     out = {}
     for key in model_keys:
         # An epoch key reads its book's file, inside the epoch only (identity
-        # for a plain book key: every month before November 2026).
+        # for a plain book key: every published month, May to July 2026).
         fp = TRADES_DIR / f"{book_of(key)}_{month_tag}.jsonl"
         floor = public_date_floor(book_of(key), settings)   # shakedown rows are not published
         seen = OrderedDict()  # snapshot id -> [first_date, last_date, count]
@@ -1321,7 +1329,8 @@ def _decision_completeness(layer):
     return out
 
 
-def _evaluate_gates(model_keys, decision_completeness, clean_results, ledger, carry=None):
+def _evaluate_gates(model_keys, decision_completeness, clean_results, ledger, carry=None,
+                    identity=None):
     """Apply the three-gate inclusion framework per model and derive the full
     data-confidence taxonomy.
 
@@ -1341,11 +1350,14 @@ def _evaluate_gates(model_keys, decision_completeness, clean_results, ledger, ca
         # or in an epoch layer the book for its pilot-start epoch, else None
         # (no carried status, and the clean window does not apply).
         held = mk if carry is None else carry(mk)
+        # The identity gate reads a model fact, applied by date (identity), not
+        # the book status carried within its epoch (carry).
+        model_held = mk if identity is None else identity(mk)
         comp = decision_completeness.get(mk)
         gate_completeness = comp is not None and comp >= comp_min
         gate_book = held not in book_fail
-        gate_identity = held not in identity_fail
-        model_spliced = held in identity_fail
+        gate_identity = model_held not in identity_fail
+        model_spliced = model_held in identity_fail
         all_pass = gate_completeness and gate_book and gate_identity
 
         # ---- clean-window figure from the committed de-fab overhang correction ----
@@ -2182,10 +2194,11 @@ def _derive_regime_label(month: str, win_start: str, records_by_model: dict,
 # ==========================================================================
 
 # ==========================================================================
-# Epoch layers (from November 2026): Reports' spec in hub H-OPS-100, with
-# epoch_label_wording_2026-12-10.md section 3 and its amendment of the same date.
+# Epoch layers (from August 2026): Reports' spec in hub H-OPS-100, with
+# epoch_label_wording_2026-12-10.md section 3 and its amendment of the same date,
+# and h_res_61_monthly_builder_rulings_2026-12-12.md.
 #
-# From the first month that holds an epoch boundary, the layer's rows are no
+# From the first unpublished month (h_res_61 section 4), the layer's rows are no
 # longer books but (book, epoch) pairs. Each row is keyed by its epoch key
 # (src/analytics/epoch_keys.py, e.g. "claude@2026-11-06..2026-12-04"), and the
 # shared readers return only that epoch's records and closes, so every figure
@@ -2193,8 +2206,8 @@ def _derive_regime_label(month: str, win_start: str, records_by_model: dict,
 # starts at the epoch's inception and stops at its end. Returns are measured
 # from the epoch's own inception value at its anchored first admitted tick;
 # curves are indexed to 100 there; ranks are within one rank group; every row
-# carries its ruled label. Months before November 2026 are built exactly as
-# before: May to July reproduce byte for byte.
+# carries its ruled label. The published months (May to July) are built exactly
+# as before, for their reproduce gates only: May to July reproduce byte for byte.
 # ==========================================================================
 
 def _epoch_block(ep, anchor):
@@ -2209,8 +2222,28 @@ def _epoch_block(ep, anchor):
         "rank_group": ep.rank_group,
         "spy_anchor": None if anchor is None else {
             "date": ep.start, "benchmark_value": _f(anchor["benchmark_value"]),
+            "tick_utc": anchor.get("tick_utc"), "tick_commit": anchor.get("tick_commit"),
             "source": anchor["source"]},
     }
+
+
+def _table_key(ep):
+    """One table per role and epoch (h_res_61 section 6)."""
+    return (ep.group, ep.start, ep.end)
+
+
+def _table_anchor(eps, anchors):
+    """The table's SPY anchor: the epoch's earliest admitted tick across its
+    books, and the books that started later (h_res_57 section 1 item 4)."""
+    rows = sorted(((anchors[ep.key].get("tick_utc") or "", ep.book, anchors[ep.key])
+                   for ep in eps))
+    first = rows[0][2]
+    later = [{"book": b, "tick_utc": a.get("tick_utc"), "tick_commit": a.get("tick_commit"),
+              "benchmark_value": _f(a["benchmark_value"])}
+             for t, b, a in rows if t and t != rows[0][0]]
+    if not later and len({a["benchmark_value"] for _, _, a in rows}) != 1:
+        raise ValueError("books of one table share a first tick but not an anchor value")
+    return first, later
 
 
 def _epoch_path(series, base_value, base_date, win_start, win_end):
@@ -2223,14 +2256,31 @@ def _epoch_path(series, base_value, base_date, win_start, win_end):
     return base_date, base_value, inwin
 
 
+def _spy_epoch(spy_series, ep, value, win_start, win_end):
+    """SPY over one epoch, bought at `value` (an anchor) and held: (base, the
+    month's points, cumulative to the month's last close, the month's return)."""
+    spy_in = [(d, v) for d, v in spy_series if ep.start <= d <= win_end
+              and (ep.end is None or d <= ep.end)]
+    _bd, base, win = _epoch_path(spy_in, value, ep.start, win_start, win_end)
+    cum = _f(win[-1][1] / value - 1.0) if win else None
+    month = _f(win[-1][1] / base - 1.0) if base and win else None
+    return base, win, cum, month
+
+
 def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_end, risk_free_rate):
     """Per (book, epoch) row: performance, curves, underwater, leaderboard,
-    and one SPY row per (group, epoch). Every figure stays inside its epoch."""
+    one SPY row per (group, epoch) table, and the tables. Every figure stays
+    inside its epoch; each book's SPY and alpha use its own anchor, and the
+    table's SPY row sits at the epoch's earliest admitted tick (h_res_61
+    sections 1, 2 and 6)."""
     perf, equity_series, underwater_series, rows = {}, {}, {}, []
-    spy_rows, spy_perf = [], {}
+    spy_rows = []
+    by_table = defaultdict(list)
+    for key, ep in epochs.items():
+        by_table[_table_key(ep)].append(ep)
     for key, ep in epochs.items():
         series = _eod_series(key, cap=win_end)
-        anchor = anchors.get(ep.start)
+        anchor = anchors[key]
         base_date, base, inwin = _epoch_path(series, ep.capital, ep.start, win_start, win_end)
         if not inwin:
             perf[key] = None
@@ -2240,14 +2290,9 @@ def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_en
         monthly_return = _f(path[-1] / base - 1.0)
         cumulative = _f(inwin[-1][1] / ep.capital - 1.0)
 
-        # SPY over the same epoch: bought at the epoch's anchor and held.
-        spy_in = [(d, v) for d, v in spy_series if ep.start <= d <= win_end
-                  and (ep.end is None or d <= ep.end)]
-        spy_base_date, spy_base, spy_win = _epoch_path(
-            spy_in, anchor["benchmark_value"] if anchor else None, ep.start, win_start, win_end)
-        spy_cum = (_f(spy_win[-1][1] / anchor["benchmark_value"] - 1.0)
-                   if anchor and spy_win else None)
-        spy_month = _f(spy_win[-1][1] / spy_base - 1.0) if spy_base and spy_win else None
+        # SPY over the same epoch: bought at this book's own anchor and held.
+        _sb, _sw, spy_cum, spy_month = _spy_epoch(spy_series, ep, anchor["benchmark_value"],
+                                                   win_start, win_end)
 
         perf[key] = {
             "monthly_return": monthly_return,
@@ -2287,25 +2332,54 @@ def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_en
             "spy_epoch": {"monthly_return": spy_month, "cumulative_return_epoch": spy_cum},
         })
 
-        spy_key = f"spy_benchmark|{ep.group}|{ep.start}"
-        if spy_key not in spy_perf and anchor and spy_win:
-            spy_perf[spy_key] = True
+    # One SPY row per table, at the epoch's earliest admitted tick.
+    tables = []
+    for tk, eps in by_table.items():
+        ep0 = min(eps, key=lambda e: e.book)
+        first, later = _table_anchor(eps, anchors)
+        _sb, spy_win, spy_cum, spy_month = _spy_epoch(spy_series, ep0, first["benchmark_value"],
+                                                       win_start, win_end)
+        members = [r for r in rows if _table_key(epochs[r["model"]]) == tk]
+        spy_key = f"spy_benchmark|{ep0.group}|{ep0.start}"
+        if members and spy_win:
             spy_rows.append({
-                "model": spy_key, "book": "spy_benchmark", "label": ep.label, "group": ep.group,
-                "epoch": _epoch_block(ep, anchor), "rank_group": None, "rank": None,
+                "model": spy_key, "book": "spy_benchmark", "label": ep0.label, "group": ep0.group,
+                "epoch": _epoch_block(ep0, first), "rank_group": None, "rank": None,
                 "monthly_return": spy_month, "cumulative_return_epoch": spy_cum,
                 "spy_relative_alpha_epoch": 0.0,
                 "spy_epoch": {"monthly_return": spy_month, "cumulative_return_epoch": spy_cum},
             })
             spts = []
-            if ep.start >= win_start:
-                spts.append({"date": ep.start, "point": "inception",
-                             "benchmark_value": _f(anchor["benchmark_value"]),
+            if ep0.start >= win_start:
+                spts.append({"date": ep0.start, "point": "inception",
+                             "benchmark_value": _f(first["benchmark_value"]),
                              "indexed_return": 100.0})
             spts += [{"date": d, "benchmark_value": _f(v),
-                      "indexed_return": _f(v / anchor["benchmark_value"] * 100.0)}
+                      "indexed_return": _f(v / first["benchmark_value"] * 100.0)}
                      for d, v in spy_win]
             equity_series[spy_key] = spts
+        if not members:
+            continue
+        note = None
+        if later:
+            note = ("SPY in this table is anchored at the epoch's earliest admitted tick ("
+                    f"{first.get('tick_utc')}, {first['benchmark_value']:.2f}). Books that started "
+                    "later, each measured against SPY from its own first tick: " + "; ".join(
+                        f"{x['book']} ({x['tick_utc']}, {x['benchmark_value']:.2f})" for x in later)
+                    + ".")
+        tables.append({
+            "group": ep0.group, "epoch_start": ep0.start, "epoch_end": ep0.end,
+            "label": ep0.label, "rank_group": ep0.rank_group,
+            "ranked_by": "monthly_return" if ep0.rank_group else None,
+            "columns": ["monthly_return", "cumulative_return_epoch"],
+            "rows": None,                                   # filled after ranking
+            "spy_row": spy_key if spy_win else None,
+            "spy_anchor": {"tick_utc": first.get("tick_utc"), "tick_commit": first.get("tick_commit"),
+                           "benchmark_value": _f(first["benchmark_value"]),
+                           "source": first["source"]},
+            "books_started_later": later,
+            "note": note,
+        })
 
     # Ranks: within one rank group only, by the month's return inside the
     # epoch, never by a cumulative figure (H-OPS-100).
@@ -2325,7 +2399,11 @@ def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_en
         return (order[r["group"]], r["epoch"]["start"], r["book"] == "spy_benchmark",
                 r["rank"] if r["rank"] is not None else 10**6, r["model"])
     leaderboard = sorted(rows + spy_rows, key=_row_order)
-    return perf, equity_series, underwater_series, leaderboard
+    for t in tables:
+        t["rows"] = [r["model"] for r in leaderboard if r["book"] != "spy_benchmark"
+                     and r["group"] == t["group"] and r["epoch"]["start"] == t["epoch_start"]]
+    tables.sort(key=lambda t: (order[t["group"]], t["epoch_start"]))
+    return perf, equity_series, underwater_series, leaderboard, tables
 
 
 def _epoch_validate(layer):
@@ -2335,6 +2413,10 @@ def _epoch_validate(layer):
     issues = []
     ruled = set(LABELS.values())
     lb = layer.get("leaderboard", [])
+    rm = layer.get("report_meta") or {}
+    if rm.get("period") == _first_unpublished_month() and "published_figures_note" not in rm:
+        issues.append("the first newly built layer carries no published_figures_note "
+                      "(h_res_61 section 4)")
     for r in lb:
         mk = r.get("model")
         if r.get("label") not in ruled:
@@ -2374,6 +2456,31 @@ def _epoch_validate(layer):
     for prof in layer.get("profiles", []):
         if prof.get("label") != labelled.get(prof.get("model")):
             issues.append(f"profiles[{prof.get('model')}] unlabelled or label differs from its row")
+    # h_res_61 section 2: each ranked table shows the month's return and the
+    # epoch-to-date return, and says which column it is ranked by.
+    tables = layer.get("leaderboard_tables")
+    if not isinstance(tables, list) or not tables:
+        issues.append("leaderboard_tables missing")
+        tables = []
+    in_tables = set()
+    for t in tables:
+        name = f"{t.get('group')} from {t.get('epoch_start')}"
+        if t.get("columns") != ["monthly_return", "cumulative_return_epoch"]:
+            issues.append(f"table {name}: columns are not the month's and the epoch-to-date return")
+        if t.get("rank_group") is not None and t.get("ranked_by") != "monthly_return":
+            issues.append(f"table {name}: ranked table does not say it is ranked by monthly_return")
+        if t.get("rank_group") is None and t.get("ranked_by") is not None:
+            issues.append(f"table {name}: unranked table names a rank column")
+        for mk in t.get("rows") or []:
+            in_tables.add(mk)
+            r = next((x for x in lb if x.get("model") == mk), None)
+            if r is None or not {"monthly_return", "cumulative_return_epoch"} <= set(r):
+                issues.append(f"table {name}: row {mk} lacks a shown column")
+        if t.get("books_started_later") and not t.get("note"):
+            issues.append(f"table {name}: books started later but no note names them")
+    for r in lb:
+        if r.get("book") != "spy_benchmark" and r.get("model") not in in_tables:
+            issues.append(f"leaderboard[{r.get('model')}] is in no table")
     epochs = {r["model"]: r["epoch"] for r in lb}
     for name, chart in (("equity_curve", "series"), ("underwater", "series")):
         for mk, pts in ((layer.get("charts") or {}).get(name, {}).get(chart) or {}).items():
@@ -2409,23 +2516,28 @@ def _apply_epoch_report_meta(rm, epochs, anchors):
     anchor, and the method notes state the epoch rule."""
     dw = rm["data_window"]
     dw["inception_anchor"] = None
-    dw["epochs"] = [_epoch_block(ep, anchors.get(ep.start)) for ep in epochs.values()]
-    starts = {ep.start for ep in epochs.values()}
+    dw["epochs"] = [_epoch_block(ep, anchors[ep.key]) for ep in epochs.values()]
     sb = rm["spy_benchmark"]
     sb.update({
         "inception_anchor_date": None, "inception_value": None,
         "cumulative_return_since_inception": None,
-        "epoch_anchors": {d: {"benchmark_value": _f(a["benchmark_value"]), "source": a["source"]}
-                          for d, a in sorted(anchors.items()) if d in starts},
+        "book_anchors": {k: {"benchmark_value": _f(a["benchmark_value"]),
+                             "tick_utc": a.get("tick_utc"), "tick_commit": a.get("tick_commit"),
+                             "source": a["source"]}
+                         for k, a in sorted(anchors.items()) if k in epochs},
         "note": ("SPY EOD from the canonical series. monthly_return and month_end_value are the "
-                 "calendar month's; each epoch's SPY is bought at that epoch's anchored first "
-                 "admitted tick (epoch_anchors) and held, per leaderboard row."),
+                 "calendar month's. Each book's SPY is bought at its own anchor (book_anchors: "
+                 "the first admitted tick carrying the book's decision row on 2026-04-09, the "
+                 "epoch's ledgered anchor otherwise) and held; each table's SPY row sits at the "
+                 "epoch's earliest admitted tick (leaderboard_tables)."),
     })
     rm["methodology_notes"].update({
         "leaderboard_rank_basis": (
             "monthly_return descending within one rank group only (one role, one epoch, one "
-            "book size); never a cumulative figure. Unranked: the Exploratory arm and the "
-            "Pilot arms' epochs."),
+            "book size); never a cumulative figure. Each table shows monthly_return (the rank "
+            "column) and cumulative_return_epoch (epoch to date) and names its rank column "
+            "(leaderboard_tables[].ranked_by). Unranked: the Exploratory arm and the Pilot arms' "
+            "epochs."),
         "cumulative_return": (
             "cumulative_return_epoch: the month's last EOD value inside the epoch / the "
             "epoch's inception value - 1. Within one epoch; never ranked."),
@@ -2435,7 +2547,7 @@ def _apply_epoch_report_meta(rm, epochs, anchors):
             "the epoch starts in the month, otherwise the epoch's last close before the month."),
         "spy_relative_alpha": (
             "spy_relative_alpha_epoch: cumulative_return_epoch - SPY over the same epoch, SPY "
-            "bought at the epoch's anchored first admitted tick (ledger) and held."),
+            "bought at the book's own anchor (report_meta.spy_benchmark.book_anchors) and held."),
         "max_drawdown": ("performance[].max_drawdown: over the month inside the epoch, from the "
                          "return base; the underwater chart uses the running peak from the "
                          "epoch's inception value."),
@@ -2445,7 +2557,7 @@ def _apply_epoch_report_meta(rm, epochs, anchors):
         "sharpe": ("descriptive annualized Sharpe over the month's daily returns inside the "
                    "epoch; NOT the Deflated Sharpe."),
         "epoch_rule": (
-            "From the November 2026 layer, rows are (book, epoch) pairs keyed by epoch key "
+            "From the August 2026 layer, rows are (book, epoch) pairs keyed by epoch key "
             "(book@start..end). Every figure is computed inside one epoch from its own "
             "inception value; labels are Research's, verbatim "
             "(epoch_label_wording_2026-12-10.md and its amendment); roles are the builder's "
@@ -2472,6 +2584,101 @@ def _epoch_clean_results(epochs, ledger, settings, win_end, months_in_window, co
     return out
 
 
+def _published_layer_months() -> list[str]:
+    base = REPORTS_DIR / "monthly"
+    return sorted(p.name for p in base.iterdir() if (p / "data_layer.json").exists())
+
+
+def _first_unpublished_month() -> str:
+    return _next_month(max(_published_layer_months()))
+
+
+_NOTE_REL_TOL = 1e-12          # float noise is not a changed figure (hub ruling 2026-10-24)
+
+
+def _numeric_changes(pub, cur, path, out):
+    """Every numeric figure of the published layer whose current value differs
+    beyond float noise, and every list whose length differs. Text, keys present
+    on one side only and booleans are not figures."""
+    if path.startswith(".report_meta.provenance") or path in (
+            ".report_meta.generated_at_utc", ".report_meta.source_commit"):
+        return
+    if isinstance(pub, dict) and isinstance(cur, dict):
+        for k in pub:
+            if k in cur:
+                _numeric_changes(pub[k], cur[k], f"{path}.{k}", out)
+    elif isinstance(pub, list) and isinstance(cur, list):
+        if len(pub) != len(cur):
+            out.append({"path": path, "published": f"{len(pub)} items",
+                        "current": f"{len(cur)} items", "change": None})
+            return
+        for i, (a, b) in enumerate(zip(pub, cur)):
+            _numeric_changes(a, b, f"{path}[{i}]", out)
+    elif (isinstance(pub, (int, float)) and isinstance(cur, (int, float))
+          and not isinstance(pub, bool) and not isinstance(cur, bool)):
+        if pub != cur and not math.isclose(pub, cur, rel_tol=_NOTE_REL_TOL, abs_tol=0.0):
+            out.append({"path": path, "published": pub, "current": cur,
+                        "change": cur - pub})
+
+
+def _published_figures_note(ledger, settings) -> dict:
+    """h_res_61 section 4 (and h_res_57 section 1 consequence 3): the first
+    newly built layer carries a dated note listing the earlier published figures
+    the later rulings affect, with their sizes. Published layers are not rebuilt
+    or edited; this lists, per published month:
+
+      * anchor_withdrawal: the figures that used the withdrawn 680.40, recomputed
+        on each book's own anchor (SPY's since-inception return on the table's
+        earliest admitted tick);
+      * current_builder: every other numeric figure the current builder, under
+        every ruling in force, computes differently from the published value.
+
+    Reports writes the note's text and attributes each figure to its ruling."""
+    start = settings["experiment_start_date"]
+    anchor_rows, builder_rows = [], []
+    for m in _published_layer_months():
+        with open(REPORTS_DIR / "monthly" / m / "data_layer.json", encoding="utf-8") as f:
+            pub = json.load(f)
+        sb = pub["report_meta"]["spy_benchmark"]
+        end_value, pub_spy = sb["month_end_value"], sb["cumulative_return_since_inception"]
+        books = [r["model"] for r in pub["leaderboard"] if r["model"] != "spy_benchmark"]
+        own = {b: launch_anchor(b, start) for b in books}
+        first = min(own.values(), key=lambda a: a["tick_utc"])
+        spy_now = end_value / first["benchmark_value"] - 1.0
+        anchor_rows.append({
+            "month": m, "figure": "report_meta.spy_benchmark.cumulative_return_since_inception",
+            "published": pub_spy, "current": spy_now, "change": spy_now - pub_spy,
+            "anchor": {"withdrawn": sb["inception_value"],
+                       "current": first["benchmark_value"], "tick_utc": first["tick_utc"]}})
+        for r in pub["leaderboard"]:
+            if r["model"] == "spy_benchmark":
+                continue
+            a = own[r["model"]]
+            alpha = r["spy_relative_alpha"] + pub_spy - (end_value / a["benchmark_value"] - 1.0)
+            anchor_rows.append({
+                "month": m, "figure": f"leaderboard[{r['model']}].spy_relative_alpha",
+                "published": r["spy_relative_alpha"], "current": alpha,
+                "change": alpha - r["spy_relative_alpha"],
+                "anchor": {"withdrawn": sb["inception_value"], "current": a["benchmark_value"],
+                           "tick_utc": a["tick_utc"]}})
+        changes: list = []
+        _numeric_changes(pub, json.loads(json.dumps(build(m), default=str)), "", changes)
+        builder_rows += [{"month": m, **c} for c in changes]
+    return {
+        "date": datetime.now(timezone.utc).date().isoformat(),
+        "basis": [H_RES_61 + " section 4",
+                  "docs/ops/research_rulings/h_res_57_rulings_2026-12-11.md section 1 "
+                  "consequence 3"],
+        "published_layers": _published_layer_months(),
+        "statement": ("Published layers are not rebuilt or edited. These are the figures in them "
+                      "that later rulings affect, with the value the current builder gives and "
+                      "the size of the change. Reports writes the note's text and attributes each "
+                      "figure to its ruling."),
+        "anchor_withdrawal": anchor_rows,
+        "current_builder": builder_rows,
+    }
+
+
 def build(month: str) -> dict:
     settings = load_settings()
     import calendar as _cal
@@ -2480,7 +2687,7 @@ def build(month: str) -> dict:
     # shakedown exclusion binds builder payloads). A book public later in the
     # month shows from its public date: its earlier rows are dropped below.
     model_keys = window_public_keys(settings, date(_yy, _mm, _cal.monthrange(_yy, _mm)[1]))
-    # From November 2026 the layer's rows are (book, epoch) pairs, keyed by
+    # From August 2026 (EPOCH_RULE_FROM) the layer's rows are (book, epoch) pairs, keyed by
     # epoch key (scripts/monthly_epochs.py, src/analytics/epoch_keys.py).
     epoch_rule = month >= EPOCH_RULE_FROM
     epochs = {}
@@ -2543,10 +2750,21 @@ def build(month: str) -> dict:
     spy_may = [(d, v) for d, v in spy_series if win_start <= d <= win_end]
     spy_month_return = _f(spy_may[-1][1] / spy_may[0][1] - 1.0) if len(spy_may) >= 2 else None
 
-    _anchors = spy_anchors(ledger) if epoch_rule else {}
+    _anchors = {}
+    leaderboard_tables = None
     if epoch_rule:
-        perf, equity_series, underwater_series, leaderboard = _epoch_figures(
-            epochs, may_records, spy_series, _anchors, win_start, win_end, risk_free_rate)
+        # Each (book, epoch)'s SPY anchor: per book on the experiment's start,
+        # read from the record; the ledgered epoch anchor otherwise (h_res_61
+        # sections 1 and 6). A pending anchor stops the build here.
+        _ledger_anchors = spy_anchors(ledger)
+        _anchors = {k: book_anchor(ep, _ledger_anchors, settings["experiment_start_date"])
+                    for k, ep in epochs.items()}
+        # The canonical SPY series pins the launch day to the withdrawn 680.40
+        # (h_res_57 section 1); an epoch layer never uses that point.
+        _pin = ledger["spy_benchmark_anchor"]["date"]
+        perf, equity_series, underwater_series, leaderboard, leaderboard_tables = _epoch_figures(
+            epochs, may_records, [(d, v) for d, v in spy_series if d != _pin], _anchors,
+            win_start, win_end, risk_free_rate)
     else:
         perf = {}
         equity_series = {}
@@ -2768,7 +2986,7 @@ def build(month: str) -> dict:
             ep = epochs[key]
             profiles[-1]["cohort"] = ep.group
             profiles[-1].update({"book": ep.book, "label": ep.label, "group": ep.group,
-                                 "epoch": _epoch_block(ep, _anchors.get(ep.start))})
+                                 "epoch": _epoch_block(ep, _anchors[key])})
         # Canonical interpretive shape from June 2026 (REPORT_SCHEMA §6):
         # evidence (metric-grounded facts) / read (interpretation) / note
         # (status explanation), populate-or-null. May is grandfathered to its
@@ -2781,6 +2999,13 @@ def build(month: str) -> dict:
     # methodology_data_integrity_rq
     # ====================================================================
     data_integrity = _data_integrity(model_keys, win_start, win_end, settings, ledger)
+    if epoch_rule:
+        # Facts about the model or the configuration apply by date to whichever
+        # book the model drove, across epoch boundaries (h_res_61 section 3).
+        data_integrity["regime_facts"] = {
+            k: regime_facts(ledger, settings, ep.book, max(win_start, ep.start),
+                            min(win_end, ep.end or win_end))
+            for k, ep in epochs.items()}
     rq_update = {
         "point_estimates": {
             "RQ1": {
@@ -3034,6 +3259,8 @@ def build(month: str) -> dict:
 
     if epoch_rule:
         _apply_epoch_report_meta(report_meta, epochs, _anchors)
+        if month == _first_unpublished_month():
+            report_meta["published_figures_note"] = _published_figures_note(ledger, settings)
 
     layer = {
         "report_meta": report_meta,
@@ -3076,12 +3303,14 @@ def build(month: str) -> dict:
     }
 
     if epoch_rule:
+        layer["leaderboard_tables"] = leaderboard_tables
         layer["charts"]["equity_curve"]["anchor"] = {
             "rule": "per epoch",
             "index_base": 100.0,
-            "note": ("Indexed to 100 at each epoch's inception value at its anchored first "
-                     "admitted tick (epoch_label_wording_2026-12-10.md section 3 items 2 and 3). "
-                     "No common $100,000 base; no curve crosses an epoch boundary."),
+            "note": ("Indexed to 100 at each book's inception value in its epoch, at the book's "
+                     "first admitted tick (h_res_61 section 7). No common $100,000 base; no curve "
+                     "crosses an epoch boundary. Each table's SPY line is indexed from the "
+                     "epoch's earliest admitted tick."),
         }
         layer["charts"]["equity_curve"]["caption"] = EPOCH_EQUITY_CURVE_CAPTION
         layer["charts"]["underwater"]["anchor"] = {
@@ -3132,11 +3361,19 @@ def build(month: str) -> dict:
     # A Phase-A status (corrupt book, model splice) belongs to the book it was
     # recorded about: in an epoch layer it carries only to the epoch that began
     # at the experiment's start. A re-incepted book is a new book.
-    carry = None
+    # A model fact (the DeepSeek identity splice) applies by date to whichever
+    # book the model drove, across epoch boundaries (h_res_61 section 3).
+    carry = identity = None
     if epoch_rule:
         def carry(mk, _s=settings["experiment_start_date"]):
             return epochs[mk].book if epochs[mk].start == _s else None
-    gates = _evaluate_gates(model_keys, decision_completeness, clean_results, ledger, carry)
+
+        def identity(mk):
+            return epochs[mk].book if any(
+                f["id"] == "deepseek_identity_splice"
+                for f in data_integrity["regime_facts"][mk]) else None
+    gates = _evaluate_gates(model_keys, decision_completeness, clean_results, ledger, carry,
+                            identity)
     audit_block = _conservation_audit_block(ledger, full_records, may_records,
                                             month, win_start, epochs, settings)
     _apply_integrity(layer, ledger, gates, model_keys, win_start, win_end, month,
@@ -3151,7 +3388,8 @@ def _apply_cash_defect_flags(layer, model_keys, win_start, win_end, rq5_start, e
     carries the defect flag. Two figures in this layer include that day's cash:
     the month's cash_pct_mean_daily per profile, and RQ5's accumulating cash_pct
     (pilot start .. month-end). Month-gated by construction: window_flags is empty
-    unless the window covers a flagged date, so every month before November 2026,
+    unless the window covers a flagged date, so every month before November 2026
+    (the first flagged date),
     reproduce-May included, is byte-unchanged."""
     month_flags = _epoch_window_flags(model_keys, win_start, win_end, epochs or {})
     rq5_flags = _epoch_window_flags(model_keys, rq5_start, win_end, epochs or {})

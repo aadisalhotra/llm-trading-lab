@@ -16,6 +16,14 @@ Pinned here:
     its closure and equal the ledger's terminal values, the venue epoch starts
     from its own inception value, nothing is ranked, the 11-06 cash flag lands
     on the venue epoch only;
+  * h_res_61_monthly_builder_rulings_2026-12-12.md (hub H-OPS-113), byte-checked:
+    per-book 2026-04-09 SPY anchors read from the record, 680.40 nowhere but the
+    note that withdraws it, the Sonnet book's anchor a failing placeholder until
+    Research answers H-RES-59, each table's SPY row at its earliest admitted tick
+    with a note naming later books (sections 1, 6); tables show both returns and
+    name the rank column (2); model and configuration facts by date across epoch
+    boundaries (3); the epoch rule from August 2026, the first unpublished month,
+    with the dated note on published figures (4); the caption, verbatim (7);
   * June 2026, a month before the rule, still rebuilds to its committed layer,
     under the reproduce-May comparison (tests/layer_compare.py): exact locally,
     float leaves within 1e-12 relative in CI only, reported as a warning
@@ -26,6 +34,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -126,7 +135,43 @@ def test_spy_anchors_from_the_ledger():
     a = me.spy_anchors(ledger())
     assert a["2026-11-06"]["benchmark_value"] == 735.47998046875
     assert a["2026-12-07"]["benchmark_value"] == 722.6950073242188
-    assert a["2026-04-09"]["source"] == "ledger:spy_benchmark_anchor"
+    assert "2026-04-09" not in a                  # 680.40 is withdrawn (h_res_57 section 1)
+
+
+# ------------------------------------------- H-RES-61 sections 1 and 6: anchors
+H_RES_61 = ("h_res_61_monthly_builder_rulings_2026-12-12.md",
+            "cda3f2f71c1fbaad29f7d9788e1dc12368ec8efceb7cafd2ec89a01f46e01001", 3801)
+FIRST_TICK = "010ae46df"          # 2026-04-09 16:55:36Z, the 12:53:26 ET tick
+SONNET_TICK = "1d1deb683"         # 2026-04-09 23:20:49Z
+
+
+def test_h_res_61_is_the_ratified_file():
+    body = (RULINGS / H_RES_61[0]).read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(body).hexdigest() == H_RES_61[1] and len(body) == H_RES_61[2]
+
+
+@pytest.mark.parametrize("book,value,tick", [
+    ("gemini", 679.8900146484375, FIRST_TICK), ("gpt", 679.8900146484375, FIRST_TICK),
+    ("grok", 679.8900146484375, FIRST_TICK), ("deepseek", 679.8900146484375, FIRST_TICK),
+    ("claude_opus", 679.8699951171875, SONNET_TICK)])
+def test_launch_anchors_are_read_from_the_record(book, value, tick):
+    a = me.launch_anchor(book, "2026-04-09")
+    assert a["benchmark_value"] == value and a["tick_commit"].startswith(tick)
+    assert a["benchmark_value"] != 680.4000244140625
+
+
+def test_the_sonnet_anchor_is_a_failing_placeholder():
+    with pytest.raises(me.AnchorPending, match="H-RES-59"):
+        me.launch_anchor("claude", "2026-04-09")
+    ep = me.book_epochs(ledger(), load_settings())["claude"][0]
+    with pytest.raises(me.AnchorPending):
+        me.book_anchor(ep, me.spy_anchors(ledger()), "2026-04-09")
+
+
+def test_a_build_on_the_pending_anchor_stops():
+    from scripts import build_monthly_data_layer as b
+    with pytest.raises(me.AnchorPending, match="H-RES-59"):
+        b.build("2026-11")
 
 
 # ------------------------------------------------------------------ labels
@@ -163,8 +208,14 @@ def _row(key, group, rank_group, rank, mret, start="2026-12-07", label=None):
                       "inception_value_usd": 2000.0, "label": lab}}
 
 
-def _layer(rows, series=None):
-    return {"leaderboard": rows, "performance": {}, "profiles": [],
+def _layer(rows, series=None, tables=None):
+    if tables is None:
+        tables = [{"group": rows[0]["group"], "epoch_start": rows[0]["epoch"]["start"],
+                   "rank_group": rows[0]["rank_group"],
+                   "ranked_by": "monthly_return" if rows[0]["rank_group"] else None,
+                   "columns": ["monthly_return", "cumulative_return_epoch"],
+                   "rows": [r["model"] for r in rows], "books_started_later": [], "note": None}]
+    return {"leaderboard": rows, "performance": {}, "profiles": [], "leaderboard_tables": tables,
             "charts": {"equity_curve": {"series": series or {}}, "underwater": {"series": {}}}}
 
 
@@ -187,21 +238,65 @@ def test_validator_accepts_a_clean_table_and_catches_each_defect():
     assert any("not a ruled label" in i for i in b._epoch_validate(_layer(unlabelled)))
     early = _layer(ok, {"cb_a@2026-12-07..": [{"date": "2026-12-04"}]})
     assert any("outside its epoch" in i for i in b._epoch_validate(early))
+    # h_res_61 section 2: the table names its rank column and shows both returns
+    t = _layer(ok)["leaderboard_tables"]
+    unnamed = copy.deepcopy(t)
+    unnamed[0]["ranked_by"] = None
+    assert any("ranked by monthly_return" in i for i in b._epoch_validate(_layer(ok, tables=unnamed)))
+    one_col = copy.deepcopy(t)
+    one_col[0]["columns"] = ["monthly_return"]
+    assert any("epoch-to-date" in i for i in b._epoch_validate(_layer(ok, tables=one_col)))
+    no_cum = copy.deepcopy(ok)
+    del no_cum[0]["cumulative_return_epoch"]
+    assert any("lacks a shown column" in i for i in b._epoch_validate(_layer(no_cum)))
+    unnoted = copy.deepcopy(t)
+    unnoted[0]["books_started_later"] = [{"book": "cb_b"}]
+    assert any("no note" in i for i in b._epoch_validate(_layer(ok, tables=unnoted)))
+    assert any("in no table" in i for i in b._epoch_validate(_layer(ok, tables=[{**t[0], "rows": []}])))
 
 
 # ------------------------------------------------------------ November build
-@pytest.fixture(scope="module")
-def november():
-    """The November 2026 layer. The conservation audit is stubbed: November's
-    certification waits on the interim months' (operational, not this rule)."""
+def _stand_in_build(month):
+    """A layer built for the tests only. The conservation audit is stubbed (the
+    interim certifications wait on H-RES-62), and the Sonnet book's pending
+    anchor is lifted so the rest of the rule can be checked: the value used is
+    whatever the record reader returns for the key, a TEST STAND-IN that no
+    published layer may carry until Research answers H-RES-59."""
     from scripts import build_monthly_data_layer as b
-    orig = b._conservation_audit_block
+    orig, pending = b._conservation_audit_block, dict(me.PENDING_ANCHORS)
     b._conservation_audit_block = lambda *a, **k: {"stub": True}
+    me.PENDING_ANCHORS.clear()
     try:
-        layer = b.build("2026-11")
+        return b, b.build(month)
     finally:
         b._conservation_audit_block = orig
-    return b, layer
+        me.PENDING_ANCHORS.update(pending)
+
+
+@pytest.fixture(scope="module")
+def november():
+    return _stand_in_build("2026-11")
+
+
+@pytest.fixture(scope="module")
+def august():
+    return _stand_in_build("2026-08")
+
+
+def _withdrawn_pin_paths(layer):
+    out = []
+
+    def walk(o, p):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                walk(v, f"{p}.{k}")
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, f"{p}[{i}]")
+        elif (isinstance(o, float) and abs(o - 680.40) < 1e-3) or (isinstance(o, str) and "680.4" in o):
+            out.append(p)
+    walk(layer, "")
+    return out
 
 
 def test_november_validates(november):
@@ -241,6 +336,100 @@ def test_november_venue_epoch_starts_from_its_own_inception(november):
     assert set(layer["cash_defect_flags"]["books"]) == {f"{b}@2026-11-06..2026-12-04" for b in me.SNAPSHOTS}
     spy = rows["spy_benchmark|Pilot arms|2026-11-06"]
     assert spy["epoch"]["spy_anchor"]["benchmark_value"] == 735.47998046875
+
+
+def test_november_alpha_uses_each_books_own_anchor(november):
+    _, layer = november
+    rows = {r["model"]: r for r in layer["leaderboard"]}
+    spy_last = layer["charts"]["equity_curve"]["series"]["spy_benchmark|Pilot arms|2026-04-09"][-1]
+    for book in me.SNAPSHOTS:
+        r = rows[f"{book}@2026-04-09..2026-11-05"]
+        own = r["epoch"]["spy_anchor"]
+        assert own["benchmark_value"] == me.first_tick_anchor(book, "2026-04-09")["benchmark_value"]
+        spy_cum = spy_last["benchmark_value"] / own["benchmark_value"] - 1.0
+        assert r["spy_relative_alpha_epoch"] == pytest.approx(r["cumulative_return_epoch"] - spy_cum,
+                                                              abs=1e-12)
+    assert rows["claude_opus@2026-04-09..2026-11-05"]["epoch"]["spy_anchor"]["tick_commit"] \
+        .startswith(SONNET_TICK)
+    assert _withdrawn_pin_paths(layer) == []
+
+
+def test_november_tables_anchor_spy_at_the_earliest_tick_and_name_later_books(november):
+    _, layer = november
+    pilot = next(t for t in layer["leaderboard_tables"]
+                 if t["group"] == me.GROUP_PILOT and t["epoch_start"] == "2026-04-09")
+    assert pilot["spy_anchor"]["benchmark_value"] == 679.8900146484375
+    assert pilot["spy_anchor"]["tick_commit"].startswith(FIRST_TICK)
+    assert [x["book"] for x in pilot["books_started_later"]] == ["claude_opus"]
+    assert "claude_opus (2026-04-09T23:20:49Z, 679.87)" in pilot["note"]
+    rows = {r["model"]: r for r in layer["leaderboard"]}
+    assert rows[pilot["spy_row"]]["epoch"]["spy_anchor"]["benchmark_value"] == 679.8900146484375
+    for t in layer["leaderboard_tables"]:
+        assert t["columns"] == ["monthly_return", "cumulative_return_epoch"]
+        assert t["ranked_by"] is None and t["rank_group"] is None     # nothing ranked in November
+
+
+def test_venue_books_carry_the_regime_facts_in_force_on_their_dates(november):
+    """h_res_61 section 3: the 2026-11-06 books inherit no book status from
+    their pilot books, and carry every model and configuration fact in force."""
+    _, layer = november
+    rows = {r["model"]: r for r in layer["leaderboard"]}
+    di = layer["methodology_data_integrity_rq"]["data_integrity"]
+    facts = di["regime_facts"]
+    for book in me.SNAPSHOTS:
+        key = f"{book}@2026-11-06..2026-12-04"
+        got = {(f["id"], f.get("value")) for f in facts[key]}
+        assert ("sdk_automatic_retries", "off") in got                    # from 2026-11-30
+        if book in ("claude", "claude_opus"):
+            assert ("anthropic_api_version", "2026-10-21") in got
+            assert ("sdk_automatic_retries", "sdk_default") in got        # until 2026-11-30
+        assert rows[key]["data_confidence"] == "estimable"                # no corrupt-book carry
+    assert rows["claude@2026-04-09..2026-11-05"]["data_confidence"] == "non_estimable_corrupt_book"
+    assert ("client_timeout", 300) in {(f["id"], f.get("value"))
+                                       for f in facts["grok@2026-04-09..2026-11-05"]}
+    assert rows["deepseek@2026-04-09.."]["cumulative_return_clean"]["model_spliced"] is True
+    # fingerprint history is the model's: the venue epoch's count is seeded across the boundary
+    assert "grok@2026-11-06..2026-12-04" in di["fingerprint_transitions"]["per_arm"]
+
+
+def test_the_caption_is_section_7_verbatim(november):
+    from scripts import build_monthly_data_layer as b
+    text = (RULINGS / H_RES_61[0]).read_text(encoding="utf-8")
+    quoted = re.search(r"^> (Each curve is indexed.*)$", text, re.M).group(1).strip()
+    assert b.EPOCH_EQUITY_CURVE_CAPTION == quoted
+    assert november[1]["charts"]["equity_curve"]["caption"] == quoted
+
+
+# ------------------------------------------- H-RES-61 section 4: August on
+def test_the_epoch_rule_starts_at_the_first_unpublished_month():
+    from scripts import build_monthly_data_layer as b
+    assert b.EPOCH_RULE_FROM == b._first_unpublished_month() == "2026-08"
+
+
+def test_august_is_built_under_the_epoch_rule_with_the_published_figures_note(august):
+    b, layer = august
+    ok, report = b._self_validate(layer)
+    assert ok, report
+    assert {r["model"] for r in layer["leaderboard"] if r["book"] != "spy_benchmark"} == \
+        {f"{k}@2026-04-09..2026-11-05" for k in me.SNAPSHOTS} | {"deepseek@2026-04-09.."}
+    note = layer["report_meta"]["published_figures_note"]
+    assert note["published_layers"] == ["2026-05", "2026-06", "2026-07"]
+    may_spy = next(r for r in note["anchor_withdrawal"] if r["month"] == "2026-05"
+                   and r["figure"].startswith("report_meta.spy_benchmark"))
+    assert may_spy["anchor"]["current"] == 679.8900146484375
+    # SPY since inception moves by (1 + published) x (680.40 / 679.89 - 1)
+    assert may_spy["change"] == pytest.approx(
+        (1 + may_spy["published"]) * (680.4000244140625 / 679.8900146484375 - 1), abs=1e-12)
+    jul = {r["path"]: r for r in note["current_builder"] if r["month"] == "2026-07"}
+    rq2 = jul[".methodology_data_integrity_rq.rq_update.point_estimates.RQ2.pooled_disposition_difference"]
+    assert rq2["change"] == pytest.approx(rq2["current"] - rq2["published"])
+    assert all(r["month"] != "2026-05" for r in note["current_builder"])    # May reproduces
+    # 680.40 appears only as the withdrawn value inside the note
+    assert all(".published_figures_note.anchor_withdrawal" in p for p in _withdrawn_pin_paths(layer))
+
+
+def test_only_the_first_newly_built_layer_carries_the_note(november):
+    assert "published_figures_note" not in november[1]["report_meta"]
 
 
 def test_november_carries_no_cross_epoch_figure(november):
