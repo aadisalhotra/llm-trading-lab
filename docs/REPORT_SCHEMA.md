@@ -172,3 +172,51 @@ estimability when residual phantom sits in a volatile name (September pass).
   `short_metrics.closed_trades_by_direction` (full-history replay, exit-date
   month attribution).
 - `fdr_note` — populate.
+
+## 8. Epoch layers (from the November 2026 layer)
+
+Reports' spec (hub H-OPS-100) with Research's `epoch_label_wording_2026-12-10.md`
+section 3 and its amendment. From `EPOCH_RULE_FROM` (2026-11), the first month
+holding an epoch boundary, a layer's rows are **(book, epoch) pairs**. Earlier
+months are built exactly as before (May to July reproduce byte for byte).
+
+- **Row key.** Every per-model map and list (`leaderboard`, `performance`,
+  `charts.equity_curve.series`, `charts.underwater.series`, `profiles`, the RQ
+  and behavioural blocks) is keyed by the epoch key `book@start..end` (`end`
+  empty while open), e.g. `claude@2026-11-06..2026-12-04`. The shared readers
+  return only that epoch's records and closes (`src/analytics/epoch_keys.py`), so
+  no figure crosses an epoch boundary.
+- **Epochs** come from the ledger's closure and handover entries
+  (`scripts/monthly_epochs.py`), each cross-checked against its state file; each
+  epoch's inception value is `starting_capital` for its mode (the snapshots'
+  internal-paper epoch from 2026-12-07 at the registered book capital).
+  `report_meta.data_window.epochs` lists them; `inception_anchor` is null.
+- **Roles** are the builder's own mapping, not `models.*.cohort`: Confirmatory
+  arms, Registered fallbacks, Pilot arms, Exploratory arm. `profiles[].cohort`
+  carries the role.
+- **Labels**, on every leaderboard row, performance row, profile and epoch
+  block, are Research's verbatim: the amendment's for open epochs, the original
+  file's for closed ones.
+- **leaderboard[]**: `model` (epoch key), `book`, `group`, `label`, `epoch`
+  {key, start, end, status, venue, inception_value_usd, label, label_source,
+  rank_group, spy_anchor}, `rank_group`, `rank`, `monthly_return` (the calendar
+  month inside the epoch: from the epoch's inception value when it starts in the
+  month, else from its last close before the month), `cumulative_return_epoch`
+  (to the epoch's inception value; never ranked), `spy_relative_alpha_epoch`,
+  `spy_epoch`, `cumulative_return_clean` (the clean window applies only to the
+  epochs that began 2026-04-09; `source: not_applicable` elsewhere),
+  `data_confidence`. One SPY row per (group, epoch), keyed
+  `spy_benchmark|<group>|<start>`, bought at the epoch's ledger anchor.
+- **Ranks** only within one `rank_group` (one role, one epoch, one book size):
+  the confirmatory arms' broker-paper epoch and the fallbacks' internal-paper
+  epoch from 2026-12-07. By `monthly_return` descending, never by a cumulative
+  figure. The Pilot arms' epochs and DeepSeek are unranked.
+- **Curves** are indexed to 100 at each epoch's inception value, with an
+  `inception` point when the epoch starts in the month; points are the month's
+  closes inside the epoch. Underwater is against the running peak from the
+  epoch's inception value.
+- **Phase-A statuses** (corrupt book, model splice) carry only to the epoch
+  that began at the experiment's start; a re-incepted book is a new book.
+- **Validator** (`_epoch_validate`): every row carries a ruled label; no rank
+  group mixes roles, epochs or book sizes; ranks are 1..n by the month's return;
+  nothing is ranked outside a group; no chart point lies outside its epoch.

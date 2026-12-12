@@ -53,8 +53,9 @@ def test_every_period_publication_reads_the_window_public_keys():
     builder = (ROOT / "scripts" / "build_monthly_data_layer.py").read_text(encoding="utf-8")
     assert "window_public_keys(settings, date(" in builder
     assert "get_model_keys(" not in builder
-    # The two readers that open the trade files themselves filter too.
-    assert builder.count("floor = public_date_floor(key, settings)") == 2
+    # The two readers that open the trade files themselves filter too, on the
+    # key's book (an epoch key from the November 2026 layer, H-OPS-100).
+    assert builder.count("floor = public_date_floor(book_of(key), settings)") == 2
     report = (ROOT / "src" / "reports" / "monthly_report.py").read_text(encoding="utf-8")
     assert "model_keys = window_public_keys(settings, date(" in report
     assert "model_keys=model_keys," in report
