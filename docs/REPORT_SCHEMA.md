@@ -202,12 +202,15 @@ reproduce gates.
   file's for closed ones.
 - **SPY anchors** (H-RES-61 sections 1 and 6; `h_res_57_rulings_2026-12-11.md`
   section 1). On 2026-04-09 each book's anchor is the `benchmark_value` of the
-  first production tick (a tick-bot commit "intraday tick <UTC>") carrying that
-  book's decision row, read from the git history by code
-  (`monthly_epochs.first_tick_anchor`; the full history is required). Later
-  epochs use the ledger's anchor for their start. The withdrawn 680.40 is never
-  used. A book whose anchor awaits a ruling (`PENDING_ANCHORS`: the Sonnet book,
-  H-RES-59) stops any build that needs it (`AnchorPending`).
+  first scheduled production tick carrying that book's decision row, read from
+  the git history by code (`monthly_epochs.first_tick_anchor`; the full history
+  is required). The reader selects tick-bot commits ("intraday tick <UTC>"),
+  which excludes local runs but cannot tell a scheduled run from a manual
+  `workflow_dispatch`: the trigger lives in the Actions run record, not in git.
+  Later epochs use the ledger's anchor for their start. The withdrawn 680.40 is
+  never used. A book whose anchor awaits a ruling (`PENDING_ANCHORS`: the Sonnet
+  and Opus books, H-RES-59; Opus's first bot tick 1d1deb683 was the 19:17 ET
+  forced manual dispatch) stops any build that needs it (`AnchorPending`).
   `report_meta.spy_benchmark.book_anchors` lists each row's anchor with its tick.
 - **leaderboard[]**: `model` (epoch key), `book`, `group`, `label`, `epoch`
   {key, start, end, status, venue, inception_value_usd, label, label_source,
@@ -246,6 +249,11 @@ reproduce gates.
   row's dates in the month (the DeepSeek identity splice, the Anthropic API
   version, the SDK retry regime, client-timeout events), each with
   `in_force_from` / `in_force_until` (exclusive) or `date`, and its source. The
+  Anthropic API-version change is dated by the first production tick after the
+  release (`monthly_epochs.first_tick_after`: cycle 20261021T160312Z, tick
+  commit e59723ba5), not by the release time, so its bounds are UTC timestamps
+  and 2026-10-21 carries both versions. The 300 s cohort timeout of 2026-09-17
+  is not emitted until it is ledgered (H-OPS-114 item 3). The
   identity gate reads the splice as such a fact. `fingerprint_transitions` counts
   inside each epoch, seeded from the book's earlier rows.
 - **report_meta.published_figures_note** (H-RES-61 section 4), in the first

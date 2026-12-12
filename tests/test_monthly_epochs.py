@@ -19,7 +19,8 @@ Pinned here:
   * h_res_61_monthly_builder_rulings_2026-12-12.md (hub H-OPS-113), byte-checked:
     per-book 2026-04-09 SPY anchors read from the record, 680.40 nowhere but the
     note that withdraws it, the Sonnet book's anchor a failing placeholder until
-    Research answers H-RES-59, each table's SPY row at its earliest admitted tick
+    Research answers H-RES-59 (and the Opus book's, H-OPS-114), each table's SPY
+    row at its earliest admitted tick
     with a note naming later books (sections 1, 6); tables show both returns and
     name the rank column (2); model and configuration facts by date across epoch
     boundaries (3); the epoch rule from August 2026, the first unpublished month,
@@ -142,7 +143,7 @@ def test_spy_anchors_from_the_ledger():
 H_RES_61 = ("h_res_61_monthly_builder_rulings_2026-12-12.md",
             "cda3f2f71c1fbaad29f7d9788e1dc12368ec8efceb7cafd2ec89a01f46e01001", 3801)
 FIRST_TICK = "010ae46df"          # 2026-04-09 16:55:36Z, the 12:53:26 ET tick
-SONNET_TICK = "1d1deb683"         # 2026-04-09 23:20:49Z
+SONNET_TICK = "1d1deb683"         # 2026-04-09 23:20:49Z, the 19:17 ET forced manual dispatch
 
 
 def test_h_res_61_is_the_ratified_file():
@@ -152,20 +153,47 @@ def test_h_res_61_is_the_ratified_file():
 
 @pytest.mark.parametrize("book,value,tick", [
     ("gemini", 679.8900146484375, FIRST_TICK), ("gpt", 679.8900146484375, FIRST_TICK),
-    ("grok", 679.8900146484375, FIRST_TICK), ("deepseek", 679.8900146484375, FIRST_TICK),
-    ("claude_opus", 679.8699951171875, SONNET_TICK)])
+    ("grok", 679.8900146484375, FIRST_TICK), ("deepseek", 679.8900146484375, FIRST_TICK)])
 def test_launch_anchors_are_read_from_the_record(book, value, tick):
     a = me.launch_anchor(book, "2026-04-09")
     assert a["benchmark_value"] == value and a["tick_commit"].startswith(tick)
     assert a["benchmark_value"] != 680.4000244140625
 
 
-def test_the_sonnet_anchor_is_a_failing_placeholder():
+@pytest.mark.parametrize("book", ["claude", "claude_opus"])
+def test_the_sonnet_and_opus_anchors_are_failing_placeholders(book):
+    # H-OPS-113 (Sonnet) and H-OPS-114 (Opus: its first bot tick, 1d1deb683, was
+    # the 19:17 ET forced manual dispatch, not a scheduled production tick).
     with pytest.raises(me.AnchorPending, match="H-RES-59"):
-        me.launch_anchor("claude", "2026-04-09")
-    ep = me.book_epochs(ledger(), load_settings())["claude"][0]
+        me.launch_anchor(book, "2026-04-09")
+    ep = me.book_epochs(ledger(), load_settings())[book][0]
     with pytest.raises(me.AnchorPending):
         me.book_anchor(ep, me.spy_anchors(ledger()), "2026-04-09")
+
+
+def test_the_api_version_change_is_dated_by_the_first_production_tick_after_the_release():
+    # H-OPS-114 item 2: the ledger's "from the first production install after it".
+    # anthropic 2.0.0 was on PyPI 2026-10-21 15:51:52Z; the 11:30 ET cycle fetched
+    # at 15:32Z (old SDK), the noon ET cycle 20261021T160312Z at 16:02:36Z.
+    t = me.first_tick_after("2026-10-21T15:51:52Z")
+    assert t["tick_commit"].startswith("e59723ba5") and t["cycle_id"] == "20261021T160312Z"
+    s = load_settings()
+    morning = {f["value"]: f for f in me.regime_facts(ledger(), s, "claude", "2026-10-21", "2026-10-21")
+               if f["id"] == "anthropic_api_version"}
+    assert morning["2023-06-01"]["in_force_until"] == "2026-10-21T16:03:12Z"
+    assert morning["2026-10-21"]["in_force_from"] == "2026-10-21T16:03:12Z"
+    before = [f["value"] for f in me.regime_facts(ledger(), s, "claude", "2026-10-20", "2026-10-20")
+              if f["id"] == "anthropic_api_version"]
+    after = [f["value"] for f in me.regime_facts(ledger(), s, "claude", "2026-10-22", "2026-10-22")
+             if f["id"] == "anthropic_api_version"]
+    assert before == ["2023-06-01"] and after == ["2026-10-21"]
+
+
+def test_the_tick_selector_cannot_see_a_manual_dispatch():
+    # The git record does not carry the run's trigger: the bot's first tick
+    # carrying Opus's row is the manual dispatch 1d1deb683, which is why the
+    # anchor is pending rather than read (H-OPS-114).
+    assert me.first_tick_anchor("claude_opus", "2026-04-09")["tick_commit"].startswith(SONNET_TICK)
 
 
 def test_a_build_on_the_pending_anchor_stops():
@@ -258,10 +286,10 @@ def test_validator_accepts_a_clean_table_and_catches_each_defect():
 # ------------------------------------------------------------ November build
 def _stand_in_build(month):
     """A layer built for the tests only. The conservation audit is stubbed (the
-    interim certifications wait on H-RES-62), and the Sonnet book's pending
-    anchor is lifted so the rest of the rule can be checked: the value used is
-    whatever the record reader returns for the key, a TEST STAND-IN that no
-    published layer may carry until Research answers H-RES-59."""
+    interim certifications wait on H-RES-62), and the Sonnet and Opus books'
+    pending anchors are lifted so the rest of the rule can be checked: the value
+    used is whatever the record reader returns for the key, a TEST STAND-IN that
+    no published layer may carry until Research answers H-RES-59."""
     from scripts import build_monthly_data_layer as b
     orig, pending = b._conservation_audit_block, dict(me.PENDING_ANCHORS)
     b._conservation_audit_block = lambda *a, **k: {"stub": True}

@@ -25,8 +25,8 @@ Sources, all read by code:
   operational_events.2026-12[spy_epoch_anchors_2026_12_11]
       the SPY anchor of the 2026-11-06 and 2026-12-07 epochs;
   the committed record (git history) for the 2026-04-09 epochs: each book's
-      anchor is the benchmark_value of the first production tick carrying that
-      book's decision row (h_res_57_rulings_2026-12-11.md section 1;
+      anchor is the benchmark_value of the first scheduled production tick
+      carrying that book's decision row (h_res_57_rulings_2026-12-11.md section 1;
       h_res_61_monthly_builder_rulings_2026-12-12.md sections 1 and 6). The
       ledger's spy_benchmark_anchor (680.40, withdrawn) is never used here;
   config/settings.json experiment_start_date and starting_capital.
@@ -42,6 +42,7 @@ import json
 import re
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -268,16 +269,29 @@ def spy_anchors(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
 # h_res_57_rulings_2026-12-11.md section 1 and h_res_61 sections 1 and 6: on
 # 2026-04-09 "admitted" means a scheduled production tick that committed decision
 # rows, and each book's anchor is the benchmark_value of the first such tick
-# carrying that book's decision row. A production tick is a commit by the tick
-# bot whose subject is "intraday tick <UTC>"; a local or manual run never is.
+# carrying that book's decision row.
+#
+# What the selector below can and cannot prove (hub H-OPS-114): it picks the
+# first commit by the tick bot whose subject is "intraday tick <UTC>". That
+# excludes local runs (they commit under the operator's name), but NOT a manual
+# workflow_dispatch run of the same workflow, which commits with the same author
+# and subject. Whether a tick was scheduled is a property of its Actions run
+# (event: schedule vs workflow_dispatch), which the git record does not carry.
+# 1d1deb683 (2026-04-09T23:20:49Z, 19:20 ET, after the close) is the commit of
+# the 19:17 ET forced manual dispatch, so it is not admitted; the Actions run
+# records for the 2026-04-09 ticks are no longer listed by the API, so the
+# trigger of 010ae46df is not established from them either (H-OPS-114 return).
 PRODUCTION_TICK_AUTHOR = "llm-trading-lab-bot"
 PRODUCTION_TICK_SUBJECT = "intraday tick "
 
 # A book whose anchor waits on a Research answer: the value is read by code but
-# never used, and any build that needs it stops (hub H-OPS-113: the Sonnet book's
-# value stays a failing placeholder check until Research answers H-RES-59).
+# never used, and any build that needs it stops (hub H-OPS-113 and H-OPS-114:
+# the Sonnet and Opus books' values stay failing placeholder checks until
+# Research answers H-RES-59).
 PENDING_ANCHORS: dict[tuple[str, str], str] = {
     ("claude", "2026-04-09"): "H-RES-59 (the Sonnet book's 2026-04-09 anchor)",
+    ("claude_opus", "2026-04-09"): "H-RES-59 (the Opus book's 2026-04-09 anchor: its first "
+                                   "bot tick, 1d1deb683, was a manual dispatch)",
 }
 
 
@@ -361,8 +375,50 @@ _ANTHROPIC_RELEASE = re.compile(
 
 def _meets(lo: str, hi: str, start: str | None, until: str | None) -> bool:
     """A regime in force from `start` (inclusive) until `until` (exclusive)
-    meets the dates [lo, hi]."""
-    return (start is None or start <= hi) and (until is None or until > lo)
+    meets the dates [lo, hi]. `start` and `until` are dates or UTC timestamps;
+    a regime that changes inside a day meets that day on both sides."""
+    return (start is None or start[:10] <= hi) and (until is None or until > lo)
+
+
+# The ledger dates the Anthropic API-version change "from the first production
+# install after" the release (hub H-OPS-114): the first production tick whose
+# run fetched market data after the release could have installed it, and every
+# earlier one could not. A cycle that started within this margin of the release
+# is ambiguous without its run log, and the build stops rather than guess.
+_INSTALL_MARGIN_SECONDS = 300
+
+
+@lru_cache(maxsize=None)
+def first_tick_after(release_utc: str, book: str = "claude") -> dict[str, Any]:
+    """The first production tick (tick-bot "intraday tick" commit) whose cycle
+    fetched its data after `release_utc`, read from `book`'s trades rows."""
+    rel = datetime.fromisoformat(release_utc.replace("Z", "+00:00"))
+    trades = f"data/trades/{book}_{release_utc[:7]}.jsonl"
+    log = _git("log", "--reverse", "--format=%H%x09%an%x09%s",
+               f"--since={release_utc[:10]}T00:00:00Z", "--", trades)
+    for line in log.splitlines():
+        sha, author, subject = line.split("\t", 2)
+        if author != PRODUCTION_TICK_AUTHOR or not subject.startswith(PRODUCTION_TICK_SUBJECT):
+            continue
+        fetched = {r["fetch_started_at"] for r in _added_rows(sha, trades)
+                   if r.get("fetch_started_at") and r.get("cycle_id")}
+        cycles = {r["cycle_id"] for r in _added_rows(sha, trades) if r.get("cycle_id")}
+        if len(fetched) != 1 or len(cycles) != 1:
+            continue
+        at = datetime.fromisoformat(fetched.pop())
+        if at <= rel:
+            continue
+        if (at - rel).total_seconds() < _INSTALL_MARGIN_SECONDS:
+            raise ValueError(f"tick {sha[:9]} fetched {at.isoformat()} within "
+                             f"{_INSTALL_MARGIN_SECONDS} s of {release_utc}: its install time "
+                             "needs the run log")
+        cycle = cycles.pop()
+        start = (f"{cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}T{cycle[9:11]}:{cycle[11:13]}:"
+                 f"{cycle[13:15]}Z")
+        return {"tick_commit": sha, "tick_utc": subject[len(PRODUCTION_TICK_SUBJECT):].strip(),
+                "cycle_id": cycle, "cycle_start_utc": start,
+                "fetch_started_at": at.isoformat()}
+    raise ValueError(f"no production tick after {release_utc} in {trades}")
 
 
 def regime_facts(ledger: dict[str, Any], settings: dict[str, Any], book: str,
@@ -392,15 +448,20 @@ def regime_facts(ledger: dict[str, Any], settings: dict[str, Any], book: str,
         version, day, clock, old, new = m.groups()
         src = ("ledger operational_events.2026-12[production_dependency_lock_majors_crossed]"
                ".omitted_release")
-        for frm, to, api in ((None, day, old), (day, None, new)):
+        tick = first_tick_after(f"{day}T{clock}")
+        at = tick["cycle_start_utc"]
+        where = (f"the first production tick after anthropic {version} ({day} {clock} on PyPI): "
+                 f"cycle {tick['cycle_id']}, committed {tick['tick_commit'][:9]} "
+                 f"(intraday tick {tick['tick_utc']})")
+        for frm, to, api in ((None, at, old), (at, None, new)):
             if _meets(lo, hi, frm, to):
                 facts.append({
                     "id": "anthropic_api_version", "kind": "configuration",
                     "in_force_from": frm, "in_force_until": to, "value": api,
-                    "statement": (f"Anthropic API version {api}" + (
-                        f"; from the first production install after anthropic {version} "
-                        f"({day} {clock})" if frm else f"; until anthropic {version} ({day} {clock})")),
-                    "source": src})
+                    "tick_commit": tick["tick_commit"], "cycle_id": tick["cycle_id"],
+                    "statement": f"Anthropic API version {api}; " + (
+                        f"from {where}" if frm else f"until {where}"),
+                    "source": src + "; the tick read from the committed trades rows"})
 
     rb = ledger["regime_boundaries"]["sdk_automatic_retries_off_2026_12_01"]
     src = "ledger regime_boundaries.sdk_automatic_retries_off_2026_12_01"
