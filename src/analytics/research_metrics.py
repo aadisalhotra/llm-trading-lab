@@ -38,6 +38,7 @@ from typing import Any, Callable, Iterable
 
 import numpy as np
 
+from .epoch_keys import in_epoch, parse_epoch_key
 from ..config_loader import (
     active_model_keys,
     public_date_floor,
@@ -134,7 +135,13 @@ def _parse_ts(ts: str) -> datetime | None:
 
 
 def load_decision_records(model_key: str) -> list[dict[str, Any]]:
-    """All decision-log records for a model, chronological, with parsed _ts."""
+    """All decision-log records for a model, chronological, with parsed _ts.
+    For an epoch key (src/analytics/epoch_keys.py), only the records dated
+    inside that epoch of the book."""
+    epoch = parse_epoch_key(model_key)
+    if epoch is not None:
+        return [r for r in load_decision_records(epoch.book)
+                if in_epoch(r.get("date", ""), model_key)]
     pattern = re.compile(rf"^{re.escape(model_key)}_(\d{{4}})-(\d{{2}})\.jsonl$")
     out: list[dict[str, Any]] = []
     if not TRADES_DIR.exists():

@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from .epoch_keys import parse_epoch_key
 from ..config_loader import (PERFORMANCE_DIR, TRADES_DIR, book_inception_capital,
                              effective_mode, load_settings,
                              starting_capital as _starting_capital_guarded)
@@ -23,6 +24,18 @@ from ..record_class import is_administrative_row
 
 
 def load_performance_history(model_key: str) -> pd.DataFrame:
+    """A book's performance log, or one epoch of it for an epoch key
+    (src/analytics/epoch_keys.py): only rows dated inside the epoch."""
+    epoch = parse_epoch_key(model_key)
+    if epoch is not None:
+        df = load_performance_history(epoch.book)
+        if df.empty:
+            return df
+        days = df["date"].dt.strftime("%Y-%m-%d")
+        keep = days >= epoch.start
+        if epoch.end is not None:
+            keep &= days <= epoch.end
+        return df[keep].reset_index(drop=True)
     path = PERFORMANCE_DIR / f"{model_key}.jsonl"
     if not path.exists():
         return pd.DataFrame()
