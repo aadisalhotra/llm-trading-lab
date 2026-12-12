@@ -1,0 +1,141 @@
+name: Temperature probe
+
+# The temperature probe batch (hub H-OPS-109; H-RES-35 section 3.4; H-OPS-75
+# item 6; H-OPS-76; temperature_honoured_or_ignored_method_2026-12-04.md).
+# scripts/temperature_probe.py holds the design; this file only runs it.
+#
+#   claude  12 calls: claude-sonnet-5-5, claude-opus-5-5, claude-sonnet-4-6,
+#           claude-opus-4-6 x (temperature 1, temperature 0, top_p 0.9), one
+#           fixed retained input.
+#   astra   1 call: gpt-6-astra's 2026-11-21 item-6 probe repeated on the lock.
+#   grok    76 calls: the method's 75 (default / 0 / top, rotated) + one at 5.0.
+#   argon   76 calls: the same for gemini-4-argon.
+#
+# DISPATCH ONLY: never on push, never on a schedule (it needs API secrets,
+# H-OPS-75 item 6). The PI triggers it outside market hours, and the script
+# refuses to start, or to start another call, when a call could reach the
+# session (open - 10 min to close + 10 min, NYSE calendar; an unreadable
+# calendar refuses).
+#
+# SECRETS. Each provider key is given to exactly one step, the step that calls
+# that provider, and to no other step; the script exits if any other provider's
+# key is present in its step. The reference build, the page save and the
+# summary run with no secret at all. Keys are never written to disk: every
+# phase scans its own output for its key (raw and base64) and deletes the
+# output and fails if it is found. Request headers are stored with
+# authentication values replaced by "<redacted>".
+#
+# COMMITS NOTHING: contents: read. The output is uploaded as an artifact; a
+# later docs lane commits the capture under docs/ops/ with its hashes.
+on:
+  workflow_dispatch:
+    inputs:
+      grok_temperature_top:
+        description: "grok-4.7 top of documented temperature range, read from the page today (a number, or 'none' if the page states no range)"
+        required: true
+        type: string
+      argon_temperature_top:
+        description: "gemini-4-argon top of documented temperature range, read from the page today (a number, or 'none')"
+        required: true
+        type: string
+      grok_range_page:
+        description: "The xAI page the top was read from (saved by the run)"
+        required: true
+        type: string
+        default: "https://docs.x.ai/docs/api-reference"
+      argon_range_page:
+        description: "The Google page the top was read from (saved by the run)"
+        required: true
+        type: string
+        default: "https://ai.google.dev/api/generate-content"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: temperature-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      OUT: probe_out
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          # The production lock, exactly as intraday.yml installs it.
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+
+      - name: Build the references (no secrets)
+        id: references
+        run: python scripts/temperature_probe.py references --out "$OUT"
+
+      - name: Claude (H-RES-35 section 3.4)
+        id: claude
+        if: ${{ !cancelled() && steps.references.outcome == 'success' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/temperature_probe.py run --phase claude --out "$OUT"
+
+      - name: Astra (item-6 repeat on the lock)
+        id: astra
+        if: ${{ !cancelled() && steps.references.outcome == 'success' }}
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python scripts/temperature_probe.py run --phase astra --out "$OUT"
+
+      - name: Save the range pages (no secrets)
+        id: pages
+        if: ${{ !cancelled() && steps.references.outcome == 'success' }}
+        env:
+          GROK_TOP: ${{ inputs.grok_temperature_top }}
+          ARGON_TOP: ${{ inputs.argon_temperature_top }}
+          GROK_PAGE: ${{ inputs.grok_range_page }}
+          ARGON_PAGE: ${{ inputs.argon_range_page }}
+        run: >-
+          python scripts/temperature_probe.py pages --out "$OUT"
+          --grok-top "$GROK_TOP" --argon-top "$ARGON_TOP"
+          --grok-page "$GROK_PAGE" --argon-page "$ARGON_PAGE"
+
+      - name: Grok (the method)
+        id: grok
+        if: ${{ !cancelled() && steps.references.outcome == 'success' && steps.pages.outcome == 'success' }}
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python scripts/temperature_probe.py run --phase grok --out "$OUT"
+
+      - name: Argon (the method)
+        id: argon
+        if: ${{ !cancelled() && steps.references.outcome == 'success' && steps.pages.outcome == 'success' }}
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+        run: python scripts/temperature_probe.py run --phase argon --out "$OUT"
+
+      - name: Summary and manifest (no secrets)
+        if: ${{ always() }}
+        run: python scripts/temperature_probe.py summarize --out "$OUT"
+
+      - name: Upload the capture
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: temperature-probe-${{ github.run_id }}
+          path: probe_out/
+          if-no-files-found: error
+          retention-days: 90
