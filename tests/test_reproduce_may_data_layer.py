@@ -55,15 +55,15 @@ from __future__ import annotations
 
 import copy
 import json
-import math
 import os
 import sys
-import warnings
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from scripts.build_monthly_data_layer import build  # noqa: E402
+from tests import layer_compare  # noqa: E402
+from tests.layer_compare import CI_REL_TOL  # noqa: E402
 from scripts.backfill_may_data_layer import (  # noqa: E402
     verify as backfill_verify,
     MODELS as BACKFILL_MODELS,
@@ -86,23 +86,8 @@ EXCLUDE_PREFIX = (
 )
 
 
-# Relative tolerance for float leaves, in CI only; exact (None) everywhere else.
-CI_REL_TOL = 1e-12
-REL_TOL = CI_REL_TOL if os.environ.get("GITHUB_ACTIONS") == "true" else None
-
-
-def _tolerable(a, b) -> bool:
-    """True if a differing pair is a float pair within REL_TOL (CI only). bool is
-    an int subclass, so it is excluded explicitly; two ints are never tolerated."""
-    if REL_TOL is None:
-        return False
-    if isinstance(a, bool) or isinstance(b, bool):
-        return False
-    if not (isinstance(a, (int, float)) and isinstance(b, (int, float))):
-        return False
-    if not (isinstance(a, float) or isinstance(b, float)):
-        return False
-    return math.isclose(a, b, rel_tol=REL_TOL, abs_tol=0.0)
+# The comparison itself (exact locally, float leaves within 1e-12 relative in CI
+# only) lives in tests/layer_compare.py, shared with the June check.
 
 
 def _excluded(path: str) -> bool:
@@ -110,33 +95,8 @@ def _excluded(path: str) -> bool:
 
 
 def _diff(a, b, path, out, tolerated=None):
-    """Recursive structural diff (order-independent for dicts). Records every path
-    where candidate `a` and committed `b` disagree, skipping excluded paths. Float
-    leaves within REL_TOL (CI only) go to `tolerated` instead of `out`."""
-    if _excluded(path):
-        return
-    if isinstance(a, dict) and isinstance(b, dict):
-        for k in a:
-            if k not in b:
-                out.append(("ONLY_CANDIDATE", path + "." + str(k)))
-        for k in b:
-            if k not in a:
-                out.append(("ONLY_COMMITTED", path + "." + str(k)))
-            else:
-                _diff(a[k], b[k], path + "." + str(k), out, tolerated)
-    elif isinstance(a, list) and isinstance(b, list):
-        if len(a) != len(b):
-            out.append(("LISTLEN", path, len(a), len(b)))
-        else:
-            for i in range(len(a)):
-                _diff(a[i], b[i], f"{path}[{i}]", out, tolerated)
-    else:
-        if a != b:
-            if _tolerable(a, b):
-                if tolerated is not None:
-                    tolerated.append((path, a, b, abs(a - b) / abs(b)))
-            else:
-                out.append(("CHANGED", path, a, b))
+    """The shared layer diff with May's exclusions (tests/layer_compare.py)."""
+    layer_compare.diff(a, b, path, out, tolerated, _excluded)
 
 
 def _overlay_authored(candidate: dict, prebf: dict) -> dict:
@@ -189,11 +149,7 @@ def test_reproduce_may_data_layer_exact():
     tolerated: list = []
     _candidate, _committed, diffs = reproduce(tolerated)
     assert not diffs, "reproduce-May diffs:\n" + "\n".join(str(d) for d in diffs)
-    if tolerated:
-        worst = max(t[3] for t in tolerated)
-        warnings.warn(f"reproduce-May NOT EXACT: {len(tolerated)} float field(s) passed "
-                      f"under the CI tolerance (rel {REL_TOL:g}), max relative {worst:.3g}; "
-                      f"first: {tolerated[0][0]}")
+    layer_compare.warn_tolerated("reproduce-May", tolerated)
 
 
 def test_reproduce_may_passes_definition_of_done():
@@ -206,7 +162,7 @@ def test_reproduce_may_passes_definition_of_done():
 def test_ci_tolerance_scope(monkeypatch):
     """The CI tolerance absorbs last-ULP float differences and nothing else; with
     it off (the local default) the same ULP difference is a failure."""
-    mod = sys.modules[__name__]
+    mod = layer_compare
     ulp = 0.08314833686418835          # a real CI-vs-local pair (2026-10-24)
     ulp_b = 0.08314833686418836
     cases = {"ulp": (ulp, ulp_b), "big": (1.0, 1.0 + 1e-10), "int": (3, 4),

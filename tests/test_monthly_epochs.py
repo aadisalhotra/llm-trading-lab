@@ -16,7 +16,10 @@ Pinned here:
     its closure and equal the ledger's terminal values, the venue epoch starts
     from its own inception value, nothing is ranked, the 11-06 cash flag lands
     on the venue epoch only;
-  * June 2026, a month before the rule, still rebuilds to its committed layer.
+  * June 2026, a month before the rule, still rebuilds to its committed layer,
+    under the reproduce-May comparison (tests/layer_compare.py): exact locally,
+    float leaves within 1e-12 relative in CI only, reported as a warning
+    (hub ruling 2026-10-24; H-OPS-112).
 """
 from __future__ import annotations
 
@@ -32,6 +35,7 @@ RULINGS = ROOT / "docs" / "ops" / "research_rulings"
 LEDGER = ROOT / "scripts" / "phase_a_integrity_ledger.json"
 
 from scripts import monthly_epochs as me  # noqa: E402
+from tests import layer_compare  # noqa: E402
 from src.analytics import epoch_keys as ek  # noqa: E402
 from src.config_loader import load_settings  # noqa: E402
 
@@ -248,19 +252,109 @@ def test_november_carries_no_cross_epoch_figure(november):
 
 
 # --------------------------------------------------------- before the rule
+JUNE = ROOT / "reports" / "monthly" / "2026-06" / "data_layer.json"
+JUNE_AUTHORED = {"style_tag", "risk_posture_tag", "strengths", "weaknesses", "evidence", "read",
+                 "note", "status_tag"}
+
+
+def _june_comparable(layer: dict) -> dict:
+    """The layer without its build-time and authored fields, which a build
+    cannot reproduce."""
+    layer = copy.deepcopy(layer)
+    for k in ("generated_at_utc", "source_commit", "provenance"):
+        layer["report_meta"].pop(k, None)
+    for prof in layer["profiles"]:
+        for k in JUNE_AUTHORED:
+            prof.pop(k, None)
+    return layer
+
+
+def _june_check(built: dict, committed: dict) -> list:
+    """The June check: the reproduce-May comparison of a build against the
+    committed layer. Returns the differences; float fields tolerated in CI are
+    reported as a warning."""
+    out: list = []
+    tolerated: list = []
+    layer_compare.diff(_june_comparable(built), _june_comparable(committed), "", out, tolerated)
+    layer_compare.warn_tolerated("June rebuild", tolerated)
+    return out
+
+
 def test_june_still_rebuilds_to_its_committed_layer():
-    """A month before the rule is built exactly as before: June's computed
-    fields equal the committed layer's (authored and build-time fields aside)."""
+    """A month before the rule is built as before: June's computed fields equal
+    the committed layer's (authored and build-time fields aside), exactly
+    locally and within 1e-12 relative on float leaves in CI."""
     from scripts import build_monthly_data_layer as b
-    committed = json.loads((ROOT / "reports" / "monthly" / "2026-06" / "data_layer.json")
-                           .read_text(encoding="utf-8"))
+    committed = json.loads(JUNE.read_text(encoding="utf-8"))
     built = json.loads(json.dumps(b.build("2026-06"), default=str))
-    authored = {"style_tag", "risk_posture_tag", "strengths", "weaknesses", "evidence", "read",
-                "note", "status_tag"}
-    for layer in (committed, built):
-        for k in ("generated_at_utc", "source_commit", "provenance"):
-            layer["report_meta"].pop(k, None)
-        for prof in layer["profiles"]:
-            for k in authored:
-                prof.pop(k, None)
-    assert built == committed
+    diffs = _june_check(built, committed)
+    assert not diffs, "June rebuild diffs:\n" + "\n".join(str(d) for d in diffs[:40])
+
+
+def _leaves(node, path=""):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from _leaves(v, f"{path}.{k}")
+    elif isinstance(node, list):
+        yield path, node
+        for i, v in enumerate(node):
+            yield from _leaves(v, f"{path}[{i}]")
+    else:
+        yield path, node
+
+
+def _set(layer: dict, path: str, value) -> None:
+    import re
+    parts = re.findall(r"\.([^.\[]+)|\[(\d+)\]", path)
+    node = layer
+    for key, idx in parts[:-1]:
+        node = node[key] if key else node[int(idx)]
+    key, idx = parts[-1]
+    if key:
+        node[key] = value
+    else:
+        node[int(idx)] = value
+
+
+def test_june_check_in_ci_mode_tolerates_only_float_noise(monkeypatch):
+    """In CI mode a float leaf within 1e-12 relative passes with a warning;
+    a float beyond it, an integer, a string, a boolean, a key and a list
+    length still fail the June check. Locally the float noise fails too."""
+    committed = _june_comparable(json.loads(JUNE.read_text(encoding="utf-8")))
+    leaves = list(_leaves(committed))
+
+    def first(pred):
+        return next(p for p, v in leaves if pred(v))
+    f_path = first(lambda v: isinstance(v, float) and v != 0.0 and abs(v) > 1e-6)
+    i_path = first(lambda v: isinstance(v, int) and not isinstance(v, bool))
+    s_path = first(lambda v: isinstance(v, str))
+    b_path = first(lambda v: isinstance(v, bool))
+    l_path = first(lambda v: isinstance(v, list) and len(v) > 0)
+    f_val = dict(leaves)[f_path]
+
+    def mutated(path, value):
+        layer = copy.deepcopy(committed)
+        _set(layer, path, value)
+        return layer
+
+    monkeypatch.setattr(layer_compare, "REL_TOL", layer_compare.CI_REL_TOL)
+    with pytest.warns(UserWarning, match="June rebuild NOT EXACT: 1 float field"):
+        assert _june_check(mutated(f_path, f_val * (1 + 2.39e-14)), committed) == []
+    assert _june_check(copy.deepcopy(committed), committed) == []
+
+    beyond = _june_check(mutated(f_path, f_val * (1 + 1e-10)), committed)
+    assert [d[:2] for d in beyond] == [("CHANGED", f_path)]
+    for path, value in ((i_path, dict(leaves)[i_path] + 1), (s_path, dict(leaves)[s_path] + "x"),
+                        (b_path, not dict(leaves)[b_path])):
+        assert [d[:2] for d in _june_check(mutated(path, value), committed)] == \
+            [("CHANGED", path)]
+    shorter = mutated(l_path, dict(leaves)[l_path][:-1])
+    assert [d[:2] for d in _june_check(shorter, committed)] == [("LISTLEN", l_path)]
+    extra = copy.deepcopy(committed)
+    extra["report_meta"]["not_in_the_committed_layer"] = 1
+    assert _june_check(extra, committed) == [
+        ("ONLY_CANDIDATE", ".report_meta.not_in_the_committed_layer")]
+
+    monkeypatch.setattr(layer_compare, "REL_TOL", None)       # local: exact
+    noisy = _june_check(mutated(f_path, f_val * (1 + 2.39e-14)), committed)
+    assert [d[:2] for d in noisy] == [("CHANGED", f_path)]
