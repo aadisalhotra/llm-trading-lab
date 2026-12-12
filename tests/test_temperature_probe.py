@@ -212,7 +212,7 @@ def test_claude_input_is_the_fixed_retained_input_with_its_hashes():
 
 def test_astra_repeats_the_original_probe_input_and_value():
     x = tp.astra_input()
-    assert x["original_probe"]["sent"]["temperature"] == tp.ASTRA_FIELD[1] == 0.3
+    assert x["original_probe"]["sent"]["temperature"] == tp.ASTRA_ORIGINAL_VALUE == 0.3
     assert x["user"] == "What is 17 * 23? Output json only."
 
 
@@ -322,7 +322,7 @@ def test_a_mismatch_stops_the_arm_before_anything_is_sent(refs, monkeypatch, tmp
 
 # ------------------------------------------------------------------ the plan
 def test_plan_counts_and_rotation():
-    assert len(tp.plan_calls("claude")) == 12 and len(tp.plan_calls("astra")) == 1
+    assert len(tp.plan_calls("claude")) == 12 and len(tp.plan_calls("astra")) == 2
     for phase in ("grok", "argon"):
         calls = tp.plan_calls(phase, {phase: 2.0})
         assert len(calls) == 76
@@ -366,7 +366,7 @@ def test_permutation_test_is_seeded_and_one_sided():
 
 
 def _stats(d, l, h, errs=(0, 0, 0), valid=(25, 25, 25)):
-    return {c: {"entropy_bits": e, "valid": v, "errors_4xx": x}
+    return {c: {"entropy_bits": e, "valid": v, "rejected": x}
             for c, e, v, x in zip(tp.CONDITIONS, (d, l, h), valid, errs)}
 
 
@@ -380,6 +380,113 @@ def test_decision_rule_order():
     assert tp.method_decision(_stats(2, 1.9, 2.1), {"p": 0.4})["outcome"] == "ignored"
     assert tp.method_decision(_stats(0.8, 0.7, 0.9), {"p": 0.4})["outcome"] == "inconclusive"
     assert tp.method_decision(_stats(2, 1.9, 2.1), {"p": 0.1})["outcome"] == "inconclusive"
+
+
+# ------------------------------- H-RES-60 section 1 items 3, 4 and 6 (H-OPS-115)
+def test_astra_makes_two_calls_each_with_its_own_record(refs, monkeypatch):
+    monkeypatch.setattr(tp, "market_block", lambda *a, **k: None)
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    net = FakeNet(monkeypatch, lambda req: (200, JSON_CT, chat("gpt-6-astra", '{"answer": 3}')))
+    assert tp.cmd_run(refs, "astra") == tp.EXIT_OK
+    rows = tp.read_table(refs / "astra" / "calls.jsonl")
+    assert [r["condition"] for r in rows] == ["temperature=0.3", "temperature=1"]
+    assert [r["field"]["value"] for r in rows] == [0.3, 1]
+    assert [json.loads(s["body"])["temperature"] for s in net.sent] == [0.3, 1]
+    _, body = ref(refs, "gpt-6-astra")
+    for s in net.sent:                                  # the production body plus one field
+        sent = json.loads(s["body"])
+        del sent["temperature"]
+        assert sent == json.loads(body)
+    assert len({r["files"]["request"] for r in rows}) == 2
+    assert all(r["outcome"]["class"] == "ok" for r in rows)
+
+
+def _grok_once(refs, monkeypatch, tmp_path, status, payload):
+    monkeypatch.setenv("XAI_API_KEY", KEY)
+    FakeNet(monkeypatch, lambda req: (status, JSON_CT, payload))
+    r, _ = ref(refs, "grok-4.7")
+    call = tp.plan_calls("grok", {"grok": 2.0})[1]                # the first "low"
+    return tp.run_one(call, tp.method_input(), r, tmp_path, 1)
+
+
+@pytest.mark.parametrize("status,payload,klass", [
+    (400, {"error": {"message": "temperature must be between 0 and 2"}}, "rejected"),
+    (422, {"error": {"message": "Value must be between 0 and 2"}}, "rejected"),
+    (400, {"error": {"message": "Invalid request: the body could not be parsed"}}, "failed"),
+    (429, {"error": {"message": "Rate limit reached for temperature requests"}}, "failed"),
+    (503, {"error": {"message": "Service unavailable"}}, "failed"),
+    (401, {"error": {"message": "Incorrect API key"}}, "failed"),
+])
+def test_only_a_400_or_422_naming_temperature_or_its_range_is_a_rejection(
+        refs, monkeypatch, tmp_path, status, payload, klass):
+    rec = _grok_once(refs, monkeypatch, tmp_path, status, json.dumps(payload).encode())
+    assert rec["http_status"] == status and rec["outcome"]["class"] == klass
+    assert rec["valid"] is False and rec["invalid_reason"].startswith(klass)
+    assert payload["error"]["message"] in rec["error_body_text"]
+    # recomputable from the stored record alone
+    assert tp.call_outcome(rec) == rec["outcome"]
+
+
+def test_a_range_naming_another_field_is_not_a_rejection():
+    rec = {"http_status": 400, "error_message": "max_tokens must be <= 4096",
+           "numeric_fields": ["max_tokens", "temperature"]}
+    assert tp.call_outcome(rec)["class"] == "failed"
+    assert tp.call_outcome({**rec, "error_message": "must be <= 2"})["class"] == "rejected"
+
+
+def test_no_http_response_is_a_failed_call():
+    o = tp.call_outcome({"adapter": {"ok": False, "error": "Read timed out"}})
+    assert o["class"] == "failed" and "no HTTP response" in o["basis"]
+
+
+def _recs(cond, ok, failed, status=503):
+    good = [{"condition": cond, "http_status": 200, "valid": True, "parsed_n": 10 + i % 30}
+            for i in range(ok)]
+    bad = [{"condition": cond, "http_status": status, "valid": False, "parsed_n": None,
+            "error_message": "Service unavailable"} for _ in range(failed)]
+    return good + bad
+
+
+def test_six_failures_out_of_25_make_the_arm_inconclusive():
+    stats = {"default": tp.condition_stats(_recs("default", 25, 0)),
+             "low": tp.condition_stats(_recs("low", 19, 6)),
+             "high": tp.condition_stats(_recs("high", 25, 0))}
+    assert stats["low"]["valid"] == 19 and stats["low"]["failed"] == 6
+    assert stats["low"]["rejected"] == 0
+    d = tp.method_decision(stats, {"p": 0.001})
+    assert d["outcome"] == "inconclusive" and "low" in d["rule"]
+    # five failures leave 20 valid: the floor is met and the rule moves on
+    stats["low"] = tp.condition_stats(_recs("low", 20, 5))
+    assert "fewer than 20" not in tp.method_decision(stats, {"p": 0.5})["rule"]
+
+
+def test_failed_calls_never_make_a_rejection():
+    stats = {"default": tp.condition_stats(_recs("default", 25, 0)),
+             "low": tp.condition_stats(_recs("low", 0, 25, status=429)),
+             "high": tp.condition_stats(_recs("high", 0, 25, status=429))}
+    assert tp.method_decision(stats, None)["outcome"] == "inconclusive"
+
+
+def test_the_5_0_call_is_read_by_the_same_definition(refs, monkeypatch):
+    values = iter(range(1, 100))
+    _method_run(refs, monkeypatch, lambda req: (
+        (429, JSON_CT, b'{"error": "temperature: too many requests"}')
+        if json.loads(req["body"]).get("temperature") == 5.0
+        else (200, JSON_CT, chat("grok-4.7", json.dumps({"n": next(values)})))))
+    assert tp.cmd_run(refs, "grok") == tp.EXIT_OK
+    assert tp.cmd_summarize(refs) == tp.EXIT_OK
+    five = json.loads((refs / "summary.json").read_text(encoding="utf-8"))["grok"]["temperature_5_0"]
+    assert five["outcome"]["class"] == "failed" and five["reading"].startswith("undetermined")
+
+
+def test_the_capture_records_each_bodys_system_message(refs):
+    assert ref(refs, "grok-4.7")[0]["system_message"] == "empty system message"
+    assert ref(refs, "gemini-4-argon")[0]["system_message"] == "none"
+    assert tp.cmd_summarize(refs) == tp.EXIT_OK
+    facts = json.loads((refs / "summary.json").read_text(encoding="utf-8"))["references"]
+    assert facts["grok-4.7"] == {"key_headers": ["authorization"],
+                                 "system_message": "empty system message"}
+    assert facts["gemini-4-argon"] == {"key_headers": ["x-goog-api-key"], "system_message": "none"}
 
 
 # ---------------------------------------------------------------- the guards

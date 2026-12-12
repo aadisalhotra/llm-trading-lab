@@ -6,6 +6,8 @@ Governing texts, verified by sha256 before this was written:
       9fb5f7b9a0d733270b50fdbf41ea3817a9474559cdc9136e51f00455134c6d5f (13,494 B)
   docs/ops/research_rulings/temperature_honoured_or_ignored_method_2026-12-04.md
       4a83f4198f2972194fd2cc4e8f2e318d2b1ed56c2f9ff75d08c0383697096422 (6,342 B)
+  h_res_59_60_64_rulings_2026-12-12.md section 1 (H-RES-60; hub H-OPS-115)
+      8363219dde20f29d5a88421351e7e58c5e47ecd913db0dc6e00c38c317ca2dde (8,175 B)
 
 What runs. Induced tests, outside market hours, entering no behavioural series.
 Every request is built by the production adapter (src/adapters) at its deployed
@@ -16,9 +18,11 @@ configuration, on the production lock and the production runner
           claude-sonnet-4-6, claude-opus-4-6, 3 calls each (temperature 1,
           temperature 0, top_p 0.9) on one fixed retained trading input:
           12 calls.
-  astra   gpt-6-astra's item-6 probe repeated on the lock: the 2026-11-21 probe's
-          input and value (temperature 0.3, docs/ops/adapter_probes_2026-11-21/):
-          1 call.
+  astra   gpt-6-astra's item-6 probe repeated on the lock, on the 2026-11-21
+          probe's input (docs/ops/adapter_probes_2026-11-21/), at temperature 0.3
+          (that probe's value) and at temperature 1 (H-RES-60 section 1 item 4:
+          one call at 0.3 cannot tell "rejected at any value" from "accepted
+          only at the default"): 2 calls, each recorded separately.
   grok    the method, grok-4.7: 75 calls rotating default / low (0) / high (the
           top of the documented range, read from the provider's page on the day
           and saved), then one call at 5.0: 76 calls.
@@ -42,6 +46,14 @@ probe for that arm, before anything is sent):
      against the body sent instead);
   3. measured quantities are read from the provider's bytes: every response is
      kept as received on the wire and as content-decoded.
+
+What counts as a rejection (H-RES-60 section 1 item 6). A condition is rejected
+only if at least one HTTP 400 or 422 has an error body naming the temperature
+parameter or its range. Every other 4xx (429, 401, 403, 404, ...) and every 5xx,
+and a call that got no HTTP response, is a failed call: recorded, and excluded
+from the entropy as invalid. Fewer than 20 valid responses in a condition make
+the arm inconclusive (method section 3 item 3). The 5.0 call is read the same
+way. Every call's record carries its outcome class and the text it rests on.
 
 References are built first, in a step with no secrets: the same adapters run
 with placeholder keys, and the transport stops each request before it reaches
@@ -87,11 +99,14 @@ CLAUDE_MODELS = ("claude-sonnet-5-5", "claude-opus-5-5", "claude-sonnet-4-6", "c
 CLAUDE_FIELDS: tuple[tuple[str, float], ...] = (("temperature", 1), ("temperature", 0),
                                                 ("top_p", 0.9))
 
-# Astra's item-6 probe of 2026-11-21, repeated on the lock: its system text,
-# its "short" input and its value, read from the committed probe record.
+# Astra's item-6 probe of 2026-11-21, repeated on the lock: its system text and
+# its "short" input, read from the committed probe record, at that probe's value
+# (0.3) and at temperature 1 (H-RES-60 section 1 item 4), one call each.
 ASTRA_MODEL = "gpt-6-astra"
 ASTRA_PROBE_DIR = ROOT / "docs" / "ops" / "adapter_probes_2026-11-21"
-ASTRA_FIELD = ("temperature", 0.3)
+ASTRA_ORIGINAL_VALUE = 0.3
+ASTRA_FIELDS: tuple[tuple[str, float], ...] = (("temperature", ASTRA_ORIGINAL_VALUE),
+                                               ("temperature", 1))
 
 # The method's fixed user message (section 2.1). Both arms' production response
 # formats require JSON (grok-4.7: response_format json_object; gemini-4-argon:
@@ -591,7 +606,7 @@ def astra_input() -> dict[str, Any]:
     manifest = json.loads((ASTRA_PROBE_DIR / "MANIFEST.json").read_text(encoding="utf-8"))
     record = json.loads((ASTRA_PROBE_DIR / "gpt-6-astra.json").read_text(encoding="utf-8"))
     original = next(r for r in record if r.get("probe") == "temperature")
-    if original["sent"].get("temperature") != ASTRA_FIELD[1]:
+    if original["sent"].get("temperature") != ASTRA_ORIGINAL_VALUE:
         raise SystemExit("the 2026-11-21 Astra probe did not send the value repeated here")
     return {"input_id": "adapter_probes_2026-11-21:short", "system": manifest["system"],
             "user": manifest["inputs"]["short"], "images": None,
@@ -657,10 +672,43 @@ def build_reference(arm: dict[str, Any], x: dict[str, Any]) -> tuple[dict[str, A
     return {"arm": arm["arm"], "provider": arm["provider"], "model": arm["model"],
             "input_id": x["input_id"], "method": ex["method"], "url": ex["url"],
             "key_headers": carrier["headers"],
+            "system_message": system_message(arm["provider"], ex["built_body"]),
             "headers": ex["headers"], "checked_headers": ex["checked_headers"],
             "body_sha256": sha256(ex["built_body"]), "body_bytes": len(ex["built_body"]),
             "handover_rules": a.handover_rules, "refreshed": a.refreshed,
             "built_utc": now_utc()}, ex["built_body"]
+
+
+def system_message(provider: str, body: bytes) -> str:
+    """What the production body carries as its system message (H-RES-60
+    section 1 item 3: the capture records that Grok's body carries an empty
+    system message and Argon's carries none)."""
+    obj = _json(body)
+    if not isinstance(obj, dict):
+        return "unreadable body"
+    if provider == "google":
+        sys_ = obj.get("systemInstruction", obj.get("system_instruction"))
+        if sys_ is None:
+            return "none"
+        parts = sys_.get("parts") if isinstance(sys_, dict) else None
+        text = "".join(p.get("text", "") for p in parts or [] if isinstance(p, dict))
+        return "empty" if not text else f"present ({len(text)} characters)"
+    if provider == "anthropic":
+        sys_ = obj.get("system")
+        if sys_ is None:
+            return "none"
+        text = sys_ if isinstance(sys_, str) else "".join(
+            b.get("text", "") for b in sys_ if isinstance(b, dict))
+        return "empty" if not text else f"present ({len(text)} characters)"
+    msgs = [m for m in obj.get("messages") or [] if isinstance(m, dict)
+            and m.get("role") in ("system", "developer")]
+    if not msgs:
+        return "none"
+    content = msgs[0].get("content")
+    text = content if isinstance(content, str) else "".join(
+        c.get("text", "") for c in content or [] if isinstance(c, dict))
+    return (f"empty {msgs[0]['role']} message" if not text
+            else f"{msgs[0]['role']} message present ({len(text)} characters)")
 
 
 def cmd_references(out: Path) -> int:
@@ -722,9 +770,9 @@ def plan_calls(phase: str, tops: dict[str, float] | None = None) -> list[dict[st
                  "condition": f"{name}={value}", "field": (None, name, value), "input": "claude"}
                 for m in CLAUDE_MODELS for name, value in CLAUDE_FIELDS]
     if phase == "astra":
-        name, value = ASTRA_FIELD
         return [{"arm": ASTRA_MODEL, "provider": "openai", "model": ASTRA_MODEL, "path": None,
-                 "condition": f"{name}={value}", "field": (None, name, value), "input": "astra"}]
+                 "condition": f"{name}={value}", "field": (None, name, value), "input": "astra"}
+                for name, value in ASTRA_FIELDS]
     spec = METHOD_ARMS[phase]
     top = (tops or {})[phase]
     values = {"default": None, "low": LOW_VALUE, "high": top}
@@ -784,6 +832,10 @@ def run_one(call: dict[str, Any], x: dict[str, Any], reference: dict[str, Any],
     (rawdir / files["response_wire"]).write_bytes(wire)
     (rawdir / files["response"]).write_bytes(body)
     read = read_response(call["provider"], body, ctype)
+    if not (isinstance(ex["status"], int) and 200 <= ex["status"] < 300):
+        # The error body as text, so the rejection test can be recomputed
+        # from the table (H-RES-60 section 1 item 6).
+        rec["error_body_text"] = redact_url(body.decode("utf-8", "replace"))[:ERROR_BODY_CHARS]
     rec.update({
         "http_status": ex["status"], "content_type": ctype, "decode_error": decode_error,
         "model_named": read["model_named"], "finish_reason": read["finish_reason"],
@@ -803,10 +855,95 @@ def run_one(call: dict[str, Any], x: dict[str, Any], reference: dict[str, Any],
                      "body_sha256": sha256(body), "body_bytes": len(body)},
         "files": files,
     })
+    rec["numeric_fields"] = numeric_fields(ex["sent_body"])
+    rec["outcome"] = call_outcome(rec)
     if call["input"] == "method":
         rec["parsed_n"], rec["invalid_reason"] = parse_n(read["visible_text"])
-        rec["valid"] = rec["parsed_n"] is not None
+        if rec["outcome"]["class"] != "ok":
+            rec["invalid_reason"] = f"{rec['outcome']['class']} call: {rec['outcome']['basis']}"
+        rec["valid"] = rec["parsed_n"] is not None and rec["outcome"]["class"] == "ok"
     return rec
+
+
+# ------------------------------------------------- what counts as a rejection
+# H-RES-60 section 1 item 6: "Rejected: the condition has at least one HTTP 400
+# or 422 whose error body names the temperature parameter or its range. Failed
+# calls: other 4xx and every 5xx are failures. They are recorded and excluded
+# from the entropy as invalid."
+REJECTION_STATUSES = (400, 422)
+ERROR_BODY_CHARS = 4000
+_NAMES_PARAMETER = re.compile(r"(?i)temperature")
+_NUM = r"-?\d+(?:\.\d+)?"
+_NAMES_RANGE = re.compile(
+    r"(?i)(?:between\s+%(n)s\s+and\s+%(n)s"
+    r"|[\[(]\s*%(n)s\s*,\s*%(n)s\s*[\])]"
+    r"|(?:less|greater|more)\s+than(?:\s+or\s+equal\s+to)?\s+%(n)s"
+    r"|(?:<=|>=|<|>)\s*%(n)s"
+    r"|(?:at\s+most|at\s+least|no\s+more\s+than|no\s+less\s+than)\s+%(n)s"
+    r"|(?:maximum|minimum|max|min)(?:\s+value)?(?:\s+(?:is|of|allowed))?\s*:?\s*%(n)s"
+    r"|out\s+of\s+(?:the\s+)?(?:valid\s+|allowed\s+|supported\s+)?range"
+    r"|(?:valid|allowed|supported)\s+range)" % {"n": _NUM})
+
+
+def numeric_fields(body: bytes) -> list[str]:
+    """The request's numeric-valued fields, top level and one object down
+    (generationConfig, thinkingConfig, ...): the fields an error's range could
+    belong to."""
+    obj = _json(body)
+    found: list[str] = []
+    if not isinstance(obj, dict):
+        return found
+
+    def walk(d: dict[str, Any], depth: int) -> None:
+        for k, v in d.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                found.append(k)
+            elif isinstance(v, dict) and depth < 2:
+                walk(v, depth + 1)
+    walk(obj, 0)
+    return sorted(set(found))
+
+
+def call_outcome(rec: dict[str, Any]) -> dict[str, Any]:
+    """One call's class under H-RES-60 section 1 item 6: "ok" (2xx),
+    "rejected" (400 or 422 whose error body names the temperature parameter or
+    its range) or "failed" (any other 4xx, any 5xx, a 400/422 naming neither,
+    or no HTTP response at all), with the text the class rests on."""
+    status = rec.get("http_status")
+    if not isinstance(status, int):
+        why = rec.get("check_failed") or (rec.get("adapter") or {}).get("error") or "no response"
+        return {"class": "failed", "basis": f"no HTTP response ({str(why)[:200]})", "matched": None}
+    if 200 <= status < 300:
+        return {"class": "ok", "basis": f"HTTP {status}", "matched": None}
+    if status in REJECTION_STATUSES:
+        text = " ".join(str(t) for t in (rec.get("error_type"), rec.get("error_message"),
+                                         rec.get("error_body_text")) if t)
+        m = _NAMES_PARAMETER.search(text)
+        if m:
+            return {"class": "rejected",
+                    "basis": f"HTTP {status}; the error body names the temperature parameter",
+                    "matched": m.group(0)}
+        m = _NAMES_RANGE.search(text)
+        # A range is temperature's only when the body names no other numeric
+        # field of the request (max_tokens, top_p, maxOutputTokens, ...): the
+        # request differs from production by the temperature field alone, but
+        # a range naming another field is that field's.
+        others = [f for f in rec.get("numeric_fields") or []
+                  if f.lower() != "temperature" and f.lower() in text.lower()]
+        if m and not others:
+            return {"class": "rejected",
+                    "basis": f"HTTP {status}; the error body names a range and no other field",
+                    "matched": m.group(0)}
+        if m:
+            return {"class": "failed",
+                    "basis": f"HTTP {status}; the range it names belongs to {others}",
+                    "matched": m.group(0)}
+        return {"class": "failed",
+                "basis": f"HTTP {status}; the error body names neither the temperature "
+                         "parameter nor its range", "matched": None}
+    return {"class": "failed", "basis": f"HTTP {status}: not a rejection "
+                                        "(only a 400 or 422 naming temperature or its range is)",
+            "matched": None}
 
 
 def cmd_run(out: Path, phase: str) -> int:
@@ -936,10 +1073,10 @@ def condition_stats(recs: list[dict[str, Any]]) -> dict[str, Any]:
     statuses: dict[str, int] = {}
     for r in recs:
         statuses[str(r.get("http_status"))] = statuses.get(str(r.get("http_status")), 0) + 1
+    classes = [call_outcome(r)["class"] for r in recs]
     return {"calls": len(recs), "valid": len(vals), "invalid": len(recs) - len(vals),
             "http_status_counts": statuses,
-            "errors_4xx": sum(1 for r in recs if isinstance(r.get("http_status"), int)
-                              and 400 <= r["http_status"] < 500),
+            "rejected": classes.count("rejected"), "failed": classes.count("failed"),
             "entropy_bits": entropy_bits(vals) if vals else None,
             "distinct_values": len(counts), "modal_value": mode,
             "modal_share": counts[mode] / len(vals) if vals else None,
@@ -950,12 +1087,15 @@ def condition_stats(recs: list[dict[str, Any]]) -> dict[str, Any]:
 def method_decision(stats: dict[str, dict[str, Any]], test: dict[str, Any] | None) -> dict[str, Any]:
     """The method's section 3 rule, applied in its order. Provisional:
     Research recomputes from the per-call table and writes the cell."""
-    low_err, high_err = stats["low"]["errors_4xx"] > 0, stats["high"]["errors_4xx"] > 0
+    # Section 3.4 as amended by H-RES-60 section 1 item 6: only a rejection
+    # (a 400 or 422 naming temperature or its range) counts; failed calls are
+    # invalid and reach the rule through the 20-valid floor below.
+    low_err, high_err = stats["low"]["rejected"] > 0, stats["high"]["rejected"] > 0
     if low_err and high_err:
-        return {"outcome": "rejected", "rule": "3.4: an error at temperature 0 and at the top"}
+        return {"outcome": "rejected", "rule": "3.4: a rejection at temperature 0 and at the top"}
     if low_err or high_err:
         return {"outcome": "constrained to a range",
-                "rule": f"3.4: an error at {'0' if low_err else 'the top'} only"}
+                "rule": f"3.4: a rejection at {'0' if low_err else 'the top'} only"}
     short = [c for c in CONDITIONS if stats[c]["valid"] < 20]
     if short or test is None:
         return {"outcome": "inconclusive", "rule": f"3.3: fewer than 20 valid in {short}"}
@@ -986,11 +1126,12 @@ def summarize_method(phase: str, out: Path) -> dict[str, Any] | None:
     oor = [r for r in recs if r["condition"] == "out_of_range"]
     five = None
     if oor:
-        s = oor[0].get("http_status")
-        five = {"http_status": s, "error_type": oor[0].get("error_type"),
-                "error_message": oor[0].get("error_message"),
-                "reading": ("accepted within a validated range" if isinstance(s, int) and 400 <= s < 500
-                            else "accepted without range validation" if s == 200 else "undetermined")}
+        o = call_outcome(oor[0])
+        five = {"http_status": oor[0].get("http_status"), "error_type": oor[0].get("error_type"),
+                "error_message": oor[0].get("error_message"), "outcome": o,
+                "reading": {"rejected": "accepted within a validated range",
+                            "ok": "accepted without range validation"}.get(
+                                o["class"], f"undetermined: a failed call ({o['basis']})")}
     return {"arm": METHOD_ARMS[phase]["model"], "calls": len(recs),
             "complete": len(recs) == 3 * CALLS_PER_CONDITION + 1, "conditions": stats,
             "permutation_test": test, "temperature_5_0": five,
@@ -998,14 +1139,30 @@ def summarize_method(phase: str, out: Path) -> dict[str, Any] | None:
 
 
 def summarize_simple(phase: str, out: Path) -> list[dict[str, Any]]:
-    return [{k: r.get(k) for k in ("index", "arm", "condition", "http_status", "error_type",
-                                   "error_message", "finish_reason", "finish_class", "usage",
-                                   "model_named", "check_failed", "adapter")}
+    return [{**{k: r.get(k) for k in ("index", "arm", "condition", "http_status", "error_type",
+                                      "error_message", "finish_reason", "finish_class", "usage",
+                                      "model_named", "check_failed", "adapter")},
+             "outcome": call_outcome(r)}
             for r in read_table(out / phase / "calls.jsonl")]
+
+
+def reference_facts(out: Path) -> dict[str, Any]:
+    """Per arm, from the references: how the key travels (H-OPS-113 item 1)
+    and what the body carries as its system message (H-RES-60 section 1 item 3)."""
+    d = out / "references"
+    facts = {}
+    for p in sorted(d.glob("*.json")) if d.exists() else []:
+        if p.name == "inputs.json":
+            continue
+        r = json.loads(p.read_text(encoding="utf-8"))
+        facts[r["arm"]] = {"key_headers": r.get("key_headers"),
+                           "system_message": r.get("system_message")}
+    return facts
 
 
 def cmd_summarize(out: Path) -> int:
     summary: dict[str, Any] = {"generated_utc": now_utc(), "environment": environment(),
+                               "references": reference_facts(out),
                                "claude": summarize_simple("claude", out),
                                "astra": summarize_simple("astra", out)}
     for phase in METHOD_ARMS:
