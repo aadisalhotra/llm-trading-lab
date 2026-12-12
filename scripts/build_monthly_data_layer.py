@@ -101,6 +101,7 @@ from scripts.monthly_epochs import (  # noqa: E402
     LABEL_SOURCE,
     LABELS,
     book_anchor,
+    first_tick_anchor,
     launch_anchor,
     month_epochs,
     regime_facts,
@@ -2267,12 +2268,43 @@ def _spy_epoch(spy_series, ep, value, win_start, win_end):
     return base, win, cum, month
 
 
-def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_end, risk_free_rate):
+LEADS_RULE = ("h_res_59_60_64_rulings_2026-12-12.md section 2.3: the report says which figure "
+              "leads, in prose (Reports); the layer carries both and does not choose.")
+
+
+def _spy_comparison(ep, anchor, cumulative, spy_cum, last_value, spy_last, clean_start):
+    """h_res_59_60_64 section 2.3: a pilot book's comparison with SPY over the
+    pilot epoch gives, beside the figure from 2026-04-09, the figure from the
+    clean pilot window, anchored at the book's first qualifying tick of
+    clean_start (section 2.1's proofs), for both the book and SPY."""
+    clean = first_tick_anchor(ep.book, clean_start)
+    book_ret = _f(last_value / clean["book_value"] - 1.0)
+    spy_ret = _f(spy_last / clean["benchmark_value"] - 1.0)
+    return {
+        "from_epoch_start": {
+            "from": ep.start, "tick_utc": anchor.get("tick_utc"),
+            "tick_commit": anchor.get("tick_commit"),
+            "spy_anchor": _f(anchor["benchmark_value"]), "book_base": _f(ep.capital),
+            "book_return": cumulative, "spy_return": spy_cum,
+            "alpha": _f(cumulative - spy_cum) if None not in (cumulative, spy_cum) else None},
+        "clean_window": {
+            "from": clean_start, "tick_utc": clean["tick_utc"], "tick_commit": clean["tick_commit"],
+            "spy_anchor": _f(clean["benchmark_value"]), "book_base": _f(clean["book_value"]),
+            "book_return": book_ret, "spy_return": spy_ret, "alpha": _f(book_ret - spy_ret),
+            "source": clean["source"]},
+        "leads": None,
+        "leads_rule": LEADS_RULE,
+    }
+
+
+def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_end, risk_free_rate,
+                   experiment_start=INCEPTION_DATE, clean_start=None):
     """Per (book, epoch) row: performance, curves, underwater, leaderboard,
     one SPY row per (group, epoch) table, and the tables. Every figure stays
     inside its epoch; each book's SPY and alpha use its own anchor, and the
     table's SPY row sits at the epoch's earliest admitted tick (h_res_61
-    sections 1, 2 and 6)."""
+    sections 1, 2 and 6). An epoch that began on the experiment's start also
+    carries the clean-window comparison with SPY (h_res_59_60_64 section 2.3)."""
     perf, equity_series, underwater_series, rows = {}, {}, {}, []
     spy_rows = []
     by_table = defaultdict(list)
@@ -2293,6 +2325,11 @@ def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_en
         # SPY over the same epoch: bought at this book's own anchor and held.
         _sb, _sw, spy_cum, spy_month = _spy_epoch(spy_series, ep, anchor["benchmark_value"],
                                                    win_start, win_end)
+        comparison = None
+        if clean_start and ep.start == experiment_start and inwin and _sw \
+                and inwin[-1][0] >= clean_start:
+            comparison = _spy_comparison(ep, anchor, cumulative, spy_cum, inwin[-1][1],
+                                         _sw[-1][1], clean_start)
 
         perf[key] = {
             "monthly_return": monthly_return,
@@ -2331,6 +2368,8 @@ def _epoch_figures(epochs, month_records, spy_series, anchors, win_start, win_en
             if cumulative is not None and spy_cum is not None else None,
             "spy_epoch": {"monthly_return": spy_month, "cumulative_return_epoch": spy_cum},
         })
+        if comparison is not None:
+            rows[-1]["spy_comparison"] = comparison
 
     # One SPY row per table, at the epoch's earliest admitted tick.
     tables = []
@@ -2425,6 +2464,15 @@ def _epoch_validate(layer):
             issues.append(f"leaderboard[{mk}] label differs from its epoch's")
         if r.get("rank_group") is None and r.get("rank") is not None:
             issues.append(f"leaderboard[{mk}] ranked outside a rank group")
+        # h_res_59_60_64 section 2.3: an epoch from the experiment's start
+        # carries both comparisons with SPY (every epoch layer is after the
+        # clean window opens).
+        ep_ = r.get("epoch") or {}
+        if r.get("book") != "spy_benchmark" and ep_.get("start") == INCEPTION_DATE:
+            sc = r.get("spy_comparison") or {}
+            if not ({"from_epoch_start", "clean_window", "leads"} <= set(sc)):
+                issues.append(f"leaderboard[{mk}] lacks the clean-window comparison with SPY "
+                              "(h_res_59_60_64 section 2.3)")
         for f in r:
             if f.startswith("cumulative") and f.endswith("rank"):
                 issues.append(f"leaderboard[{mk}] carries a ranked cumulative field {f}")
@@ -2527,17 +2575,22 @@ def _apply_epoch_report_meta(rm, epochs, anchors):
                          for k, a in sorted(anchors.items()) if k in epochs},
         "note": ("SPY EOD from the canonical series. monthly_return and month_end_value are the "
                  "calendar month's. Each book's SPY is bought at its own anchor (book_anchors: "
-                 "the first admitted tick carrying the book's decision row on 2026-04-09, the "
-                 "epoch's ledgered anchor otherwise) and held; each table's SPY row sits at the "
-                 "epoch's earliest admitted tick (leaderboard_tables)."),
+                 "the book's first qualifying tick on 2026-04-09 under h_res_59_60_64 section "
+                 "2.1, the epoch's ledgered anchor otherwise) and held; each table's SPY row sits "
+                 "at the epoch's earliest admitted tick (leaderboard_tables). An epoch from "
+                 "2026-04-09 also carries spy_comparison: the figure from 2026-04-09 and the "
+                 "clean-window figure from the book's first qualifying tick of 2026-04-23, with "
+                 "leads (h_res_59_60_64 section 2.3)."),
     })
     rm["methodology_notes"].update({
         "leaderboard_rank_basis": (
             "monthly_return descending within one rank group only (one role, one epoch, one "
             "book size); never a cumulative figure. Each table shows monthly_return (the rank "
             "column) and cumulative_return_epoch (epoch to date) and names its rank column "
-            "(leaderboard_tables[].ranked_by). Unranked: the Exploratory arm and the Pilot arms' "
-            "epochs."),
+            "(leaderboard_tables[].ranked_by). A pilot epoch is ranked in a month that is its "
+            "own (August to October the paper epoch; November the paper epoch to 2026-11-05 and "
+            "the venue epoch from 2026-11-06, each its own group) and unranked once the fresh "
+            "books begin (h_res_59_60_64 section 4). The Exploratory arm is never ranked."),
         "cumulative_return": (
             "cumulative_return_epoch: the month's last EOD value inside the epoch / the "
             "epoch's inception value - 1. Within one epoch; never ranked."),
@@ -2754,8 +2807,9 @@ def build(month: str) -> dict:
     leaderboard_tables = None
     if epoch_rule:
         # Each (book, epoch)'s SPY anchor: per book on the experiment's start,
-        # read from the record; the ledgered epoch anchor otherwise (h_res_61
-        # sections 1 and 6). A pending anchor stops the build here.
+        # its first qualifying tick read from the record (h_res_59_60_64 section
+        # 2.1); the ledgered epoch anchor otherwise (h_res_61 sections 1 and 6).
+        # A book whose first tick no proof admits stops the build here.
         _ledger_anchors = spy_anchors(ledger)
         _anchors = {k: book_anchor(ep, _ledger_anchors, settings["experiment_start_date"])
                     for k, ep in epochs.items()}
@@ -2764,7 +2818,8 @@ def build(month: str) -> dict:
         _pin = ledger["spy_benchmark_anchor"]["date"]
         perf, equity_series, underwater_series, leaderboard, leaderboard_tables = _epoch_figures(
             epochs, may_records, [(d, v) for d, v in spy_series if d != _pin], _anchors,
-            win_start, win_end, risk_free_rate)
+            win_start, win_end, risk_free_rate, settings["experiment_start_date"],
+            clean_window_start)
     else:
         perf = {}
         equity_series = {}

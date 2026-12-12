@@ -25,8 +25,9 @@ Sources, all read by code:
   operational_events.2026-12[spy_epoch_anchors_2026_12_11]
       the SPY anchor of the 2026-11-06 and 2026-12-07 epochs;
   the committed record (git history) for the 2026-04-09 epochs: each book's
-      anchor is the benchmark_value of the first scheduled production tick
-      carrying that book's decision row (h_res_57_rulings_2026-12-11.md section 1;
+      anchor is the benchmark_value at its first qualifying tick, proved from
+      git by h_res_59_60_64_rulings_2026-12-12.md section 2.1's three proofs
+      (replacing h_res_57_rulings_2026-12-11.md section 1 item 1;
       h_res_61_monthly_builder_rulings_2026-12-12.md sections 1 and 6). The
       ledger's spy_benchmark_anchor (680.40, withdrawn) is never used here;
   config/settings.json experiment_start_date and starting_capital.
@@ -41,7 +42,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -114,6 +115,9 @@ class Epoch:
     capital: float
     start: str
     end: str | None              # final session, when the ledger records one
+    # Set by month_epochs: a pilot epoch is the month's current epoch, ranked
+    # in that month's layer (h_res_59_60_64 section 4).
+    current_in_month: bool = False
 
     @property
     def closed(self) -> bool:
@@ -137,10 +141,13 @@ class Epoch:
     @property
     def rank_group(self) -> str | None:
         """Books ranked together: same role, same epoch, same book size. None:
-        never ranked (DeepSeek, the pilot epochs)."""
-        if self.group not in RANKED_GROUPS:
-            return None
-        return f"{self.group} | {self.venue} | {self.start} | ${self.capital:,.0f}"
+        never ranked (the Exploratory arm, DeepSeek), or a pilot epoch shown in a
+        month that is not its own (h_res_59_60_64 section 4: within a month's
+        own layer the pilot epoch is that month's current epoch and its arms are
+        ranked; a closed pilot epoch shown beside current ones is not)."""
+        if self.group in RANKED_GROUPS or (self.group == GROUP_PILOT and self.current_in_month):
+            return f"{self.group} | {self.venue} | {self.start} | ${self.capital:,.0f}"
+        return None
 
     def overlaps(self, win_start: str, win_end: str) -> bool:
         return self.start <= win_end and (self.end is None or self.end >= win_start)
@@ -246,7 +253,14 @@ def month_epochs(ledger: dict[str, Any], settings: dict[str, Any], books: list[s
     missing = [b for b in books if b not in epochs]
     if missing:
         raise KeyError(f"books with no role in the builder's mapping: {missing}")
-    return [e for b in books for e in epochs[b] if e.overlaps(win_start, win_end)]
+    # h_res_59_60_64 section 4: a pilot epoch is the month's current epoch until
+    # the ranked roles begin (the handover's fresh books): August to October the
+    # paper epoch; November the paper epoch to 2026-11-05 and the venue epoch
+    # from 2026-11-06, each its own group. From the month the fresh books start,
+    # a pilot epoch is a closed epoch shown beside current ones: unranked.
+    ranked_from = min(e.start for es in epochs.values() for e in es if e.group in RANKED_GROUPS)
+    return [replace(e, current_in_month=(e.group == GROUP_PILOT and win_end < ranked_from))
+            for b in books for e in epochs[b] if e.overlaps(win_start, win_end)]
 
 
 def spy_anchors(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -266,37 +280,39 @@ def spy_anchors(ledger: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 # ------------------------------------------------------------- per-book anchors
-# h_res_57_rulings_2026-12-11.md section 1 and h_res_61 sections 1 and 6: on
-# 2026-04-09 "admitted" means a scheduled production tick that committed decision
-# rows, and each book's anchor is the benchmark_value of the first such tick
-# carrying that book's decision row.
+# h_res_59_60_64_rulings_2026-12-12.md section 2.1 (replacing h_res_57 section 1
+# item 1; hub H-OPS-115): "The first qualifying tick of a book is the earliest
+# tick whose decision rows were committed by the production workflow on CI, with
+# any trigger (cron or manual dispatch), from which the book's committed state
+# descends. A run on a local computer never qualifies. Neither does a commit
+# whose rows were later reverted or superseded out of the book's history."
+# Each book's 2026-04-09 anchor is the benchmark_value recorded at its first
+# qualifying tick.
 #
-# What the selector below can and cannot prove (hub H-OPS-114): it picks the
-# first commit by the tick bot whose subject is "intraday tick <UTC>". That
-# excludes local runs (they commit under the operator's name), but NOT a manual
-# workflow_dispatch run of the same workflow, which commits with the same author
-# and subject. Whether a tick was scheduled is a property of its Actions run
-# (event: schedule vs workflow_dispatch), which the git record does not carry.
-# 1d1deb683 (2026-04-09T23:20:49Z, 19:20 ET, after the close) is the commit of
-# the 19:17 ET forced manual dispatch, so it is not admitted; the Actions run
-# records for the 2026-04-09 ticks are no longer listed by the API, so the
-# trigger of 010ae46df is not established from them either (H-OPS-114 return).
-PRODUCTION_TICK_AUTHOR = "llm-trading-lab-bot"
-PRODUCTION_TICK_SUBJECT = "intraday tick "
-
-# A book whose anchor waits on a Research answer: the value is read by code but
-# never used, and any build that needs it stops (hub H-OPS-113 and H-OPS-114:
-# the Sonnet and Opus books' values stay failing placeholder checks until
-# Research answers H-RES-59).
-PENDING_ANCHORS: dict[tuple[str, str], str] = {
-    ("claude", "2026-04-09"): "H-RES-59 (the Sonnet book's 2026-04-09 anchor)",
-    ("claude_opus", "2026-04-09"): "H-RES-59 (the Opus book's 2026-04-09 anchor: its first "
-                                   "bot tick, 1d1deb683, was a manual dispatch)",
-}
+# The run records are gone for the 2026-04-09 ticks (H-OPS-114), so the trigger
+# is not read; section 2.1 names what counts as proof, and each candidate tick
+# must pass all three, checked here from git:
+#   1. identity and form: the commit is made by intraday.yml's git identity
+#      (TICK_AUTHOR) with the workflow's commit form "<mode> tick <UTC>", and the
+#      subject's timestamp agrees with the commit's author date;
+#   2. in main: the commit is in main's history;
+#   3. the book's state descends from it: the decision row is one the book's
+#      trades file on main still holds, attributed to this commit (git blame,
+#      following renames: a row moved into the book's file keeps its tick), and
+#      the commit's write of a state file is in the history of the book's state
+#      file on main (git log --follow: a state file renamed into the book counts).
+# Candidates are the book's rows on main dated `start`, oldest commit first; a
+# candidate that fails is skipped; when none passes, the build stops
+# (AnchorUnproven). A row a local commit added is a candidate that fails proof 1.
+TICK_AUTHOR = ("llm-trading-lab-bot", "actions@github.com")   # intraday.yml's git config
+_TICK_SUBJECT = re.compile(r"^(intraday|end-of-day) tick (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$")
+# The subject's timestamp is `date -u` evaluated just before `git commit` in the
+# same shell step; the author date is set by that commit.
+_TICK_CLOCK_SECONDS = 120
 
 
-class AnchorPending(RuntimeError):
-    """A book's SPY anchor awaits a Research ruling; nothing is built on it."""
+class AnchorUnproven(RuntimeError):
+    """No tick on the date passes section 2.1's three proofs for the book."""
 
 
 def _git(*args: str) -> str:
@@ -304,49 +320,145 @@ def _git(*args: str) -> str:
                           encoding="utf-8").stdout
 
 
+def _git_ok(*args: str) -> bool:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode == 0
+
+
+@lru_cache(maxsize=None)
+def main_ref() -> str:
+    """The ref holding main's history: origin/main when fetched (CI's full
+    checkout, a worktree), else a local main."""
+    for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+        if _git_ok("rev-parse", "--verify", "--quiet", ref):
+            return ref
+    raise RuntimeError("no main ref (origin/main or main) to prove a tick against")
+
+
+def _added_lines(sha: str, path: str) -> list[str]:
+    """The JSON lines commit `sha` added to `path`, as committed."""
+    return [line[1:].rstrip("\r") for line in _git("show", "--format=", sha, "--", path).splitlines()
+            if line.startswith("+{")]
+
+
 def _added_rows(sha: str, path: str) -> list[dict[str, Any]]:
     """The JSON rows commit `sha` added to `path`."""
-    out = []
-    for line in _git("show", "--format=", sha, "--", path).splitlines():
-        if line.startswith("+{"):
-            out.append(json.loads(line[1:].rstrip("\r")))
+    return [json.loads(line) for line in _added_lines(sha, path)]
+
+
+def tick_identity(sha: str) -> tuple[bool, str, str | None]:
+    """Proof 1: (passes, why, the subject's UTC timestamp)."""
+    name, email, adate, subject = _git("log", "-1", "--format=%an%x09%ae%x09%aI%x09%s",
+                                       sha).rstrip("\n").split("\t", 3)
+    if (name, email) != TICK_AUTHOR:
+        return False, f"author {name} <{email}> is not the workflow's identity", None
+    m = _TICK_SUBJECT.match(subject)
+    if not m:
+        return False, f"subject {subject!r} is not the workflow's commit form", None
+    stamp = datetime.fromisoformat(m[2].replace("Z", "+00:00"))
+    gap = abs((datetime.fromisoformat(adate) - stamp).total_seconds())
+    if gap > _TICK_CLOCK_SECONDS:
+        return False, f"subject time {m[2]} is {gap:.0f} s from the author date {adate}", m[2]
+    return True, f"{name} <{email}>, '{subject}', author date {adate}", m[2]
+
+
+@lru_cache(maxsize=None)
+def _state_history_on_main(book: str) -> dict[str, str]:
+    """{commit: the path it wrote} along the book's state file's history on
+    main, following renames."""
+    out: dict[str, str] = {}
+    log = _git("log", "--follow", "--name-only", "--format=%x00%H", main_ref(), "--",
+               f"data/state/{book}.json")
+    for chunk in log.split("\x00")[1:]:
+        lines = [x for x in chunk.splitlines() if x.strip()]
+        if lines:
+            out[lines[0]] = lines[1] if len(lines) > 1 else f"data/state/{book}.json"
     return out
 
 
 @lru_cache(maxsize=None)
+def _blamed_rows(path: str) -> tuple[tuple[str, str, int, str], ...]:
+    """(commit, the path the commit wrote, author time, line) for every line of
+    `path` on main, following renames."""
+    out, cur = [], {}
+    for line in _git("blame", "--line-porcelain", main_ref(), "--", path).splitlines():
+        if line.startswith("\t"):
+            out.append((cur["sha"], cur.get("filename", path), cur.get("time", 0),
+                        line[1:].rstrip("\r")))
+        elif re.match(r"^[0-9a-f]{40} \d+ \d+", line):
+            cur = {"sha": line.split()[0]}
+        elif line.startswith("filename "):
+            cur["filename"] = line[len("filename "):]
+        elif line.startswith("author-time "):
+            cur["time"] = int(line.split()[1])
+    return tuple(out)
+
+
+def tick_proofs(sha: str, book: str, row_path: str) -> dict[str, Any]:
+    """Section 2.1's three proofs for one candidate tick of `book` whose row
+    the book's trades file on main holds (blamed to `sha`, written at
+    `row_path`)."""
+    ok1, why1, stamp = tick_identity(sha)
+    in_main = _git_ok("merge-base", "--is-ancestor", sha, main_ref())
+    states = _state_history_on_main(book)
+    wrote = states.get(sha)
+    return {
+        "passes": ok1 and in_main and wrote is not None, "tick_utc": stamp,
+        "identity_and_form": {"passes": ok1, "detail": why1},
+        "in_main": {"passes": in_main, "ref": main_ref()},
+        "state_descends": {
+            "passes": wrote is not None,
+            "detail": (f"its decision row, written at {row_path}, is in the book's trades file "
+                       f"on {main_ref()}; the commit "
+                       + (f"wrote {wrote}, in the history of data/state/{book}.json (--follow)"
+                          if wrote else f"wrote no state file in the history of "
+                                        f"data/state/{book}.json (--follow)"))},
+    }
+
+
+@lru_cache(maxsize=None)
 def first_tick_anchor(book: str, start: str) -> dict[str, Any]:
-    """The SPY benchmark_value of the first production tick that carries a
-    decision row for `book` dated `start`, read from the committed history."""
+    """The SPY benchmark_value (and the book's total_value) at the book's first
+    qualifying tick on `start` (section 2.1), read from the committed history."""
     if _git("rev-parse", "--is-shallow-repository").strip() == "true":
         raise RuntimeError("first_tick_anchor needs the full git history (a shallow clone "
                            "cannot show which tick first carried a book's row)")
     trades = f"data/trades/{book}_{start[:7]}.jsonl"
-    intraday = f"data/intraday/{book}_{start}.jsonl"
-    log = _git("log", "--reverse", "--format=%H%x09%an%x09%s", "--", trades)
-    for line in log.splitlines():
-        sha, author, subject = line.split("\t", 2)
-        if author != PRODUCTION_TICK_AUTHOR or not subject.startswith(PRODUCTION_TICK_SUBJECT):
+    cands: dict[str, tuple[int, str, str]] = {}
+    for sha, path, t, line in _blamed_rows(trades):
+        row = json.loads(line) if line.startswith("{") else {}
+        if row.get("date") == start and sha not in cands:
+            cands[sha] = (t, path, row.get("model_key") or book)
+    refused = []
+    for sha, (_t, row_path, written_key) in sorted(cands.items(), key=lambda kv: kv[1][0]):
+        proofs = tick_proofs(sha, book, row_path)
+        if not proofs["passes"]:
+            refused.append({"tick_commit": sha, **{k: v for k, v in proofs.items()
+                                                   if k not in ("passes",)}})
             continue
-        if not any(r.get("date") == start for r in _added_rows(sha, trades)):
-            continue
-        values = {r["benchmark_value"] for r in _added_rows(sha, intraday)
-                  if r.get("benchmark_value") is not None}
-        if len(values) != 1:
-            raise ValueError(f"{book}: tick {sha[:9]} adds {len(values)} SPY values to {intraday}")
-        tick_utc = subject[len(PRODUCTION_TICK_SUBJECT):].strip()
-        return {"benchmark_value": float(values.pop()), "tick_commit": sha, "tick_utc": tick_utc,
-                "source": (f"first production tick carrying {book}'s decision row: "
-                           f"{sha[:9]} ({subject}), {intraday}")}
-    raise ValueError(f"{book}: no production tick carries a decision row dated {start}")
+        # The SPY mark the tick wrote beside the row, under the key it wrote it as.
+        intraday = f"data/intraday/{written_key}_{start}.jsonl"
+        marks = [r for r in _added_rows(sha, intraday) if r.get("benchmark_value") is not None]
+        values = {r["benchmark_value"] for r in marks}
+        if len(values) != 1 or len(marks) != 1:
+            raise ValueError(f"{book}: tick {sha[:9]} adds {len(marks)} rows and {len(values)} "
+                             f"SPY values to {intraday}")
+        return {"benchmark_value": float(values.pop()), "book_value": float(marks[0]["total_value"]),
+                "tick_commit": sha, "tick_utc": proofs["tick_utc"],
+                "row_written_at": row_path, "intraday_row": intraday,
+                "proofs": {k: proofs[k] for k in ("identity_and_form", "in_main", "state_descends")},
+                "refused_earlier": refused,
+                "source": (f"first qualifying tick carrying {book}'s decision row "
+                           f"(h_res_59_60_64 section 2.1): {sha[:9]} ({proofs['tick_utc']}), "
+                           f"{intraday}")}
+    detail = "; ".join(f"{r['tick_commit'][:9]}: " + ", ".join(
+        f"{k} fails ({v.get('detail', v.get('ref'))})" for k, v in r.items()
+        if isinstance(v, dict) and not v["passes"]) for r in refused)
+    raise AnchorUnproven(f"{book}: no tick on {start} passes the three proofs of "
+                         f"h_res_59_60_64 section 2.1" + (f" -- {detail}" if detail else ""))
 
 
 def launch_anchor(book: str, start: str) -> dict[str, Any]:
-    """A book's anchor on the experiment's start, read from the record; a
-    pending one stops whatever needs it."""
-    pending = PENDING_ANCHORS.get((book, start))
-    if pending:
-        raise AnchorPending(f"{book}: the SPY anchor of its epoch from {start} awaits "
-                            f"{pending}; nothing is built on it until Research answers")
+    """A book's anchor on the experiment's start: its first qualifying tick."""
     return first_tick_anchor(book, start)
 
 
@@ -390,15 +502,16 @@ _INSTALL_MARGIN_SECONDS = 300
 
 @lru_cache(maxsize=None)
 def first_tick_after(release_utc: str, book: str = "claude") -> dict[str, Any]:
-    """The first production tick (tick-bot "intraday tick" commit) whose cycle
-    fetched its data after `release_utc`, read from `book`'s trades rows."""
+    """The first production tick (proofs 1 and 2 of h_res_59_60_64 section 2.1:
+    the workflow's identity and commit form, in main) whose cycle fetched its
+    data after `release_utc`, read from `book`'s trades rows."""
     rel = datetime.fromisoformat(release_utc.replace("Z", "+00:00"))
     trades = f"data/trades/{book}_{release_utc[:7]}.jsonl"
-    log = _git("log", "--reverse", "--format=%H%x09%an%x09%s",
-               f"--since={release_utc[:10]}T00:00:00Z", "--", trades)
-    for line in log.splitlines():
-        sha, author, subject = line.split("\t", 2)
-        if author != PRODUCTION_TICK_AUTHOR or not subject.startswith(PRODUCTION_TICK_SUBJECT):
+    log = _git("log", "--reverse", "--format=%H", f"--author={TICK_AUTHOR[0]}",
+               f"--since={release_utc[:10]}T00:00:00Z", main_ref(), "--", trades)
+    for sha in log.split():
+        ok, _why, stamp = tick_identity(sha)
+        if not ok or not _git_ok("merge-base", "--is-ancestor", sha, main_ref()):
             continue
         fetched = {r["fetch_started_at"] for r in _added_rows(sha, trades)
                    if r.get("fetch_started_at") and r.get("cycle_id")}
@@ -415,7 +528,7 @@ def first_tick_after(release_utc: str, book: str = "claude") -> dict[str, Any]:
         cycle = cycles.pop()
         start = (f"{cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}T{cycle[9:11]}:{cycle[11:13]}:"
                  f"{cycle[13:15]}Z")
-        return {"tick_commit": sha, "tick_utc": subject[len(PRODUCTION_TICK_SUBJECT):].strip(),
+        return {"tick_commit": sha, "tick_utc": stamp,
                 "cycle_id": cycle, "cycle_start_utc": start,
                 "fetch_started_at": at.isoformat()}
     raise ValueError(f"no production tick after {release_utc} in {trades}")

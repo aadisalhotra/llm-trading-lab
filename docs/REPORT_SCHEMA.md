@@ -200,17 +200,21 @@ reproduce gates.
 - **Labels**, on every leaderboard row, performance row, profile and epoch
   block, are Research's verbatim: the amendment's for open epochs, the original
   file's for closed ones.
-- **SPY anchors** (H-RES-61 sections 1 and 6; `h_res_57_rulings_2026-12-11.md`
-  section 1). On 2026-04-09 each book's anchor is the `benchmark_value` of the
-  first scheduled production tick carrying that book's decision row, read from
-  the git history by code (`monthly_epochs.first_tick_anchor`; the full history
-  is required). The reader selects tick-bot commits ("intraday tick <UTC>"),
-  which excludes local runs but cannot tell a scheduled run from a manual
-  `workflow_dispatch`: the trigger lives in the Actions run record, not in git.
-  Later epochs use the ledger's anchor for their start. The withdrawn 680.40 is
-  never used. A book whose anchor awaits a ruling (`PENDING_ANCHORS`: the Sonnet
-  and Opus books, H-RES-59; Opus's first bot tick 1d1deb683 was the 19:17 ET
-  forced manual dispatch) stops any build that needs it (`AnchorPending`).
+- **SPY anchors** (H-RES-61 sections 1 and 6; `h_res_59_60_64_rulings_2026-12-12.md`
+  section 2.1, which replaces `h_res_57_rulings_2026-12-11.md` section 1 item 1).
+  On 2026-04-09 each book's anchor is the `benchmark_value` at its first
+  qualifying tick: the earliest tick committed by the production workflow on CI,
+  cron or manual, from which the book's committed state descends; a local run
+  never qualifies. Read by code from the git history
+  (`monthly_epochs.first_tick_anchor`; the full history is required), each
+  candidate passing section 2.1's three proofs: (1) the workflow's git identity
+  and commit form, subject time agreeing with the author date; (2) in main's
+  history; (3) the book's state descends from it: the row is still in the book's
+  trades file on main, blamed to the tick (following renames), and the tick's
+  state write is in the book's state-file history (`--follow`). Each anchor
+  records its proofs and the candidates refused. Later epochs use the ledger's
+  anchor for their start. The withdrawn 680.40 is never used. A book no tick
+  qualifies for stops the build (`AnchorUnproven`).
   `report_meta.spy_benchmark.book_anchors` lists each row's anchor with its tick.
 - **leaderboard[]**: `model` (epoch key), `book`, `group`, `label`, `epoch`
   {key, start, end, status, venue, inception_value_usd, label, label_source,
@@ -221,7 +225,12 @@ reproduce gates.
   epoch's inception value; never ranked), `spy_relative_alpha_epoch` (against
   SPY from the book's own anchor), `spy_epoch`, `cumulative_return_clean` (the
   clean window applies only to the epochs that began 2026-04-09;
-  `source: not_applicable` elsewhere), `data_confidence`. One SPY row per
+  `source: not_applicable` elsewhere), `data_confidence`, and on an epoch from
+  2026-04-09 `spy_comparison` (h_res_59_60_64 section 2.3): `from_epoch_start`
+  and `clean_window` (from the book's first qualifying tick of 2026-04-23, book
+  and SPY both based there), each {from, tick_utc, tick_commit, spy_anchor,
+  book_base, book_return, spy_return, alpha}, and `leads` (null in the layer:
+  Reports says which figure leads, in prose). One SPY row per
   (group, epoch) table, keyed `spy_benchmark|<group>|<start>`, anchored at the
   epoch's earliest admitted tick.
 - **leaderboard_tables[]** (H-RES-61 section 2): one per (group, epoch):
@@ -233,8 +242,12 @@ reproduce gates.
   benchmark_value}] and `note` naming them.
 - **Ranks** only within one `rank_group` (one role, one epoch, one book size):
   the confirmatory arms' broker-paper epoch and the fallbacks' internal-paper
-  epoch from 2026-12-07. By `monthly_return` descending, never by a cumulative
-  figure. The Pilot arms' epochs and DeepSeek are unranked.
+  epoch from 2026-12-07, and a pilot epoch in a month that is its own
+  (h_res_59_60_64 section 4: August to October the paper epoch's five arms;
+  November the paper epoch to 2026-11-05 and the venue epoch from 2026-11-06,
+  each its own group; from December a closed pilot epoch beside current ones is
+  unranked). By `monthly_return` descending, never by a cumulative figure.
+  DeepSeek (the Exploratory arm) is shown, unranked, labelled exploratory.
 - **Curves** are indexed to 100 at each book's inception value in its epoch, at
   the book's first admitted tick, with an `inception` point when the epoch starts
   in the month; points are the month's closes inside the epoch. Underwater is
