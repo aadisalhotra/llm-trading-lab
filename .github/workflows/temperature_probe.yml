@@ -21,9 +21,13 @@ name: Temperature probe
 # that provider, and to no other step; the script exits if any other provider's
 # key is present in its step. The reference build, the page save and the
 # summary run with no secret at all. Keys are never written to disk: every
-# phase scans its own output for its key (raw and base64) and deletes the
+# phase scans its own output for its key (raw, base64 and percent-encoded) in a
+# finally, so an unhandled exception is scanned too, and deletes the phase's
 # output and fails if it is found. Request headers are stored with
-# authentication values replaced by "<redacted>".
+# authentication values replaced by "<redacted>", and every stored URL has any
+# key= query value replaced the same way; the reference build refuses an arm
+# whose key would travel in the URL rather than a header. The checkout keeps
+# no credentials (persist-credentials: false).
 #
 # COMMITS NOTHING: contents: read. The output is uploaded as an artifact; a
 # later docs lane commits the capture under docs/ops/ with its hashes.
@@ -68,6 +72,8 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+          # No token is left in .git/config for later steps (H-OPS-111 item 1).
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -61,9 +61,12 @@ import logging
 import math
 import os
 import random
+import re
+import shutil
 import statistics
 import sys
 import time
+import urllib.parse
 import urllib.request
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -196,7 +199,28 @@ def checked_headers(pairs: list[tuple[str, str]]) -> list[list[str]]:
 
 
 def redact_headers(pairs: list[tuple[str, str]]) -> list[list[str]]:
-    return [[k, "<redacted>" if k.lower() in AUTH_HEADERS else v] for k, v in pairs]
+    return [[k, "<redacted>" if k.lower() in AUTH_HEADERS else redact_url(v)] for k, v in pairs]
+
+
+# Query parameters that can carry a credential (H-OPS-111 item 1). Every URL the
+# probe stores -- request, response headers, error text -- passes through
+# redact_url, so a key in a query string never reaches the output.
+SECRET_QUERY_PARAMS = ("key", "api_key", "apikey", "api-key", "access_token")
+_SECRET_QUERY = re.compile(r"(?i)([?&](?:%s)=)[^&#\s\"'<>]*"
+                           % "|".join(re.escape(p) for p in SECRET_QUERY_PARAMS))
+
+
+def redact_url(text: str) -> str:
+    """`text` with the value of every key= (and similar) query parameter replaced."""
+    return _SECRET_QUERY.sub(r"\1<redacted>", text)
+
+
+def key_carrier(url: str, headers: list[tuple[str, str]], key: str) -> dict[str, Any]:
+    """Where `key` travels in one request: in the URL (raw or percent-encoded)
+    and in which headers, by lower-cased name."""
+    forms = {key, urllib.parse.quote(key, safe=""), urllib.parse.quote_plus(key)}
+    return {"in_url": any(f in url for f in forms),
+            "headers": sorted({k.lower() for k, v in headers if key in v})}
 
 
 def sha256(b: bytes) -> str:
@@ -209,26 +233,38 @@ class Interceptor:
     against the reference and adds the one field before it is sent."""
 
     def __init__(self, *, dry: bool, reference: dict[str, Any] | None = None,
-                 field: tuple[str | None, str, Any] | None = None) -> None:
-        self.dry, self.reference, self.field = dry, reference, field
+                 field: tuple[str | None, str, Any] | None = None,
+                 secret: str | None = None) -> None:
+        self.dry, self.reference, self.field, self.secret = dry, reference, field, secret
         self.exchanges: list[dict[str, Any]] = []
 
     # called by every patched transport with the request as the adapter built it
     def on_request(self, method: str, url: str, headers: list[tuple[str, str]],
                    body: bytes) -> bytes:
-        ex: dict[str, Any] = {"method": method, "url": url, "headers": redact_headers(headers),
+        ex: dict[str, Any] = {"method": method, "url": redact_url(url),
+                              "headers": redact_headers(headers),
                               "checked_headers": checked_headers(headers),
                               "built_body": body, "sent_body": None, "inserted": None,
                               "offset": None, "status": None, "response_headers": [],
-                              "chunks": [], "sent": False}
+                              "chunks": [], "sent": False,
+                              "key_carrier": None if not self.secret
+                              else key_carrier(url, headers, self.secret)}
         self.exchanges.append(ex)
         if self.dry:
             raise DryRunAbort()
         if len(self.exchanges) > 1:
             raise ProbeCheckFailed("a second HTTP request inside one call")
         ref = self.reference or {}
+        carrier = ex["key_carrier"]
+        if carrier is not None:
+            if carrier["in_url"]:
+                raise ProbeCheckFailed("the key would travel in the URL")
+            if "key_headers" in ref and carrier["headers"] != ref["key_headers"]:
+                raise ProbeCheckFailed(f"the key travels in {carrier['headers']}, "
+                                       f"not the reference's {ref['key_headers']}")
         if url != ref.get("url"):
-            raise ProbeCheckFailed(f"URL {url!r} differs from the reference {ref.get('url')!r}")
+            raise ProbeCheckFailed(f"URL {redact_url(url)!r} differs from the reference "
+                                   f"{redact_url(str(ref.get('url')))!r}")
         if method != ref.get("method"):
             raise ProbeCheckFailed(f"method {method} differs from the reference")
         if ex["checked_headers"] != ref.get("checked_headers"):
@@ -249,7 +285,7 @@ class Interceptor:
         ex = self.exchanges[-1]
         ex["status"] = status
         ex["response_headers"] = [[k, "<redacted>" if k.lower() in REDACTED_RESPONSE_HEADERS
-                                   else v] for k, v in headers]
+                                   else redact_url(v)] for k, v in headers]
 
     @property
     def sink(self) -> list[bytes]:
@@ -603,8 +639,9 @@ INPUTS: dict[str, Callable[[], dict[str, Any]]] = {"claude": claude_input, "astr
 
 def build_reference(arm: dict[str, Any], x: dict[str, Any]) -> tuple[dict[str, Any], bytes]:
     """Run the production adapter with the transport stopped before the
-    network: the request it would send, as the reference."""
-    icpt = Interceptor(dry=True)
+    network: the request it would send, as the reference. The adapter runs on
+    the placeholder key, which must travel in a header and not in the URL."""
+    icpt = Interceptor(dry=True, secret=os.environ.get(PHASE_KEYS[arm["phase"]]))
     a = adapter_for(arm["provider"], arm["model"])
     with intercept(icpt):
         try:
@@ -614,8 +651,12 @@ def build_reference(arm: dict[str, Any], x: dict[str, Any]) -> tuple[dict[str, A
     if len(icpt.exchanges) != 1:
         raise SystemExit(f"{arm['arm']}: reference build made {len(icpt.exchanges)} requests, not 1")
     ex = icpt.exchanges[0]
+    carrier = ex["key_carrier"]
+    if carrier is None or carrier["in_url"] or not carrier["headers"]:
+        raise SystemExit(f"{arm['arm']}: the key does not travel in a header only: {carrier}")
     return {"arm": arm["arm"], "provider": arm["provider"], "model": arm["model"],
             "input_id": x["input_id"], "method": ex["method"], "url": ex["url"],
+            "key_headers": carrier["headers"],
             "headers": ex["headers"], "checked_headers": ex["checked_headers"],
             "body_sha256": sha256(ex["built_body"]), "body_bytes": len(ex["built_body"]),
             "handover_rules": a.handover_rules, "refreshed": a.refreshed,
@@ -702,9 +743,9 @@ def plan_calls(phase: str, tops: dict[str, float] | None = None) -> list[dict[st
 
 
 def run_one(call: dict[str, Any], x: dict[str, Any], reference: dict[str, Any],
-            rawdir: Path, index: int) -> dict[str, Any]:
+            rawdir: Path, index: int, secret: str | None = None) -> dict[str, Any]:
     from src.adapters import base
-    icpt = Interceptor(dry=False, reference=reference, field=call["field"])
+    icpt = Interceptor(dry=False, reference=reference, field=call["field"], secret=secret)
     a = adapter_for(call["provider"], call["model"])
     rec: dict[str, Any] = {"index": index, "arm": call["arm"], "condition": call["condition"],
                            "field": None if call["field"] is None else
@@ -718,11 +759,11 @@ def run_one(call: dict[str, Any], x: dict[str, Any], reference: dict[str, Any],
             a._bounded_call(system_for(call["provider"], x), x["user"], x["images"])
             rec["adapter"] = {"ok": True, "error_class": None, "error": None}
         except ProbeCheckFailed as e:
-            stopped = str(e)
-            rec["adapter"] = {"ok": False, "error_class": "PROBE_CHECK_FAILED", "error": str(e)}
+            stopped = redact_url(str(e))
+            rec["adapter"] = {"ok": False, "error_class": "PROBE_CHECK_FAILED", "error": stopped}
         except Exception as e:  # noqa: BLE001 -- every outcome is data
             rec["adapter"] = {"ok": False, "error_class": base.finish_error_class(e)
-                              or type(e).__name__, "error": str(e)[:600]}
+                              or type(e).__name__, "error": redact_url(str(e))[:600]}
     rec["latency_s"] = round(time.monotonic() - t0, 3)
     rec["requests"] = len(icpt.exchanges)
     if stopped is not None:
@@ -787,6 +828,19 @@ def cmd_run(out: Path, phase: str) -> int:
     refs = {c["arm"]: json.loads((out / "references" / f"{c['arm']}.json").read_text(encoding="utf-8"))
             for c in calls}
     d = out / phase
+    clean = False
+    try:
+        status = _run_calls(d, calls, x, refs, key)
+    finally:
+        # Runs on every exit, an unhandled exception included, so the
+        # always-run upload never sees an unscanned phase directory
+        # (H-OPS-111 item 1). An exception still propagates: the step fails.
+        clean = scan_phase_output(d, key, key_env)
+    return status if clean else EXIT_SECRET
+
+
+def _run_calls(d: Path, calls: list[dict[str, Any]], x: dict[str, Any],
+               refs: dict[str, dict[str, Any]], key: str) -> int:
     rawdir = d / "raw"
     rawdir.mkdir(parents=True, exist_ok=True)
     table = d / "calls.jsonl"
@@ -802,7 +856,7 @@ def cmd_run(out: Path, phase: str) -> int:
                 write_json(d / "stopped.json", {"before_call": i, "reason": block, "at_utc": now_utc()})
                 status = EXIT_MARKET
                 break
-            rec = run_one(call, x, refs[call["arm"]], rawdir, i)
+            rec = run_one(call, x, refs[call["arm"]], rawdir, i, secret=key)
             fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
             fh.flush()
             if "check_failed" in rec:
@@ -815,16 +869,31 @@ def cmd_run(out: Path, phase: str) -> int:
                             f" n={rec.get('parsed_n')}" if "parsed_n" in rec else "")
     if stopped_arms:
         write_json(d / "arms_stopped.json", stopped_arms)
-    if secret_in(d, key):
-        logger.error("the %s value appears in the phase's output: removing it", key_env)
-        for p in sorted(d.rglob("*"), reverse=True):
-            p.unlink() if p.is_file() else p.rmdir()
-        return EXIT_SECRET
     return status
 
 
+def scan_phase_output(d: Path, key: str, key_env: str) -> bool:
+    """True when the phase directory holds no trace of the key. Otherwise --
+    or when the scan itself fails -- the whole directory is removed and the
+    answer is False. Fails closed."""
+    if not d.exists():
+        return True
+    try:
+        found = secret_in(d, key)
+    except Exception:  # noqa: BLE001 -- an unreadable output is not a clean one
+        logger.exception("the scan of %s failed: removing it", d)
+        found = True
+    if not found:
+        return True
+    logger.error("the %s value appears in the phase's output: removing it", key_env)
+    shutil.rmtree(d)
+    return False
+
+
 def secret_in(d: Path, key: str) -> bool:
-    needles = [key.encode(), base64.b64encode(key.encode())]
+    raw = key.encode()
+    needles = {raw, base64.b64encode(raw), urllib.parse.quote(key, safe="").encode(),
+               urllib.parse.quote_plus(key).encode()}
     return any(n in p.read_bytes() for p in d.rglob("*") if p.is_file() for n in needles)
 
 

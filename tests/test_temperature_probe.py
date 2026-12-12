@@ -196,6 +196,10 @@ def test_references_cover_every_arm_and_refuse_a_real_key(refs, monkeypatch, tmp
         assert r["body_sha256"] == tp.sha256(body)
         assert not any(k in json.loads(body) for k in ("temperature", "top_p", "top_k"))
         assert all(v == "<redacted>" for k, v in r["headers"] if k.lower() in tp.AUTH_HEADERS)
+        # H-OPS-111 item 1: each arm's key travels in a header, never in the URL
+        assert r["key_headers"] and set(r["key_headers"]) <= tp.AUTH_HEADERS
+        assert tp.PLACEHOLDER_KEY not in r["url"] and "key=" not in r["url"].lower()
+        assert tp.PLACEHOLDER_KEY not in json.dumps(r)
     monkeypatch.setenv("OPENAI_API_KEY", KEY)
     assert tp.cmd_references(tmp_path / "x") == tp.EXIT_CONFIG
 
@@ -435,6 +439,97 @@ def test_a_key_in_the_output_deletes_it_and_fails(refs, monkeypatch):
     assert not (refs / "grok").exists() or not any(p.is_file() for p in (refs / "grok").rglob("*"))
 
 
+def test_an_exception_mid_phase_is_still_scanned_and_removed(refs, monkeypatch):
+    # H-OPS-111 item 1: call 0 writes the key into the output, call 1 raises.
+    _method_run(refs, monkeypatch, lambda req: (200, JSON_CT, chat("grok-4.7", f'{{"n": 1, "k": "{KEY}"}}')),
+                per_condition=1)
+    real = tp.run_one
+
+    def flaky(call, x, reference, rawdir, index, secret=None):
+        if index == 1:
+            raise RuntimeError("unhandled, mid-phase")
+        return real(call, x, reference, rawdir, index, secret=secret)
+    monkeypatch.setattr(tp, "run_one", flaky)
+    with pytest.raises(RuntimeError):            # uncaught in main: the step exits non-zero
+        tp.main(["run", "--phase", "grok", "--out", str(refs)])
+    assert not (refs / "grok").exists()
+
+
+def test_an_exception_with_a_clean_output_keeps_the_scanned_directory(refs, monkeypatch):
+    _method_run(refs, monkeypatch, lambda req: (200, JSON_CT, chat("grok-4.7", '{"n": 1}')),
+                per_condition=1)
+    real = tp.run_one
+
+    def flaky(call, x, reference, rawdir, index, secret=None):
+        if index == 1:
+            raise RuntimeError("unhandled, mid-phase")
+        return real(call, x, reference, rawdir, index, secret=secret)
+    monkeypatch.setattr(tp, "run_one", flaky)
+    with pytest.raises(RuntimeError):
+        tp.cmd_run(refs, "grok")
+    assert len(tp.read_table(refs / "grok" / "calls.jsonl")) == 1
+
+
+def test_a_failed_scan_removes_the_directory(tmp_path, monkeypatch):
+    d = tmp_path / "grok"
+    (d / "raw").mkdir(parents=True)
+    (d / "raw" / "000.request.bin").write_bytes(b"{}")
+
+    def broken(*a, **k):
+        raise OSError("unreadable")
+    monkeypatch.setattr(tp, "secret_in", broken)
+    assert tp.scan_phase_output(d, KEY, "XAI_API_KEY") is False and not d.exists()
+
+
+@pytest.mark.parametrize("form", ["raw", "percent"])
+def test_the_scan_finds_the_key_in_any_stored_form(tmp_path, form):
+    import urllib.parse
+    d = tmp_path / "p"
+    d.mkdir()
+    k = KEY + "/+="
+    (d / "f").write_text("x" + (k if form == "raw" else urllib.parse.quote(k, safe="")))
+    assert tp.secret_in(d, k)
+
+
+def test_redact_url_removes_every_key_query_value():
+    url = ("https://generativelanguage.googleapis.com/v1beta/models/m:generateContent"
+           f"?alt=sse&key={KEY}&API_KEY={KEY}#f")
+    out = tp.redact_url(url)
+    assert KEY not in out and out.count("<redacted>") == 2
+    assert out.startswith("https://generativelanguage.googleapis.com/v1beta/models/m:generateContent?alt=sse&key=")
+    assert tp.redact_url("https://api.x.ai/v1/chat/completions?monkey=1") == \
+        "https://api.x.ai/v1/chat/completions?monkey=1"
+    assert tp.redact_headers([("Location", f"https://h/p?key={KEY}")]) == \
+        [["Location", "https://h/p?key=<redacted>"]]
+
+
+def test_a_key_in_the_url_stops_the_arm_and_is_not_stored(refs, monkeypatch, tmp_path):
+    monkeypatch.setenv("GOOGLE_API_KEY", KEY)
+    net = FakeNet(monkeypatch, lambda req: (200, JSON_CT, gemini('{"n": 7}')))
+    r, _ = ref(refs, "gemini-4-argon")
+    icpt = tp.Interceptor(dry=False, reference=r, field=None, secret=KEY)
+    with pytest.raises(tp.ProbeCheckFailed) as e:
+        icpt.on_request("POST", r["url"] + f"?key={KEY}", [], b"{}")
+    assert "URL" in str(e.value) and KEY not in str(e.value)
+    assert icpt.exchanges[0]["url"] == r["url"] + "?key=<redacted>"
+    assert net.sent == []
+
+
+def test_the_reference_build_refuses_a_key_in_the_url(monkeypatch):
+    import requests
+
+    class InUrl:
+        handover_rules = refreshed = None
+
+        def _bounded_call(self, system, user, images):
+            requests.post(f"https://example.invalid/v1/x?key={tp.PLACEHOLDER_KEY}", data=b"{}")
+    monkeypatch.setattr(tp, "adapter_for", lambda provider, model: InUrl())
+    monkeypatch.setenv("XAI_API_KEY", tp.PLACEHOLDER_KEY)
+    arm = next(a for a in tp.arms_plan() if a["phase"] == "grok")
+    with pytest.raises(SystemExit, match="header only"):
+        tp.build_reference(arm, tp.method_input())
+
+
 def test_a_phase_refuses_another_providers_key(refs, monkeypatch):
     monkeypatch.setenv("XAI_API_KEY", KEY)
     monkeypatch.setenv("GOOGLE_API_KEY", KEY)
@@ -478,6 +573,8 @@ def test_workflow_is_dispatch_only_read_only_and_commits_nothing():
         assert forbidden not in text
     assert 'pip install --no-deps -r requirements.txt' in text and "pip check" in text
     assert "actions/upload-artifact@v4" in text and "ref: main" in text
+    checkout = next(s for s in steps() if "actions/checkout@" in s)
+    assert "\n          persist-credentials: false\n" in checkout + "\n"
 
 
 def test_each_provider_key_reaches_exactly_one_step():
