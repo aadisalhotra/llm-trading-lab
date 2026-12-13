@@ -194,22 +194,26 @@ def test_shipped_broker_paper_baseline_resolves_and_is_dated():
     its dashboard-read provenance (a retrieval timestamp, not an API read) is recorded with it."""
     s = config_loader.load_settings()
     p = config_loader.reconciliation_params(s, "broker_paper")
-    assert p["unallocated_cash_usd"] == pytest.approx(89999.99)
+    assert p["unallocated_cash_usd"] == pytest.approx(90000.00)
     prov = s["reconciliation"]["_unallocated_cash_provenance"]["broker_paper"]
     assert "2026-10-04 22:55 ET" in prov and "DASHBOARD" in prov
+    # the 2026-12-12 restatement for the account in use from 2026-12-07 is recorded beside it
+    assert "RESTATED 2026-12-12, 89999.99 -> 90000.00" in prov
+    assert "unallocated_cash_baseline_restatement" in prov
 
 
 def test_five_funded_venue_books_reconcile_clean_against_the_dashboard_cash():
-    """5 x $2,000 of book cash + the $89,999.99 baseline == the $99,999.99 the account showed."""
+    """5 x $2,000 of book cash + the $90,000.00 baseline == the $100,000.00 the account held at
+    the 2026-12-06 handover read (restated 2026-12-12 from 89,999.99)."""
     s = config_loader.load_settings()
     params = config_loader.reconciliation_params(s, "broker_paper")
     cohort = config_loader.live_cohort_keys(s)
     books = [book(k, config_loader.starting_capital(s, "broker_paper")) for k in cohort]
-    r = rec.reconcile(books, FakeBroker(99999.99), "cyc-e2e", **params)
+    r = rec.reconcile(books, FakeBroker(100000.00), "cyc-e2e", **params)
     assert r.clean, [e.to_dict() for e in r.events]
     # one cent of drift is inside the registered $1.00 tolerance; a $5 residue is not
-    assert rec.reconcile(books, FakeBroker(99999.99 - 0.01), "c", **params).clean
-    assert not rec.reconcile(books, FakeBroker(99999.99 - 5.0), "c", **params).clean
+    assert rec.reconcile(books, FakeBroker(100000.00 - 0.01), "c", **params).clean
+    assert not rec.reconcile(books, FakeBroker(100000.00 - 5.0), "c", **params).clean
 
 
 # -------------------------------------------------------------- Gate 4 metric
