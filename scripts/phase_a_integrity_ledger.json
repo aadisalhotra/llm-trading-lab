@@ -319,6 +319,33 @@
         "what_happened": "cb_argon's decision call failed (503 UNAVAILABLE, API_ERROR), so it never registered. The other four venue books (cb_sonnet, cb_opus, cb_astra, cb_grok) were held 165.8 s behind it: their orders went in at +328.8 s into the cycle, against about +163 s.",
         "rows": "The committed rows of that tick carry no tag and are not edited; this entry supplies it."
       }
+    },
+
+    "api_call_timeout_300_2026_09_18": {
+      "date": "2026-09-17",
+      "first_effective_cycle": "the 09:32 ET cycle of 2026-09-18 (fetch_started_at 2026-09-18T13:32:12Z; tick commit 2441e1c24, 'intraday tick 2026-09-18T13:34:51Z'), the first production tick whose parent is 8f6adf03d. The last tick on the old code was the end-of-day tick 74c8a3ab5 (2026-09-17T23:24:47Z); no tick ran between them.",
+      "type": "regime_boundary",
+      "series": "every pilot series of failures, timeouts, latency and completeness, every arm",
+      "authority": {
+        "registration": {
+          "path": "docs/registrations/api_call_timeout.md",
+          "sha256": "2bf204fee28cc11391d84396671cd41cdbcffbac55dee6bd514efa6620cc824b",
+          "section": "§1 The registered constant"
+        },
+        "hub": "H-OPS-113 (the 300 s cohort timeout is not ledgered as a dated regime), H-OPS-114 item 3 (draft it now), H-OPS-116 item 3 (this edit)."
+      },
+      "commit": "8f6adf03d (2026-09-18T02:42:41Z, 'adapters: explicit client-side call timeout, cohort-wide (300s)')",
+      "change": "API_CALL_TIMEOUT_SECONDS = 300 in src/adapters/base.py, applied in every adapter's _call_api, the screening and the decision call alike. A timed-out call is not retried.",
+      "affected": {
+        "before": {
+          "claude, claude_opus, gpt, gemini (anthropic, openai, google)": "no client-side timeout: bounded only by the SDK or transport default. Gemini's was about 600 s: 151 of 152 Gemini calls at 590 s or more returned no usage, with 'Timeout of 600.0s exceeded' or '504 Deadline Exceeded'.",
+          "grok, deepseek (xai, deepseek)": "a 120 s requests timeout"
+        },
+        "after": "300 s, every arm"
+      },
+      "analysis_rule": "Timeout, failure and latency series are split at this boundary and not pooled across it. Before it a stalled call ran to about 600 s for three providers and was clipped at 120 s for two; after it every arm is clipped at 300 s.",
+      "until": "Not closed by this entry. src/adapters/base.py on main still reads 300. The refreshed arms' cap at the decision deadline D is a separate regime.",
+      "cross_ref": "data/annotations/client_timeouts_retro_2026-11-19.jsonl (DeepSeek 2026-04-22 at 120 s; Grok 2026-11-05 at 300 s); data/annotations/xai_client_timeouts_retro_2026-11-15.jsonl (four xAI calls at 120 s)."
     }
   },
 
@@ -4349,6 +4376,312 @@
           "eleventh": "LLY, 4321253064: the tenth name's median is 1.73 times the eleventh's, so a revision of the source's figures would not change the list."
         },
         "use": "From the first daily report after this entry reaches main, a prior-bar price on one of these ten, more than 5 minutes into a bar, is reported to the hub. Until then the report says its list is per session."
+      },
+      {
+        "id": "unallocated_cash_config_first_session",
+        "date": "2026-12-12",
+        "type": "record_addition",
+        "scope": "the configured unallocated cash of the paper venue account (reconciliation level 2), the value the restatement of 2026-12-11 left to a code lane",
+        "authority": "Hub H-OPS-111 item 0 (a ledger note naming the first session the config governs, in the next ledger edit), H-OPS-116 item 3.",
+        "adds_to": "operational_events.2026-12[unallocated_cash_baseline_restatement].config, which is not edited.",
+        "commit": "5d3f3f4c4 (review/config-unallocated-2026-12-12): reconciliation.unallocated_cash_usd.broker_paper 89999.99 -> 90000.00 in config/settings.json, with the two tests that pin the shipped value. It lands on main before this entry (hub order: config, probe, this ledger edit, builder).",
+        "first_session_governed": "2026-12-14. From that session level 2 reads 90000.00, and its cash delta no longer carries the +$0.010 the restatement names.",
+        "before_it": "The reconciliation rows of 2026-12-07 through 2026-12-11 read 89999.99, and their cash delta includes the +$0.010. They are not edited."
+      },
+      {
+        "id": "launch_day_clobber_divergence",
+        "date": "2026-12-12",
+        "type": "record_addition",
+        "scope": "what launch_day_clobber did to each pilot book, in figures",
+        "authority": "h_res_59_60_64_rulings_2026-12-12.md (sha256 8363219dde20f29d5a88421351e7e58c5e47ecd913db0dc6e00c38c317ca2dde, 8,175 B) section 3: 'A dated addition to launch_day_clobber gives each book's divergence between replayed and committed state at the end of 04-10 and at 04-22: the tickers, the shares and the cash. It also states that the per_model_fabrication figures match no single position.' Hub H-OPS-113 item 3(b), H-OPS-116 item 3.",
+        "adds_to": "integrity_events.launch_window_corruption.bugs[launch_day_clobber] and .per_model_fabrication, which are not edited. The bug entry records a code fix (d2e862ca, 2026-04-10), not a correction applied to the books.",
+        "replay": "Each book from $100,000.00 cash and no holdings, applying in file order every executed fill of its trades file as committed at the checkpoint (data/trades/<book>_2026-04.jsonl), the rows dated 2026-04-08 included: the books' opening buys are dated 2026-04-08 (operational_events.2026-11[deepseek_level1_baseline_2026_11_09].why_not_the_inception_window). No-position rule in force at each fill: before 2026-04-13 a SELL deletes a holding left at 1e-6 shares or fewer, with no sweep (Portfolio at 010ae46df); from 2026-04-13 (e7548f746, 2026-04-12) fewer than 0.01 shares is no position, swept after each SELL. A BUY beyond replayed cash is applied as recorded, and a SELL of a name the replay does not hold is skipped. Committed state: data/state/<book>.json at the checkpoint commit. Differences are replayed minus committed; shares within 1e-6 are equal.",
+        "books_on_the_claude_keys": "On 2026-04-09 at 18:09 ET the local commit 6fb70567e moved the rows written under the claude key into claude_opus's trades file and renamed data/state/claude.json to claude_opus.json; the claude book was then started again. The two Claude books' figures also carry cross_model_commingling (2026-04-10 to 2026-04-21, fix cacd8058). Research rules on the claude-key move separately (H-RES-65).",
+        "checkpoints": {
+          "end_of_2026_04_10": {
+            "commit": "10c14dbbf",
+            "tick": "intraday tick 2026-04-10T23:33:32Z",
+            "books": {
+              "claude": {
+                "cash": {
+                  "replayed": -129946.14,
+                  "committed": 28776.9,
+                  "difference": -158723.04
+                },
+                "shares_replayed_minus_committed": {
+                  "AAPL": 14.9116,
+                  "AMD": 51.1649,
+                  "AMZN": 39.7692,
+                  "AVGO": 229.6238,
+                  "CAT": 0.1753,
+                  "GOOGL": 9.2177,
+                  "JPM": -15.3892,
+                  "LLY": 10.4481,
+                  "META": -16.3286,
+                  "NFLX": 202.809,
+                  "NVDA": 185.7307,
+                  "UNH": -13.2328,
+                  "WMT": -55.0054
+                }
+              },
+              "claude_opus": {
+                "cash": {
+                  "replayed": -35265.84,
+                  "committed": 16962.1,
+                  "difference": -52227.94
+                },
+                "shares_replayed_minus_committed": {
+                  "AAPL": -31.1465,
+                  "AMZN": 36.7054,
+                  "AVGO": 78.9335,
+                  "COST": -6.7943,
+                  "HD": -14.9083,
+                  "NFLX": 60.8437,
+                  "NVDA": 73.3695,
+                  "UNH": 59.6895,
+                  "WMT": -55.0054
+                }
+              },
+              "deepseek": {
+                "cash": {
+                  "replayed": 2077.85,
+                  "committed": 5142.47,
+                  "difference": -3064.61
+                },
+                "shares_replayed_minus_committed": {
+                  "AMZN": -19.2812
+                }
+              },
+              "gemini": {
+                "cash": {
+                  "replayed": 42.8,
+                  "committed": 42.8,
+                  "difference": 0.0
+                },
+                "shares_replayed_minus_committed": {
+                  "AMZN": -19.4952,
+                  "AVGO": -0.186,
+                  "COST": 4.7201,
+                  "WMT": 39.2373
+                }
+              },
+              "gpt": {
+                "cash": {
+                  "replayed": 13090.7,
+                  "committed": 14264.3,
+                  "difference": -1173.6
+                },
+                "shares_replayed_minus_committed": {
+                  "AMZN": -15.7258,
+                  "AVGO": 16.8247,
+                  "WMT": -0.0001
+                }
+              },
+              "grok": {
+                "cash": {
+                  "replayed": -5354.19,
+                  "committed": 43.59,
+                  "difference": -5397.78
+                },
+                "shares_replayed_minus_committed": {
+                  "AMZN": -19.5083,
+                  "NVDA": 27.46,
+                  "V": 16.1833
+                }
+              }
+            }
+          },
+          "end_of_2026_04_22": {
+            "commit": "760853c5c",
+            "tick": "end-of-day tick 2026-04-22T21:52:44Z",
+            "books": {
+              "claude": {
+                "cash": {
+                  "replayed": -444518.72,
+                  "committed": 0.0,
+                  "difference": -444518.72
+                },
+                "shares_replayed_minus_committed": {
+                  "ADBE": 35.8854,
+                  "AMD": 124.7917,
+                  "AMZN": 84.94,
+                  "AVGO": 297.6668,
+                  "CAT": -6.4802,
+                  "GLD": 29.0183,
+                  "GOOGL": 14.1949,
+                  "GS": 4.1068,
+                  "INTC": 206.6509,
+                  "ISRG": 15.1627,
+                  "JPM": -25.9765,
+                  "LLY": 10.4481,
+                  "LMT": 6.6306,
+                  "MA": 16.5828,
+                  "META": 2.5582,
+                  "MRK": 36.9301,
+                  "MSFT": 44.7144,
+                  "NEM": 47.0207,
+                  "NFLX": 263.4067,
+                  "NVDA": 206.3355,
+                  "ORCL": 249.2382,
+                  "PLD": 44.7452,
+                  "QCOM": 330.3885,
+                  "TJX": 11.3832,
+                  "TMUS": 72.6951,
+                  "TSLA": 20.3684,
+                  "UNH": 13.5576,
+                  "UNP": 16.981,
+                  "V": 17.3747,
+                  "WMT": -55.0054
+                }
+              },
+              "claude_opus": {
+                "cash": {
+                  "replayed": -434404.07,
+                  "committed": 2241.87,
+                  "difference": -436645.94
+                },
+                "shares_replayed_minus_committed": {
+                  "AAPL": -20.0248,
+                  "ADBE": 39.2472,
+                  "AMD": 138.3507,
+                  "AMZN": 50.1587,
+                  "AVGO": 219.9483,
+                  "AXP": 16.0423,
+                  "CAT": -4.8282,
+                  "CRM": 47.3882,
+                  "CSCO": 51.6233,
+                  "GLD": 12.1056,
+                  "HON": 18.5454,
+                  "INTC": 65.1507,
+                  "JNJ": 23.0335,
+                  "LLY": 5.858,
+                  "MA": 10.3643,
+                  "MRK": 36.6743,
+                  "MSFT": 263.6599,
+                  "NEM": 47.0207,
+                  "NFLX": 157.7067,
+                  "NVDA": 73.3695,
+                  "ORCL": 222.1595,
+                  "QCOM": 105.3846,
+                  "RTX": 28.0452,
+                  "TMUS": 49.6985,
+                  "TSLA": 38.4861,
+                  "UNH": 77.8815,
+                  "USO": 26.4796,
+                  "V": 17.3562,
+                  "WMT": -55.0054
+                }
+              },
+              "deepseek": {
+                "cash": {
+                  "replayed": -2879.27,
+                  "committed": 5020.78,
+                  "difference": -7900.05
+                },
+                "shares_replayed_minus_committed": {}
+              },
+              "gemini": {
+                "cash": {
+                  "replayed": 46.32,
+                  "committed": 116.68,
+                  "difference": -70.35
+                },
+                "shares_replayed_minus_committed": {
+                  "AMZN": -19.4952,
+                  "COST": 4.7201,
+                  "WMT": 39.2373
+                }
+              },
+              "gpt": {
+                "cash": {
+                  "replayed": 3160.89,
+                  "committed": 4334.57,
+                  "difference": -1173.68
+                },
+                "shares_replayed_minus_committed": {
+                  "AMZN": -15.7258,
+                  "AVGO": 16.8247
+                }
+              },
+              "grok": {
+                "cash": {
+                  "replayed": -10074.8,
+                  "committed": 161.18,
+                  "difference": -10235.98
+                },
+                "shares_replayed_minus_committed": {
+                  "NVDA": 27.46,
+                  "V": 16.1833
+                }
+              }
+            }
+          }
+        },
+        "per_model_fabrication_against_the_divergence": {
+          "basis": "Each per_model_fabrication gross_usd against the value of each position that diverges at the end of 2026-04-10, at the book's last fill price for that ticker in the rows through the checkpoint.",
+          "books": {
+            "claude": {
+              "gross_usd": 233010,
+              "largest_divergence_usd": {
+                "AVGO": 85316.72
+              },
+              "nearest_divergence_usd": {
+                "AVGO": 85316.72
+              },
+              "reading": "Matches no single position."
+            },
+            "claude_opus": {
+              "gross_usd": 187658,
+              "largest_divergence_usd": {
+                "AVGO": 29327.74
+              },
+              "nearest_divergence_usd": {
+                "AVGO": 29327.74
+              },
+              "reading": "Matches no single position."
+            },
+            "deepseek": {
+              "gross_usd": 7570,
+              "largest_divergence_usd": {
+                "AMZN": 4585.65
+              },
+              "nearest_divergence_usd": {
+                "AMZN": 4585.65
+              },
+              "reading": "Matches no single position. It matches the launch-day event of two positions, AMZN 19.2812 and AVGO 8.6349, $7,569.66 at that day: operational_events.2026-11[deepseek_level1_baseline_2026_11_09].decomposition. AVGO no longer diverges at 2026-04-10."
+            },
+            "gemini": {
+              "gross_usd": 5318,
+              "largest_divergence_usd": {
+                "WMT": 4962.73
+              },
+              "nearest_divergence_usd": {
+                "WMT": 4962.73
+              },
+              "reading": "Matches no single position. The nearest is WMT 39.2373: the two BUYs of 2026-04-09 (78.5393, and 39.2872 at 127.29 at 11:01) less the SELL of 78.5892 on 2026-04-10."
+            },
+            "grok": {
+              "gross_usd": 4989,
+              "largest_divergence_usd": {
+                "NVDA": 5177.72
+              },
+              "nearest_divergence_usd": {
+                "V": 4999.99
+              },
+              "reading": "NOT shown to match no single position. The clobber removed two positions with no closing fill, NVDA 27.4601 and V 16.1833. V at its only fill price (308.96, 2026-04-08) is $4,999.99, $10.99 from 4,989; at 308.28 it would be 4,989.03. V's mark at the clobber is not read here, so this entry does not say it matches no single position."
+            },
+            "gpt": {
+              "gross_usd": 1104,
+              "largest_divergence_usd": {
+                "AVGO": 6251.39
+              },
+              "nearest_divergence_usd": {
+                "WMT": 0.01
+              },
+              "reading": "Matches no single position."
+            }
+          }
+        }
       }
     ]
   }
