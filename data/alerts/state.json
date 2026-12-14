@@ -40,30 +40,67 @@
     ]
   },
   "daily": {
-    "date": "2026-12-11",
-    "sent_count": 1,
+    "date": "2026-12-14",
+    "sent_count": 6,
     "dedup_keys": [
-      "macro_event:Geopolitical shock"
+      "oversized:gemini:AMZN:2026-12-14T17:34:10.797092",
+      "oversized:gemini:DIS:2026-12-14T17:34:10.903127",
+      "news:META:dea6f55a51",
+      "news:V:b18ddaa3dc",
+      "news:MA:b18ddaa3dc",
+      "news:LLY:b18ddaa3dc"
     ],
     "overflow": [],
     "continuing": [],
     "digest_sent": true,
     "fired_log": [
       {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-11T14:32:48.593087+00:00",
-        "trigger": {
-          "headline": "Oil falls over 5% after US House vote to curb Iran war, Netanyahu ouster - Reuters",
-          "source": "Reuters",
-          "headline_time": "2026-12-11T12:39:56+00:00",
-          "category": "Geopolitical shock",
-          "matched_term": "war",
-          "score": -0.8402
-        },
+        "kind": "oversized_trade",
+        "severity": "WARN",
+        "title": "Gemini 3.1 Pro: 19.0% order in AMZN",
+        "timestamp": "2026-12-14T22:08:07.558394+00:00",
         "disposition": "sent",
-        "dispatch_id": "6c86a04594cb"
+        "dispatch_id": "c02af7a29143"
+      },
+      {
+        "kind": "oversized_trade",
+        "severity": "WARN",
+        "title": "Gemini 3.1 Pro: 19.2% order in DIS",
+        "timestamp": "2026-12-14T22:08:07.559859+00:00",
+        "disposition": "sent",
+        "dispatch_id": "2ce902a1aeb3"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on META (held by 7)",
+        "timestamp": "2026-12-14T22:08:07.647951+00:00",
+        "disposition": "sent",
+        "dispatch_id": "6298c3d140ba"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on V (held by 6)",
+        "timestamp": "2026-12-14T22:08:07.649263+00:00",
+        "disposition": "sent",
+        "dispatch_id": "593855b8385f"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on MA (held by 9)",
+        "timestamp": "2026-12-14T22:08:07.650207+00:00",
+        "disposition": "sent",
+        "dispatch_id": "a13ed34e5a98"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on LLY (held by 11)",
+        "timestamp": "2026-12-14T22:08:07.651428+00:00",
+        "disposition": "sent",
+        "dispatch_id": "a9bab3eb8dff"
       }
     ]
   },
