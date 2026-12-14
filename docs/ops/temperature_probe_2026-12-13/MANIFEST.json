@@ -1,0 +1,56 @@
+{
+  "created": "2026-12-13",
+  "purpose": "Hub H-OPS-118 item 2: the temperature probe capture (run 49183996955) with Operations' check, the section 1 cap comparison and the section 3 redirect record.",
+  "run_capture": {
+    "dir": "run_49183996955/",
+    "its_manifest": "run_49183996955/MANIFEST.json",
+    "files": 521,
+    "verified": "every file's bytes and sha256 match the run's manifest"
+  },
+  "files": [
+    {
+      "file": ".gitattributes",
+      "bytes": 93,
+      "sha256": "5e25cbef1ae48e45aa9e4c4b00e57017f9e0e91d54b9db12c687b9f1f1e568d6"
+    },
+    {
+      "file": "capture_summary.json",
+      "bytes": 30116,
+      "sha256": "ed91ed9d99a247822c137861698beda06a3e882ec40698b7ee3711bb259b8631"
+    },
+    {
+      "file": "check_capture.py",
+      "bytes": 5022,
+      "sha256": "3bee69ce01d7328016b27c82f6ba925fdec8a3071a8824a55511613d94204f07"
+    },
+    {
+      "file": "per_call_table.csv",
+      "bytes": 81782,
+      "sha256": "8c82a645b6266bf4b1df223ad35d5ea29811e4a5c34036a13c4ebf87f59581d5"
+    },
+    {
+      "file": "xai_api_reference_redirect_headers.txt",
+      "bytes": 2255,
+      "sha256": "fa94bd829c7939883a1a43cba9f6d551b16e3054c39f70848270372f69a8761c"
+    },
+    {
+      "file": "xai_api_reference_responses.html",
+      "bytes": 864390,
+      "sha256": "8ffd3ac6d670b530cdbf9115ac4a3aca1f73d7cf0574b55fd4bc183dfbeaff24"
+    }
+  ],
+  "excluded": "GitHub run metadata (API JSON) is not committed",
+  "key_check": "In-process check (scripts/check_saved_pages_for_keys.py) of all 531 lane files (the run's 522, the 7 lane files, the two rulings) against every .env value of 16+ characters (16 values): no match. Key-shaped strings: 2, both AIza-shaped, both in run_49183996955/pages/argon_range_page.html, the ai.google.dev page's own front-end configuration; neither is ours. Also checked raw, base64 and percent-encoded against .env and .env.txt: 0 hits. Nothing secret printed or written.",
+  "rulings": [
+    {
+      "path": "docs/ops/research_rulings/probe_documentation_reading_ruling_2026-12-13.md",
+      "bytes": 3752,
+      "sha256": "b6b43e0017bbf96db9f0d4f0230dc86d9a4f03cb2a592c2cee52a0c774075baf"
+    },
+    {
+      "path": "docs/ops/research_rulings/probe_outcome_rulings_2026-12-13.md",
+      "bytes": 7084,
+      "sha256": "64ad386a9a7e58c7dd7dea1930b83c8fa068e5b7fed76b63baecccb51d1d24cc"
+    }
+  ]
+}

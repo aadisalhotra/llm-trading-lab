@@ -1,0 +1,862 @@
+{
+  "what": "Temperature probe capture: run 49183996955 checked (hub H-OPS-118; PI 12-13)",
+  "run": {
+    "id": 49183996955,
+    "workflow": ".github/workflows/temperature_probe.yml",
+    "event": "workflow_dispatch",
+    "head_sha": "b283097f641577ed97de43287ad3d8d6fba2b3c6",
+    "attempt": 1,
+    "conclusion": "success",
+    "job_started_utc": "2026-12-14T00:17:21Z",
+    "job_completed_utc": "2026-12-14T00:25:08Z",
+    "dispatch_inputs": {
+      "grok_temperature_top": "2",
+      "argon_temperature_top": "2",
+      "grok_range_page": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
+      "argon_range_page": "https://ai.google.dev/api/generate-content"
+    },
+    "steps_all_success_none_skipped": [
+      "Build the references (no secrets)",
+      "Claude (H-RES-35 section 3.4)",
+      "Astra (item-6 repeat on the lock)",
+      "Save the range pages (no secrets)",
+      "Grok (the method)",
+      "Argon (the method)",
+      "Summary and manifest (no secrets)",
+      "Upload the capture"
+    ]
+  },
+  "artifact": {
+    "name": "temperature-probe-49183996955",
+    "zip_bytes": 2916407,
+    "zip_sha256": "881a0a2cf28a0fcc3ba0df04147b01f831917b1a7ed991cbfbbdc0584f00dd58",
+    "matches_github_digest": "sha256:881a0a2cf28a0fcc3ba0df04147b01f831917b1a7ed991cbfbbdc0584f00dd58",
+    "files": 522,
+    "manifest_entries": 521,
+    "manifest_mismatches": 0,
+    "committed_byte_for_byte_under": "run_49183996955/"
+  },
+  "secret_check": {
+    "run_stop_files": 0,
+    "summary_stops": null,
+    "operations_check": "every .env and .env.txt value of 16+ characters, raw, base64 and percent-encoded, against every file of the capture and the xAI page: 0 hits; scripts/check_saved_pages_for_keys.py result in MANIFEST.json"
+  },
+  "calls": {
+    "claude": {
+      "calls": 12,
+      "expected": 12,
+      "outcome_classes": {
+        "rejected": 8,
+        "failed": 4
+      }
+    },
+    "astra": {
+      "calls": 2,
+      "expected": 2,
+      "outcome_classes": {
+        "rejected": 1,
+        "ok": 1
+      }
+    },
+    "grok": {
+      "calls": 76,
+      "expected": 76,
+      "outcome_classes": {
+        "ok": 75,
+        "rejected": 1
+      }
+    },
+    "argon": {
+      "calls": 76,
+      "expected": 76,
+      "outcome_classes": {
+        "ok": 75,
+        "rejected": 1
+      }
+    }
+  },
+  "claude_and_astra_calls": [
+    {
+      "phase": "claude",
+      "index": 0,
+      "arm": "claude-sonnet-5-5",
+      "condition": "temperature=1",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 1,
+      "arm": "claude-sonnet-5-5",
+      "condition": "temperature=0",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 2,
+      "arm": "claude-sonnet-5-5",
+      "condition": "top_p=0.9",
+      "http_status": 400,
+      "class": "failed",
+      "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+      "error_message": "top_p: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 3,
+      "arm": "claude-opus-5-5",
+      "condition": "temperature=1",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 4,
+      "arm": "claude-opus-5-5",
+      "condition": "temperature=0",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 5,
+      "arm": "claude-opus-5-5",
+      "condition": "top_p=0.9",
+      "http_status": 400,
+      "class": "failed",
+      "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+      "error_message": "top_p: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 6,
+      "arm": "claude-sonnet-4-6",
+      "condition": "temperature=1",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 7,
+      "arm": "claude-sonnet-4-6",
+      "condition": "temperature=0",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 8,
+      "arm": "claude-sonnet-4-6",
+      "condition": "top_p=0.9",
+      "http_status": 400,
+      "class": "failed",
+      "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+      "error_message": "top_p: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 9,
+      "arm": "claude-opus-4-6",
+      "condition": "temperature=1",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 10,
+      "arm": "claude-opus-4-6",
+      "condition": "temperature=0",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "temperature: Extra inputs are not permitted"
+    },
+    {
+      "phase": "claude",
+      "index": 11,
+      "arm": "claude-opus-4-6",
+      "condition": "top_p=0.9",
+      "http_status": 400,
+      "class": "failed",
+      "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+      "error_message": "top_p: Extra inputs are not permitted"
+    },
+    {
+      "phase": "astra",
+      "index": 0,
+      "arm": "gpt-6-astra",
+      "condition": "temperature=0.3",
+      "http_status": 400,
+      "class": "rejected",
+      "basis": "HTTP 400; the error body names the temperature parameter",
+      "error_message": "Unsupported value: 'temperature' does not support 0.3 with this model. Only the default (1) value is supported."
+    },
+    {
+      "phase": "astra",
+      "index": 1,
+      "arm": "gpt-6-astra",
+      "condition": "temperature=1",
+      "http_status": 200,
+      "class": "ok",
+      "basis": "HTTP 200",
+      "error_message": null
+    }
+  ],
+  "method_arms": {
+    "grok": {
+      "arm": "grok-4.7",
+      "calls": 76,
+      "complete": true,
+      "conditions": {
+        "default": {
+          "calls": 25,
+          "valid": 25,
+          "rejected": 0,
+          "failed": 0,
+          "entropy_bits": -0.0,
+          "distinct_values": 1,
+          "modal_value": 42,
+          "modal_share": 1.0
+        },
+        "high": {
+          "calls": 25,
+          "valid": 25,
+          "rejected": 0,
+          "failed": 0,
+          "entropy_bits": 0.24229218908241482,
+          "distinct_values": 2,
+          "modal_value": 42,
+          "modal_share": 0.96
+        },
+        "low": {
+          "calls": 25,
+          "valid": 25,
+          "rejected": 0,
+          "failed": 0,
+          "entropy_bits": -0.0,
+          "distinct_values": 1,
+          "modal_value": 42,
+          "modal_share": 1.0
+        }
+      },
+      "value_counts": {
+        "default": {
+          "42": 25
+        },
+        "high": {
+          "7": 1,
+          "42": 24
+        },
+        "low": {
+          "42": 25
+        }
+      },
+      "method_permutation_test_low_vs_high_one_sided": {
+        "count_ge": 5026,
+        "observed": 0.24229218908241482,
+        "p": 0.5026497350264973,
+        "p_formula": "(1 + count_ge) / (1 + permutations)",
+        "permutations": 10000,
+        "seed": 20261204
+      },
+      "temperature_5_0": {
+        "error_message": "Temperature must be less than 2 but temperature = 5",
+        "error_type": null,
+        "http_status": 400,
+        "outcome": {
+          "basis": "HTTP 400; the error body names the temperature parameter",
+          "class": "rejected",
+          "matched": "Temperature"
+        },
+        "reading": "accepted within a validated range"
+      },
+      "provisional_outcome": {
+        "largest_gap_bits": 0.24229218908241482,
+        "outcome": "inconclusive",
+        "rule": "3.3"
+      },
+      "top_of_range": 2.0
+    },
+    "argon": {
+      "arm": "gemini-4-argon",
+      "calls": 76,
+      "complete": true,
+      "conditions": {
+        "default": {
+          "calls": 25,
+          "valid": 25,
+          "rejected": 0,
+          "failed": 0,
+          "entropy_bits": -0.0,
+          "distinct_values": 1,
+          "modal_value": 42,
+          "modal_share": 1.0
+        },
+        "high": {
+          "calls": 25,
+          "valid": 25,
+          "rejected": 0,
+          "failed": 0,
+          "entropy_bits": -0.0,
+          "distinct_values": 1,
+          "modal_value": 42,
+          "modal_share": 1.0
+        },
+        "low": {
+          "calls": 25,
+          "valid": 25,
+          "rejected": 0,
+          "failed": 0,
+          "entropy_bits": -0.0,
+          "distinct_values": 1,
+          "modal_value": 42,
+          "modal_share": 1.0
+        }
+      },
+      "value_counts": {
+        "default": {
+          "42": 25
+        },
+        "high": {
+          "42": 25
+        },
+        "low": {
+          "42": 25
+        }
+      },
+      "method_permutation_test_low_vs_high_one_sided": {
+        "count_ge": 10000,
+        "observed": 0.0,
+        "p": 1.0,
+        "p_formula": "(1 + count_ge) / (1 + permutations)",
+        "permutations": 10000,
+        "seed": 20261204
+      },
+      "temperature_5_0": {
+        "error_message": "* GenerateContentRequest.generation_config.temperature: temperature must be in the range [0.0, 2.0].",
+        "error_type": "INVALID_ARGUMENT",
+        "http_status": 400,
+        "outcome": {
+          "basis": "HTTP 400; the error body names the temperature parameter",
+          "class": "rejected",
+          "matched": "temperature"
+        },
+        "reading": "accepted within a validated range"
+      },
+      "provisional_outcome": {
+        "largest_gap_bits": 0.0,
+        "outcome": "inconclusive",
+        "rule": "3.3"
+      },
+      "top_of_range": 2.0
+    }
+  },
+  "section_1_grok_cap_comparison": {
+    "ruling": "probe_documentation_reading_ruling_2026-12-13.md section 1",
+    "arm": "grok-4.7",
+    "statistic": "entropy_bits(high) - entropy_bits(default)",
+    "n_default": 25,
+    "n_high": 25,
+    "entropy_default_bits": -0.0,
+    "entropy_high_bits": 0.24229218908241482,
+    "gap_bits": 0.24229218908241482,
+    "test": "two-sided permutation: count of permutations with |permuted gap| >= |observed gap|",
+    "seed": 20261204,
+    "permutations": 10000,
+    "count_ge": 10000,
+    "p": 1.0,
+    "p_formula": "(1 + count_ge) / (1 + permutations)",
+    "reading": "consistent with the documented cap",
+    "degeneracy_note": "The test has no power on this data. The 50 pooled responses are 49 x 42 and one 7. Every 25/25 split puts the single 7 in one group, so every permuted gap is exactly +/-0.2423 bits and ties the observed gap: all 10,000 permuted |gaps| take that one value, and p = 1.0 by construction, not by evidence. The reading follows the rule as written; the data cannot distinguish high from default. The method's one-sided low-against-high p (0.5026) is the same degeneracy: it is the share of permutations in which the 7 lands in the high group.",
+    "distinct_abs_permuted_gaps": [
+      0.242292189082
+    ],
+    "does_not_change_class": "descriptive only (ruling section 1); the cell's class stays the method's section 3 class"
+  },
+  "section_2_argon": "the probe is inconclusive: ruling section 2 item 2's third text applies",
+  "section_3_grok_page": {
+    "ruling": "probe_documentation_reading_ruling_2026-12-13.md section 3",
+    "old_link": "https://docs.x.ai/docs/api-reference",
+    "chain": [
+      {
+        "status": 301,
+        "from": "https://docs.x.ai/docs/api-reference",
+        "location": "https://docs.grok.com/docs/api-reference"
+      },
+      {
+        "status": 308,
+        "from": "https://docs.grok.com/docs/api-reference",
+        "location": "/developers/rest-api-reference/inference/responses"
+      },
+      {
+        "status": 200,
+        "url": "https://docs.grok.com/developers/rest-api-reference/inference/responses"
+      }
+    ],
+    "summary": "301, then 308, to the Responses reference",
+    "fetched_utc": "2026-12-14T00:33:23Z (server Date header of the first hop)",
+    "responses_page": {
+      "file": "xai_api_reference_responses.html",
+      "bytes": 864390,
+      "sha256": "8ffd3ac6d670b530cdbf9115ac4a3aca1f73d7cf0574b55fd4bc183dfbeaff24"
+    },
+    "headers_file": {
+      "file": "xai_api_reference_redirect_headers.txt",
+      "note": "all three hops' response headers as received; the two set-cookie values (Cloudflare __cf_bm) are replaced by <redacted>, nothing else changed"
+    },
+    "cited_page_used_by_the_run": {
+      "file": "run_49183996955/pages/grok_range_page.html",
+      "url": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
+      "bytes": 409190,
+      "sha256": "8b557b3a915d3928e23bb0044fa7197bbebae97c1b43e4ef63c4f39ede6a509a",
+      "fetched_utc": "2026-12-14T00:18:34+00:00"
+    },
+    "why_the_pages_differ": "the adapter calls Chat Completions, and the method reads the range for the endpoint in use; the old link now ends on the Responses reference"
+  },
+  "claude_400_settlement": {
+    "question": "H-OPS-118 item 1: is 'Extra inputs are not permitted' a misplaced field?",
+    "answer": "No. In all 12 calls the field sits at the top level of the body; the sent body is the reference body plus exactly that one top-level key, spliced before the closing brace; the error body names the field at the top-level path ('temperature:' / 'top_p:') with no nested loc. anthropic-version 2026-10-21, no anthropic-beta header.",
+    "recording_note": "request.headers and built_body_sha256 are the SDK-built request, captured before the probe inserted the field; the interceptor then set Content-Length to the sent size, recorded as content_length_sent. sent_body_sha256 and content_length_sent match the stored request bytes in all 12 calls.",
+    "calls": [
+      {
+        "index": 0,
+        "arm": "claude-sonnet-5-5",
+        "condition": "temperature=1",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9Nr5N4oVRrxVSMySn\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 1",
+        "offset": 224206,
+        "reference_bytes": 224207,
+        "sent_bytes": 224225,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "temperature",
+          "thinking"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224225"
+      },
+      {
+        "index": 1,
+        "arm": "claude-sonnet-5-5",
+        "condition": "temperature=0",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9Q6V2D7XJXgkh5CSB\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 0",
+        "offset": 224206,
+        "reference_bytes": 224207,
+        "sent_bytes": 224225,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "temperature",
+          "thinking"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224225"
+      },
+      {
+        "index": 2,
+        "arm": "claude-sonnet-5-5",
+        "condition": "top_p=0.9",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"top_p: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9RAyh1gngZxfnZgYi\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"top_p\": 0.9",
+        "offset": 224206,
+        "reference_bytes": 224207,
+        "sent_bytes": 224221,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking",
+          "top_p"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224221"
+      },
+      {
+        "index": 3,
+        "arm": "claude-opus-5-5",
+        "condition": "temperature=1",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9SEicUnHAr8EHgxLs\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 1",
+        "offset": 224206,
+        "reference_bytes": 224207,
+        "sent_bytes": 224225,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "temperature",
+          "thinking"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224225"
+      },
+      {
+        "index": 4,
+        "arm": "claude-opus-5-5",
+        "condition": "temperature=0",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9TJiHd37oGVgU82Vr\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 0",
+        "offset": 224206,
+        "reference_bytes": 224207,
+        "sent_bytes": 224225,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "temperature",
+          "thinking"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224225"
+      },
+      {
+        "index": 5,
+        "arm": "claude-opus-5-5",
+        "condition": "top_p=0.9",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"top_p: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9UNxfH93GMwQRd3VZ\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"top_p\": 0.9",
+        "offset": 224206,
+        "reference_bytes": 224207,
+        "sent_bytes": 224221,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking",
+          "top_p"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "output_config",
+          "stream",
+          "system",
+          "thinking"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224221"
+      },
+      {
+        "index": 6,
+        "arm": "claude-sonnet-4-6",
+        "condition": "temperature=1",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9VSwuQcPL11mBuW6L\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 1",
+        "offset": 224127,
+        "reference_bytes": 224128,
+        "sent_bytes": 224146,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system",
+          "temperature"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224146"
+      },
+      {
+        "index": 7,
+        "arm": "claude-sonnet-4-6",
+        "condition": "temperature=0",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9XLJsWt3Uan2c6VjB\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 0",
+        "offset": 224127,
+        "reference_bytes": 224128,
+        "sent_bytes": 224146,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system",
+          "temperature"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224146"
+      },
+      {
+        "index": 8,
+        "arm": "claude-sonnet-4-6",
+        "condition": "top_p=0.9",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"top_p: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9YR3Tgxa9V7E6WF29\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"top_p\": 0.9",
+        "offset": 224127,
+        "reference_bytes": 224128,
+        "sent_bytes": 224142,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system",
+          "top_p"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224142"
+      },
+      {
+        "index": 9,
+        "arm": "claude-opus-4-6",
+        "condition": "temperature=1",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9ZWH7mwbByq2qRVx5\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 1",
+        "offset": 224125,
+        "reference_bytes": 224126,
+        "sent_bytes": 224144,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system",
+          "temperature"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224144"
+      },
+      {
+        "index": 10,
+        "arm": "claude-opus-4-6",
+        "condition": "temperature=0",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"temperature: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9aa2S1mkqKHMXK99v\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"temperature\": 0",
+        "offset": 224125,
+        "reference_bytes": 224126,
+        "sent_bytes": 224144,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system",
+          "temperature"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224144"
+      },
+      {
+        "index": 11,
+        "arm": "claude-opus-4-6",
+        "condition": "top_p=0.9",
+        "http_status": 400,
+        "error_body": "{\"type\":\"error\",\"error\":{\"type\":\"invalid_request_error\",\"message\":\"top_p: Extra inputs are not permitted\"},\"request_id\":\"req_011Chzf9bgFRcb31d71QazPQ\"}",
+        "field_position": "top level",
+        "field_inserted": ", \"top_p\": 0.9",
+        "offset": 224125,
+        "reference_bytes": 224126,
+        "sent_bytes": 224140,
+        "sent_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system",
+          "top_p"
+        ],
+        "reference_top_level_keys": [
+          "max_tokens",
+          "messages",
+          "model",
+          "system"
+        ],
+        "sent_minus_field_equals_reference": true,
+        "anthropic_version": "2026-10-21",
+        "anthropic_beta": null,
+        "content_length_sent": "224140"
+      }
+    ]
+  },
+  "ruling_file": {
+    "path": "docs/ops/research_rulings/probe_documentation_reading_ruling_2026-12-13.md",
+    "bytes": 3752,
+    "sha256": "b6b43e0017bbf96db9f0d4f0230dc86d9a4f03cb2a592c2cee52a0c774075baf"
+  },
+  "per_call_table": {
+    "file": "per_call_table.csv",
+    "rows": 166,
+    "rows_per_phase": {
+      "claude": 12,
+      "astra": 2,
+      "grok": 76,
+      "argon": 76
+    },
+    "source": "derived only from run_49183996955/{claude,astra,grok,argon}/calls.jsonl, in run order; outcome_class and outcome_basis recomputed with call_outcome() of scripts/temperature_probe.py at b283097f6; one header row; CSV (RFC 4180 quoting), UTF-8, LF",
+    "requested_by": "probe_outcome_rulings_2026-12-13.md section 6 item 1"
+  },
+  "permutation_implementation_of_record": {
+    "requested_by": "probe_outcome_rulings_2026-12-13.md section 6 item 2; hub H-OPS-120 item 2",
+    "code": "scripts/temperature_probe.py at b283097f6: permutation_test() (method figure) and entropy_bits(); the section 1 figure uses the same entropy_bits, seed, permutation count and shuffle loop, with a two-sided count (docs/ops/temperature_probe_2026-12-13/check_capture.py)",
+    "library": "CPython standard library, module random (no NumPy or SciPy)",
+    "rng": "random.Random: the Mersenne Twister MT19937 (state version 3, 625 words)",
+    "seeding": "one generator per test, created as random.Random(20261204): an int seed, which CPython applies through init_by_array over the seed's 32-bit words. Not reseeded between permutations.",
+    "permutation": "pooled = list(group_a) + list(group_b) once (method: low then high; section 1: default then high); then 10,000 times: rng.shuffle(pooled) in place (each shuffle starts from the previous one's order), statistic = entropy_bits(pooled[len(group_a):]) - entropy_bits(pooled[:len(group_a)])",
+    "p_value": "(1 + count) / (1 + 10,000); count = permuted >= observed - 1e-12 (one-sided, method) or |permuted| >= |observed| - 1e-12 (two-sided, section 1)",
+    "figures_of_record": {
+      "method_one_sided_grok_low_vs_high": {
+        "count_ge": 5026,
+        "p": 0.5026497350264973,
+        "produced_by": "the run, Python 3.11.18 on Linux"
+      },
+      "section_1_two_sided_grok_high_vs_default": {
+        "count_ge": 10000,
+        "p": 1.0,
+        "produced_by": "Operations, Python 3.14.4"
+      }
+    },
+    "reproduced": "Operations re-ran the method test under Python 3.14.4: count 5026, p 0.5026 for Grok and p 1.0 for Argon, identical to the run's figures",
+    "research_check": "Research's independent check gave p of about 0.496 for the one-sided Grok test: a different random stream with the same result in substance. With one non-modal answer in 50, p is the chance the 7 lands in the high group (about one half); the figure of record is 0.5026 from the implementation above. The two-sided 1.0 does not depend on the stream: every permutation ties."
+  }
+}
