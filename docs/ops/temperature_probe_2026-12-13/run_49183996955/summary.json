@@ -1,0 +1,741 @@
+{
+  "argon": {
+    "arm": "gemini-4-argon",
+    "calls": 76,
+    "complete": true,
+    "conditions": {
+      "default": {
+        "calls": 25,
+        "distinct_values": 1,
+        "entropy_bits": -0.0,
+        "failed": 0,
+        "http_status_counts": {
+          "200": 25
+        },
+        "invalid": 0,
+        "median_reasoning_tokens": null,
+        "modal_share": 1.0,
+        "modal_value": 42,
+        "rejected": 0,
+        "valid": 25,
+        "values": [
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42
+        ]
+      },
+      "high": {
+        "calls": 25,
+        "distinct_values": 1,
+        "entropy_bits": -0.0,
+        "failed": 0,
+        "http_status_counts": {
+          "200": 25
+        },
+        "invalid": 0,
+        "median_reasoning_tokens": null,
+        "modal_share": 1.0,
+        "modal_value": 42,
+        "rejected": 0,
+        "valid": 25,
+        "values": [
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42
+        ]
+      },
+      "low": {
+        "calls": 25,
+        "distinct_values": 1,
+        "entropy_bits": -0.0,
+        "failed": 0,
+        "http_status_counts": {
+          "200": 25
+        },
+        "invalid": 0,
+        "median_reasoning_tokens": null,
+        "modal_share": 1.0,
+        "modal_value": 42,
+        "rejected": 0,
+        "valid": 25,
+        "values": [
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42
+        ]
+      }
+    },
+    "permutation_test": {
+      "count_ge": 10000,
+      "observed": 0.0,
+      "p": 1.0,
+      "p_formula": "(1 + count_ge) / (1 + permutations)",
+      "permutations": 10000,
+      "seed": 20261204
+    },
+    "provisional_outcome": {
+      "largest_gap_bits": 0.0,
+      "outcome": "inconclusive",
+      "rule": "3.3"
+    },
+    "temperature_5_0": {
+      "error_message": "* GenerateContentRequest.generation_config.temperature: temperature must be in the range [0.0, 2.0].",
+      "error_type": "INVALID_ARGUMENT",
+      "http_status": 400,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "reading": "accepted within a validated range"
+    }
+  },
+  "astra": [
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'error': {'message': \"Unsupported value: 'temperature' does not support 0.3 with this model. Only the default (1) value is supported.\", 'type': 'invalid_request_error', 'param': 'temperature', 'code': 'unsupported_value'}}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "gpt-6-astra",
+      "check_failed": null,
+      "condition": "temperature=0.3",
+      "error_message": "Unsupported value: 'temperature' does not support 0.3 with this model. Only the default (1) value is supported.",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 0,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": null,
+        "error_class": null,
+        "ok": true
+      },
+      "arm": "gpt-6-astra",
+      "check_failed": null,
+      "condition": "temperature=1",
+      "error_message": null,
+      "error_type": null,
+      "finish_class": "normal",
+      "finish_reason": "stop",
+      "http_status": 200,
+      "index": 1,
+      "model_named": "gpt-6-astra",
+      "outcome": {
+        "basis": "HTTP 200",
+        "class": "ok",
+        "matched": null
+      },
+      "usage": {
+        "completion_tokens": 33,
+        "completion_tokens_details": {
+          "accepted_prediction_tokens": 0,
+          "audio_tokens": 0,
+          "reasoning_tokens": 7,
+          "rejected_prediction_tokens": 0
+        },
+        "prompt_tokens": 52,
+        "prompt_tokens_details": {
+          "audio_tokens": 0,
+          "cache_write_tokens": 0,
+          "cached_tokens": 0
+        },
+        "total_tokens": 85
+      }
+    }
+  ],
+  "claude": [
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9Nr5N4oVRrxVSMySn'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-sonnet-5-5",
+      "check_failed": null,
+      "condition": "temperature=1",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 0,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9Q6V2D7XJXgkh5CSB'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-sonnet-5-5",
+      "check_failed": null,
+      "condition": "temperature=0",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 1,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'top_p: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9RAyh1gngZxfnZgYi'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-sonnet-5-5",
+      "check_failed": null,
+      "condition": "top_p=0.9",
+      "error_message": "top_p: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 2,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+        "class": "failed",
+        "matched": null
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9SEicUnHAr8EHgxLs'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-opus-5-5",
+      "check_failed": null,
+      "condition": "temperature=1",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 3,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9TJiHd37oGVgU82Vr'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-opus-5-5",
+      "check_failed": null,
+      "condition": "temperature=0",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 4,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'top_p: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9UNxfH93GMwQRd3VZ'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-opus-5-5",
+      "check_failed": null,
+      "condition": "top_p=0.9",
+      "error_message": "top_p: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 5,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+        "class": "failed",
+        "matched": null
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9VSwuQcPL11mBuW6L'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-sonnet-4-6",
+      "check_failed": null,
+      "condition": "temperature=1",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 6,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9XLJsWt3Uan2c6VjB'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-sonnet-4-6",
+      "check_failed": null,
+      "condition": "temperature=0",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 7,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'top_p: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9YR3Tgxa9V7E6WF29'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-sonnet-4-6",
+      "check_failed": null,
+      "condition": "top_p=0.9",
+      "error_message": "top_p: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 8,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+        "class": "failed",
+        "matched": null
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9ZWH7mwbByq2qRVx5'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-opus-4-6",
+      "check_failed": null,
+      "condition": "temperature=1",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 9,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'temperature: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9aa2S1mkqKHMXK99v'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-opus-4-6",
+      "check_failed": null,
+      "condition": "temperature=0",
+      "error_message": "temperature: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 10,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "temperature"
+      },
+      "usage": null
+    },
+    {
+      "adapter": {
+        "error": "Error code: 400 - {'type': 'error', 'error': {'type': 'invalid_request_error', 'message': 'top_p: Extra inputs are not permitted'}, 'request_id': 'req_011Chzf9bgFRcb31d71QazPQ'}",
+        "error_class": "BadRequestError",
+        "ok": false
+      },
+      "arm": "claude-opus-4-6",
+      "check_failed": null,
+      "condition": "top_p=0.9",
+      "error_message": "top_p: Extra inputs are not permitted",
+      "error_type": "invalid_request_error",
+      "finish_class": null,
+      "finish_reason": null,
+      "http_status": 400,
+      "index": 11,
+      "model_named": null,
+      "outcome": {
+        "basis": "HTTP 400; the error body names neither the temperature parameter nor its range",
+        "class": "failed",
+        "matched": null
+      },
+      "usage": null
+    }
+  ],
+  "environment": {
+    "github_sha": "b283097f641577ed97de43287ad3d8d6fba2b3c6",
+    "packages": {
+      "anthropic": "2.3.0",
+      "google-genai": "2.33.0",
+      "httpcore": "1.0.9",
+      "httpcore2": "2.16.0",
+      "httpx": "0.28.1",
+      "httpx2": "2.16.0",
+      "openai": "3.37.0",
+      "requests": "2.34.2",
+      "urllib3": "2.8.0"
+    },
+    "python": "3.11.18",
+    "run_id": "49183996955",
+    "runner_name": "GitHub Actions 1000014565",
+    "runner_os": "Linux"
+  },
+  "generated_utc": "2026-12-14T00:25:05+00:00",
+  "grok": {
+    "arm": "grok-4.7",
+    "calls": 76,
+    "complete": true,
+    "conditions": {
+      "default": {
+        "calls": 25,
+        "distinct_values": 1,
+        "entropy_bits": -0.0,
+        "failed": 0,
+        "http_status_counts": {
+          "200": 25
+        },
+        "invalid": 0,
+        "median_reasoning_tokens": 95,
+        "modal_share": 1.0,
+        "modal_value": 42,
+        "rejected": 0,
+        "valid": 25,
+        "values": [
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42
+        ]
+      },
+      "high": {
+        "calls": 25,
+        "distinct_values": 2,
+        "entropy_bits": 0.24229218908241482,
+        "failed": 0,
+        "http_status_counts": {
+          "200": 25
+        },
+        "invalid": 0,
+        "median_reasoning_tokens": 89,
+        "modal_share": 0.96,
+        "modal_value": 42,
+        "rejected": 0,
+        "valid": 25,
+        "values": [
+          42,
+          42,
+          42,
+          42,
+          7,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42
+        ]
+      },
+      "low": {
+        "calls": 25,
+        "distinct_values": 1,
+        "entropy_bits": -0.0,
+        "failed": 0,
+        "http_status_counts": {
+          "200": 25
+        },
+        "invalid": 0,
+        "median_reasoning_tokens": 91,
+        "modal_share": 1.0,
+        "modal_value": 42,
+        "rejected": 0,
+        "valid": 25,
+        "values": [
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42,
+          42
+        ]
+      }
+    },
+    "permutation_test": {
+      "count_ge": 5026,
+      "observed": 0.24229218908241482,
+      "p": 0.5026497350264973,
+      "p_formula": "(1 + count_ge) / (1 + permutations)",
+      "permutations": 10000,
+      "seed": 20261204
+    },
+    "provisional_outcome": {
+      "largest_gap_bits": 0.24229218908241482,
+      "outcome": "inconclusive",
+      "rule": "3.3"
+    },
+    "temperature_5_0": {
+      "error_message": "Temperature must be less than 2 but temperature = 5",
+      "error_type": null,
+      "http_status": 400,
+      "outcome": {
+        "basis": "HTTP 400; the error body names the temperature parameter",
+        "class": "rejected",
+        "matched": "Temperature"
+      },
+      "reading": "accepted within a validated range"
+    }
+  },
+  "references": {
+    "claude-opus-4-6": {
+      "key_headers": [
+        "authorization"
+      ],
+      "numeric_fields": [
+        "max_tokens"
+      ],
+      "system_message": "present (8902 characters)"
+    },
+    "claude-opus-5-5": {
+      "key_headers": [
+        "authorization"
+      ],
+      "numeric_fields": [
+        "max_tokens"
+      ],
+      "system_message": "present (8902 characters)"
+    },
+    "claude-sonnet-4-6": {
+      "key_headers": [
+        "authorization"
+      ],
+      "numeric_fields": [
+        "max_tokens"
+      ],
+      "system_message": "present (8902 characters)"
+    },
+    "claude-sonnet-5-5": {
+      "key_headers": [
+        "authorization"
+      ],
+      "numeric_fields": [
+        "max_tokens"
+      ],
+      "system_message": "present (8902 characters)"
+    },
+    "gemini-4-argon": {
+      "key_headers": [
+        "x-goog-api-key"
+      ],
+      "numeric_fields": [
+        "maxOutputTokens"
+      ],
+      "system_message": "none"
+    },
+    "gpt-6-astra": {
+      "key_headers": [
+        "authorization"
+      ],
+      "numeric_fields": [
+        "max_completion_tokens"
+      ],
+      "system_message": "system message present (114 characters)"
+    },
+    "grok-4.7": {
+      "key_headers": [
+        "authorization"
+      ],
+      "numeric_fields": [
+        "max_tokens"
+      ],
+      "system_message": "empty system message"
+    }
+  }
+}
