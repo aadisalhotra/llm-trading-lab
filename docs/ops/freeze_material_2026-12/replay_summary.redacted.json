@@ -1,0 +1,1291 @@
+{
+  "raw_usage_hash_list": {
+    "path": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\e47af07d88cbfafb\\e129e0e3-feff-40c9-be21-02c510a77727\\scratchpad\\replay\\raw_usage_hashes.txt",
+    "sha256": "0ac2d1903ccebc24ca7c960b179dbbbf27d2d4ba2178948eebe9eabd1f848780",
+    "bytes": 63438,
+    "entries": 343
+  },
+  "raw_vs_adapter_disagreements": [],
+  "csv": {
+    "path": "C:\\Users\\<user>\\AppData\\Local\\Temp\\claude\\e47af07d88cbfafb\\e129e0e3-feff-40c9-be21-02c510a77727\\scratchpad\\replay\\replay_calls.csv",
+    "sha256": "f7d5ee2296e75e8813eabd4f89674e813bb765ab4d93eca6bbf19824d62ab2b0",
+    "bytes": 115231,
+    "rows": 343
+  },
+  "arms": {
+    "cb_sonnet": {
+      "paired_test_P": {
+        "n_pairs": 39,
+        "margins": [
+          0.8,
+          1.25
+        ],
+        "shown": true,
+        "ratio_mean": 1.0254,
+        "ci90": [
+          0.9824,
+          1.0704
+        ],
+        "pairs_dropped": []
+      },
+      "decision_rule_2_3": "SHOWN: keep sending the level",
+      "pairs_rerun": 17,
+      "rerun_inputs": [
+        "20261123T150318Z:claude_opus",
+        "20261123T170307Z:claude",
+        "20261123T173303Z:claude_opus",
+        "20261123T193309Z:claude",
+        "20261123T200249Z:claude_opus",
+        "20261124T150318Z:grok",
+        "20261124T153310Z:claude",
+        "20261124T173246Z:grok",
+        "20261124T180328Z:claude",
+        "20261124T183238Z:claude_opus",
+        "20261124T190312Z:gemini",
+        "20261124T203304Z:claude",
+        "20261125T143311Z:claude_opus",
+        "20261125T153237Z:gpt",
+        "20261125T160337Z:grok",
+        "20261125T170317Z:claude_opus",
+        "20261125T190239Z:claude"
+      ],
+      "reasoning_rates": {
+        "P_sent": {
+          "valid": 39,
+          "reasoned": 8,
+          "median": 0,
+          "max": 391
+        },
+        "P_omit": {
+          "valid": 39,
+          "reasoned": 7,
+          "median": 0,
+          "max": 381
+        },
+        "U": {
+          "valid": 38,
+          "reasoned": 6,
+          "median": 0.0,
+          "max": 503
+        },
+        "calibration_sent": {
+          "valid": 39,
+          "reasoned": 9,
+          "median": 0,
+          "max": 402
+        }
+      },
+      "total_output_median": {
+        "P_sent": 906,
+        "P_omit": 807,
+        "U": 905.0
+      },
+      "failures": [
+        {
+          "input_id": "20261123T150318Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T170307Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T170307Z:claude",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T200249Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T150318Z:grok",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T183238Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T183238Z:claude_opus",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T183238Z:claude_opus",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T190312Z:gemini",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T190312Z:gemini",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T143311Z:claude_opus",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T143311Z:claude_opus",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T153237Z:gpt",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T153237Z:gpt",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T160337Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T170317Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T190239Z:claude",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T150318Z:claude_opus",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T173303Z:claude_opus",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T153310Z:claude",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T180328Z:claude",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T183238Z:claude_opus",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T153237Z:gpt",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T180328Z:claude",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": false
+        }
+      ],
+      "per_call_reasoning": [
+        {
+          "input_id": "20261123T143312Z:claude",
+          "k": 0,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T150318Z:claude_opus",
+          "k": 1,
+          "P_sent": 344,
+          "P_omit": 247,
+          "U": 273,
+          "calibration_sent": 353
+        },
+        {
+          "input_id": "20261123T153243Z:gemini",
+          "k": 2,
+          "P_sent": 183,
+          "P_omit": 162,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T160228Z:gpt",
+          "k": 3,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T163256Z:grok",
+          "k": 4,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T170307Z:claude",
+          "k": 5,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T173303Z:claude_opus",
+          "k": 6,
+          "P_sent": 189,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 159
+        },
+        {
+          "input_id": "20261123T180324Z:gemini",
+          "k": 7,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T183307Z:gpt",
+          "k": 8,
+          "P_sent": 198,
+          "P_omit": 224,
+          "U": 219,
+          "calibration_sent": 194
+        },
+        {
+          "input_id": "20261123T190306Z:grok",
+          "k": 9,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "k": 10,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T200249Z:claude_opus",
+          "k": 11,
+          "P_sent": 226,
+          "P_omit": 169,
+          "U": 259,
+          "calibration_sent": 176
+        },
+        {
+          "input_id": "20261123T203313Z:gemini",
+          "k": 12,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T143319Z:gpt",
+          "k": 13,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T150318Z:grok",
+          "k": 14,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 344
+        },
+        {
+          "input_id": "20261124T153310Z:claude",
+          "k": 15,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T160253Z:claude_opus",
+          "k": 16,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T163303Z:gemini",
+          "k": 17,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 137
+        },
+        {
+          "input_id": "20261124T170301Z:gpt",
+          "k": 18,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "k": 19,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T180328Z:claude",
+          "k": 20,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": null,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T183238Z:claude_opus",
+          "k": 21,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T190312Z:gemini",
+          "k": 22,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T193320Z:gpt",
+          "k": 23,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T200316Z:grok",
+          "k": 24,
+          "P_sent": 170,
+          "P_omit": 286,
+          "U": 186,
+          "calibration_sent": 189
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "k": 25,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T143311Z:claude_opus",
+          "k": 26,
+          "P_sent": 231,
+          "P_omit": 370,
+          "U": 503,
+          "calibration_sent": 402
+        },
+        {
+          "input_id": "20261125T150326Z:gemini",
+          "k": 27,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T153237Z:gpt",
+          "k": 28,
+          "P_sent": 391,
+          "P_omit": 381,
+          "U": 334,
+          "calibration_sent": 240
+        },
+        {
+          "input_id": "20261125T160337Z:grok",
+          "k": 29,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T163324Z:claude",
+          "k": 30,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T170317Z:claude_opus",
+          "k": 31,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T173344Z:gemini",
+          "k": 32,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T180304Z:gpt",
+          "k": 33,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T183310Z:grok",
+          "k": 34,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T190239Z:claude",
+          "k": 35,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T193315Z:claude_opus",
+          "k": 36,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T200319Z:gemini",
+          "k": 37,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T203255Z:gpt",
+          "k": 38,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        }
+      ],
+      "calls": 166,
+      "set_aside_rows": 49
+    },
+    "cb_opus": {
+      "paired_test_P": {
+        "n_pairs": 39,
+        "margins": [
+          0.8,
+          1.25
+        ],
+        "shown": true,
+        "ratio_mean": 1.0361,
+        "ci90": [
+          0.9722,
+          1.1042
+        ],
+        "pairs_dropped": []
+      },
+      "decision_rule_2_3": "SHOWN: keep sending the level",
+      "pairs_rerun": 22,
+      "rerun_inputs": [
+        "20261123T150318Z:claude_opus",
+        "20261123T160228Z:gpt",
+        "20261123T163256Z:grok",
+        "20261123T173303Z:claude_opus",
+        "20261123T180324Z:gemini",
+        "20261123T183307Z:gpt",
+        "20261123T190306Z:grok",
+        "20261123T193309Z:claude",
+        "20261123T203313Z:gemini",
+        "20261124T143319Z:gpt",
+        "20261124T150318Z:grok",
+        "20261124T153310Z:claude",
+        "20261124T160253Z:claude_opus",
+        "20261124T170301Z:gpt",
+        "20261124T173246Z:grok",
+        "20261124T200316Z:grok",
+        "20261124T203304Z:claude",
+        "20261125T150326Z:gemini",
+        "20261125T163324Z:claude",
+        "20261125T173344Z:gemini",
+        "20261125T180304Z:gpt",
+        "20261125T183310Z:grok"
+      ],
+      "reasoning_rates": {
+        "P_sent": {
+          "valid": 39,
+          "reasoned": 29,
+          "median": 247,
+          "max": 532
+        },
+        "P_omit": {
+          "valid": 39,
+          "reasoned": 29,
+          "median": 264,
+          "max": 498
+        },
+        "U": {
+          "valid": 38,
+          "reasoned": 29,
+          "median": 231.0,
+          "max": 461
+        },
+        "calibration_sent": {
+          "valid": 39,
+          "reasoned": 31,
+          "median": 252,
+          "max": 514
+        }
+      },
+      "total_output_median": {
+        "P_sent": 1345,
+        "P_omit": 1327,
+        "U": 1381.0
+      },
+      "failures": [
+        {
+          "input_id": "20261123T150318Z:claude_opus",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T160228Z:gpt",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T173303Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T173303Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T173303Z:claude_opus",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T183307Z:gpt",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T183307Z:gpt",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T190306Z:grok",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T190306Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T190306Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T203313Z:gemini",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T203313Z:gemini",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T203313Z:gemini",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T150318Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T153310Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T153310Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T160253Z:claude_opus",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T200316Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T150326Z:gemini",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T150326Z:gemini",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T163324Z:claude",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T173344Z:gemini",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T180304Z:gpt",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T180304Z:gpt",
+          "set": "P-omit",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T183310Z:grok",
+          "set": "P-send",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T150318Z:claude_opus",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T163256Z:grok",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T180324Z:gemini",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T143319Z:gpt",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T150318Z:grok",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261124T170301Z:gpt",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261125T183310Z:grok",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": true
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "set": "U",
+          "cls": "provider_failure",
+          "error_class": "API_ERROR",
+          "set_aside": false
+        }
+      ],
+      "per_call_reasoning": [
+        {
+          "input_id": "20261123T143312Z:claude",
+          "k": 0,
+          "P_sent": 239,
+          "P_omit": 215,
+          "U": 205,
+          "calibration_sent": 209
+        },
+        {
+          "input_id": "20261123T150318Z:claude_opus",
+          "k": 1,
+          "P_sent": 532,
+          "P_omit": 469,
+          "U": 315,
+          "calibration_sent": 410
+        },
+        {
+          "input_id": "20261123T153243Z:gemini",
+          "k": 2,
+          "P_sent": 313,
+          "P_omit": 313,
+          "U": 296,
+          "calibration_sent": 353
+        },
+        {
+          "input_id": "20261123T160228Z:gpt",
+          "k": 3,
+          "P_sent": 360,
+          "P_omit": 395,
+          "U": 369,
+          "calibration_sent": 328
+        },
+        {
+          "input_id": "20261123T163256Z:grok",
+          "k": 4,
+          "P_sent": 213,
+          "P_omit": 284,
+          "U": 153,
+          "calibration_sent": 209
+        },
+        {
+          "input_id": "20261123T170307Z:claude",
+          "k": 5,
+          "P_sent": 334,
+          "P_omit": 303,
+          "U": 241,
+          "calibration_sent": 486
+        },
+        {
+          "input_id": "20261123T173303Z:claude_opus",
+          "k": 6,
+          "P_sent": 303,
+          "P_omit": 318,
+          "U": 359,
+          "calibration_sent": 335
+        },
+        {
+          "input_id": "20261123T180324Z:gemini",
+          "k": 7,
+          "P_sent": 441,
+          "P_omit": 371,
+          "U": 359,
+          "calibration_sent": 227
+        },
+        {
+          "input_id": "20261123T183307Z:gpt",
+          "k": 8,
+          "P_sent": 340,
+          "P_omit": 261,
+          "U": 388,
+          "calibration_sent": 252
+        },
+        {
+          "input_id": "20261123T190306Z:grok",
+          "k": 9,
+          "P_sent": 209,
+          "P_omit": 205,
+          "U": 335,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T193309Z:claude",
+          "k": 10,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": null,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261123T200249Z:claude_opus",
+          "k": 11,
+          "P_sent": 254,
+          "P_omit": 251,
+          "U": 179,
+          "calibration_sent": 251
+        },
+        {
+          "input_id": "20261123T203313Z:gemini",
+          "k": 12,
+          "P_sent": 171,
+          "P_omit": 264,
+          "U": 235,
+          "calibration_sent": 115
+        },
+        {
+          "input_id": "20261124T143319Z:gpt",
+          "k": 13,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T150318Z:grok",
+          "k": 14,
+          "P_sent": 492,
+          "P_omit": 358,
+          "U": 457,
+          "calibration_sent": 439
+        },
+        {
+          "input_id": "20261124T153310Z:claude",
+          "k": 15,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T160253Z:claude_opus",
+          "k": 16,
+          "P_sent": 305,
+          "P_omit": 450,
+          "U": 371,
+          "calibration_sent": 360
+        },
+        {
+          "input_id": "20261124T163303Z:gemini",
+          "k": 17,
+          "P_sent": 283,
+          "P_omit": 316,
+          "U": 294,
+          "calibration_sent": 291
+        },
+        {
+          "input_id": "20261124T170301Z:gpt",
+          "k": 18,
+          "P_sent": 355,
+          "P_omit": 359,
+          "U": 0,
+          "calibration_sent": 138
+        },
+        {
+          "input_id": "20261124T173246Z:grok",
+          "k": 19,
+          "P_sent": 359,
+          "P_omit": 336,
+          "U": 332,
+          "calibration_sent": 426
+        },
+        {
+          "input_id": "20261124T180328Z:claude",
+          "k": 20,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T183238Z:claude_opus",
+          "k": 21,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261124T190312Z:gemini",
+          "k": 22,
+          "P_sent": 167,
+          "P_omit": 137,
+          "U": 221,
+          "calibration_sent": 122
+        },
+        {
+          "input_id": "20261124T193320Z:gpt",
+          "k": 23,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 246,
+          "calibration_sent": 310
+        },
+        {
+          "input_id": "20261124T200316Z:grok",
+          "k": 24,
+          "P_sent": 301,
+          "P_omit": 326,
+          "U": 279,
+          "calibration_sent": 323
+        },
+        {
+          "input_id": "20261124T203304Z:claude",
+          "k": 25,
+          "P_sent": 0,
+          "P_omit": 105,
+          "U": 0,
+          "calibration_sent": 112
+        },
+        {
+          "input_id": "20261125T143311Z:claude_opus",
+          "k": 26,
+          "P_sent": 262,
+          "P_omit": 498,
+          "U": 381,
+          "calibration_sent": 514
+        },
+        {
+          "input_id": "20261125T150326Z:gemini",
+          "k": 27,
+          "P_sent": 247,
+          "P_omit": 227,
+          "U": 227,
+          "calibration_sent": 256
+        },
+        {
+          "input_id": "20261125T153237Z:gpt",
+          "k": 28,
+          "P_sent": 425,
+          "P_omit": 323,
+          "U": 461,
+          "calibration_sent": 433
+        },
+        {
+          "input_id": "20261125T160337Z:grok",
+          "k": 29,
+          "P_sent": 376,
+          "P_omit": 0,
+          "U": 418,
+          "calibration_sent": 455
+        },
+        {
+          "input_id": "20261125T163324Z:claude",
+          "k": 30,
+          "P_sent": 174,
+          "P_omit": 308,
+          "U": 158,
+          "calibration_sent": 320
+        },
+        {
+          "input_id": "20261125T170317Z:claude_opus",
+          "k": 31,
+          "P_sent": 347,
+          "P_omit": 461,
+          "U": 416,
+          "calibration_sent": 405
+        },
+        {
+          "input_id": "20261125T173344Z:gemini",
+          "k": 32,
+          "P_sent": 188,
+          "P_omit": 0,
+          "U": 197,
+          "calibration_sent": 173
+        },
+        {
+          "input_id": "20261125T180304Z:gpt",
+          "k": 33,
+          "P_sent": 298,
+          "P_omit": 290,
+          "U": 205,
+          "calibration_sent": 252
+        },
+        {
+          "input_id": "20261125T183310Z:grok",
+          "k": 34,
+          "P_sent": 219,
+          "P_omit": 382,
+          "U": 225,
+          "calibration_sent": 287
+        },
+        {
+          "input_id": "20261125T190239Z:claude",
+          "k": 35,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T193315Z:claude_opus",
+          "k": 36,
+          "P_sent": 0,
+          "P_omit": 158,
+          "U": 0,
+          "calibration_sent": 232
+        },
+        {
+          "input_id": "20261125T200319Z:gemini",
+          "k": 37,
+          "P_sent": 0,
+          "P_omit": 0,
+          "U": 0,
+          "calibration_sent": 0
+        },
+        {
+          "input_id": "20261125T203255Z:gpt",
+          "k": 38,
+          "P_sent": 232,
+          "P_omit": 198,
+          "U": 194,
+          "calibration_sent": 179
+        }
+      ],
+      "calls": 177,
+      "set_aside_rows": 60
+    }
+  }
+}
