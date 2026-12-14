@@ -1,0 +1,294 @@
+{
+  "through": "2026-12-04",
+  "current": {
+    "caps": {
+      "cb_sonnet": 20480,
+      "cb_opus": 20480,
+      "cb_astra": 20480,
+      "cb_grok": 16384,
+      "cb_argon": 20480
+    },
+    "timeout_s": 300.0,
+    "D_s": 840.0
+  },
+  "arms": {
+    "cb_sonnet": {
+      "arm": "cb_sonnet",
+      "model": "claude-sonnet-5-5",
+      "R": 537,
+      "R_at": "calibration 20261124T160253Z:gemini|trade|omit",
+      "budget_stops": [],
+      "ladder": {
+        "rung": 1,
+        "R": 537,
+        "allowance": 4096,
+        "cap": 20480,
+        "L": 128000,
+        "H": 111616
+      },
+      "cap_now": 20480,
+      "cap_recomputed": 20480,
+      "cap_after": 20480,
+      "by_source_and_leg": {
+        "calibration/trade": {
+          "valid_calls": 234,
+          "max_reasoning": 537,
+          "at": "20261124T160253Z:gemini|trade|omit",
+          "zero_reasoning": 175
+        },
+        "calibration/screen": {
+          "valid_calls": 195,
+          "max_reasoning": 440,
+          "at": "20261124T193320Z:grok|screen|omit",
+          "zero_reasoning": 150
+        },
+        "shakedown/trade": {
+          "valid_calls": 49,
+          "max_reasoning": 518,
+          "at": "20261204T150321Z|trade",
+          "zero_reasoning": 39
+        },
+        "shakedown/screen": {
+          "valid_calls": 49,
+          "max_reasoning": 0,
+          "at": "20261201T143319Z|screen",
+          "zero_reasoning": 49
+        },
+        "replay/trade": {
+          "valid_calls": 134,
+          "max_reasoning": 503,
+          "at": "20261125T143311Z:claude_opus|U|run1",
+          "zero_reasoning": 107
+        }
+      },
+      "invalid_calls": 32,
+      "set_aside_valid_calls": 18,
+      "slowest_valid_s": 69.289,
+      "slowest_valid_at": "calibration 20261123T163256Z:gemini|screen|omit"
+    },
+    "cb_opus": {
+      "arm": "cb_opus",
+      "model": "claude-opus-5-5",
+      "R": 649,
+      "R_at": "calibration 20261125T143311Z:claude|trade|omit",
+      "budget_stops": [],
+      "ladder": {
+        "rung": 1,
+        "R": 649,
+        "allowance": 4096,
+        "cap": 20480,
+        "L": 128000,
+        "H": 111616
+      },
+      "cap_now": 20480,
+      "cap_recomputed": 20480,
+      "cap_after": 20480,
+      "by_source_and_leg": {
+        "calibration/trade": {
+          "valid_calls": 234,
+          "max_reasoning": 649,
+          "at": "20261125T143311Z:claude|trade|omit",
+          "zero_reasoning": 52
+        },
+        "calibration/screen": {
+          "valid_calls": 195,
+          "max_reasoning": 523,
+          "at": "20261125T153237Z:gpt|screen|omit",
+          "zero_reasoning": 73
+        },
+        "shakedown/trade": {
+          "valid_calls": 49,
+          "max_reasoning": 518,
+          "at": "20261203T160313Z|trade",
+          "zero_reasoning": 4
+        },
+        "shakedown/screen": {
+          "valid_calls": 49,
+          "max_reasoning": 423,
+          "at": "20261202T193313Z|screen",
+          "zero_reasoning": 22
+        },
+        "replay/trade": {
+          "valid_calls": 138,
+          "max_reasoning": 532,
+          "at": "20261123T150318Z:claude_opus|P-send|run2",
+          "zero_reasoning": 31
+        }
+      },
+      "invalid_calls": 39,
+      "set_aside_valid_calls": 22,
+      "slowest_valid_s": 74.625,
+      "slowest_valid_at": "calibration 20261123T203313Z:grok|trade|omit"
+    },
+    "cb_astra": {
+      "arm": "cb_astra",
+      "model": "gpt-6-astra",
+      "R": 233,
+      "R_at": "shakedown 20261203T183255Z|trade",
+      "budget_stops": [],
+      "ladder": {
+        "rung": 1,
+        "R": 233,
+        "allowance": 4096,
+        "cap": 20480,
+        "L": 128000,
+        "H": 111616
+      },
+      "cap_now": 20480,
+      "cap_recomputed": 20480,
+      "cap_after": 20480,
+      "by_source_and_leg": {
+        "calibration/trade": {
+          "valid_calls": 234,
+          "max_reasoning": 218,
+          "at": "20261125T163324Z:gpt|trade|omit",
+          "zero_reasoning": 94
+        },
+        "calibration/screen": {
+          "valid_calls": 195,
+          "max_reasoning": 232,
+          "at": "20261124T200316Z:gpt|screen|omit",
+          "zero_reasoning": 0
+        },
+        "shakedown/trade": {
+          "valid_calls": 49,
+          "max_reasoning": 233,
+          "at": "20261203T183255Z|trade",
+          "zero_reasoning": 11
+        },
+        "shakedown/screen": {
+          "valid_calls": 49,
+          "max_reasoning": 184,
+          "at": "20261203T163334Z|screen",
+          "zero_reasoning": 0
+        }
+      },
+      "invalid_calls": 0,
+      "set_aside_valid_calls": 0,
+      "slowest_valid_s": 133.451,
+      "slowest_valid_at": "calibration 20261123T153243Z:grok|screen|omit"
+    },
+    "cb_grok": {
+      "arm": "cb_grok",
+      "model": "grok-4.7",
+      "R": 10462,
+      "R_at": "calibration 20261125T160337Z:gpt|trade|omit",
+      "budget_stops": [],
+      "ladder": {
+        "rung": null,
+        "note": "reasoning does not share the output cap: no allowance; max_tokens stays the answer budget",
+        "cap": 16384
+      },
+      "cap_now": 16384,
+      "cap_recomputed": 16384,
+      "cap_after": 16384,
+      "by_source_and_leg": {
+        "calibration/trade": {
+          "valid_calls": 234,
+          "max_reasoning": 10462,
+          "at": "20261125T160337Z:gpt|trade|omit",
+          "zero_reasoning": 0
+        },
+        "calibration/screen": {
+          "valid_calls": 195,
+          "max_reasoning": 4192,
+          "at": "20261125T200319Z:claude_opus|screen|omit",
+          "zero_reasoning": 0
+        },
+        "shakedown/trade": {
+          "valid_calls": 49,
+          "max_reasoning": 10240,
+          "at": "20261203T173323Z|trade",
+          "zero_reasoning": 0
+        },
+        "shakedown/screen": {
+          "valid_calls": 49,
+          "max_reasoning": 3664,
+          "at": "20261202T173258Z|screen",
+          "zero_reasoning": 0
+        }
+      },
+      "invalid_calls": 0,
+      "set_aside_valid_calls": 0,
+      "slowest_valid_s": 172.451,
+      "slowest_valid_at": "calibration 20261125T160337Z:gpt|trade|omit"
+    },
+    "cb_argon": {
+      "arm": "cb_argon",
+      "model": "gemini-4-argon",
+      "R": 890,
+      "R_at": "shakedown 20261204T170256Z|trade",
+      "budget_stops": [],
+      "ladder": {
+        "rung": 1,
+        "R": 890,
+        "allowance": 4096,
+        "cap": 20480,
+        "L": 32768,
+        "H": 16384
+      },
+      "cap_now": 20480,
+      "cap_recomputed": 20480,
+      "cap_after": 20480,
+      "by_source_and_leg": {
+        "calibration/trade": {
+          "valid_calls": 234,
+          "max_reasoning": 858,
+          "at": "20261125T143311Z:gpt|trade|omit",
+          "zero_reasoning": 49
+        },
+        "calibration/screen": {
+          "valid_calls": 195,
+          "max_reasoning": 77,
+          "at": "20261123T180324Z:gpt|screen|omit",
+          "zero_reasoning": 193
+        },
+        "shakedown/trade": {
+          "valid_calls": 49,
+          "max_reasoning": 890,
+          "at": "20261204T170256Z|trade",
+          "zero_reasoning": 17
+        },
+        "shakedown/screen": {
+          "valid_calls": 49,
+          "max_reasoning": 0,
+          "at": "20261201T143319Z|screen",
+          "zero_reasoning": 49
+        }
+      },
+      "invalid_calls": 0,
+      "set_aside_valid_calls": 0,
+      "slowest_valid_s": 160.588,
+      "slowest_valid_at": "calibration 20261124T190312Z:claude_opus|screen|omit"
+    }
+  },
+  "overhead": {
+    "ticks": 236,
+    "november_ticks": 187,
+    "shakedown_ticks": 49,
+    "november_max_O": 98.7,
+    "shakedown_max_O": 122.8,
+    "max_O": 122.8,
+    "max_O_at": "20261201T173408Z",
+    "push_worst_s": 75.0
+  },
+  "D": {
+    "now": 840.0,
+    "recomputed": 810.0,
+    "after": 810.0
+  },
+  "timeout": {
+    "now": 300.0,
+    "recomputed": 300.0,
+    "after": 300.0,
+    "valid_latencies": 2907
+  },
+  "corrections": [
+    {
+      "value": "D",
+      "before": 840.0,
+      "after": 810.0,
+      "record": "20261201T173408Z"
+    }
+  ]
+}
