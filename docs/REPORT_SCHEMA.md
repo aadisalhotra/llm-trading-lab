@@ -172,3 +172,113 @@ estimability when residual phantom sits in a volatile name (September pass).
   `short_metrics.closed_trades_by_direction` (full-history replay, exit-date
   month attribution).
 - `fdr_note` — populate.
+
+## 8. Epoch layers (from the August 2026 layer)
+
+Reports' spec (hub H-OPS-100) with Research's `epoch_label_wording_2026-12-10.md`
+section 3 and its amendment, and `h_res_61_monthly_builder_rulings_2026-12-12.md`.
+From `EPOCH_RULE_FROM` (2026-08), the first month without a published layer, a
+layer's rows are **(book, epoch) pairs**: a layer built from now on is built by
+the current builder under every ruling in force (H-RES-61 section 4). Published
+layers (May to July) are not rebuilt; the legacy path remains only for their
+reproduce gates.
+
+- **Row key.** Every per-model map and list (`leaderboard`, `performance`,
+  `charts.equity_curve.series`, `charts.underwater.series`, `profiles`, the RQ
+  and behavioural blocks) is keyed by the epoch key `book@start..end` (`end`
+  empty while open), e.g. `claude@2026-11-06..2026-12-04`. The shared readers
+  return only that epoch's records and closes (`src/analytics/epoch_keys.py`), so
+  no figure crosses an epoch boundary.
+- **Epochs** come from the ledger's closure and handover entries
+  (`scripts/monthly_epochs.py`), each cross-checked against its state file; each
+  epoch's inception value is `starting_capital` for its mode (the snapshots'
+  internal-paper epoch from 2026-12-07 at the registered book capital).
+  `report_meta.data_window.epochs` lists them; `inception_anchor` is null.
+- **Roles** are the builder's own mapping, not `models.*.cohort`: Confirmatory
+  arms, Registered fallbacks, Pilot arms, Exploratory arm. `profiles[].cohort`
+  carries the role.
+- **Labels**, on every leaderboard row, performance row, profile and epoch
+  block, are Research's verbatim: the amendment's for open epochs, the original
+  file's for closed ones.
+- **SPY anchors** (H-RES-61 sections 1 and 6; `h_res_59_60_64_rulings_2026-12-12.md`
+  section 2.1, which replaces `h_res_57_rulings_2026-12-11.md` section 1 item 1).
+  On 2026-04-09 each book's anchor is the `benchmark_value` at its first
+  qualifying tick: the earliest tick committed by the production workflow on CI,
+  cron or manual, from which the book's committed state descends; a local run
+  never qualifies. Read by code from the git history
+  (`monthly_epochs.first_tick_anchor`; the full history is required), each
+  candidate passing section 2.1's three proofs: (1) the workflow's git identity
+  and commit form, subject time agreeing with the author date; (2) in main's
+  history; (3) the book's state descends from it: the row is still in the book's
+  trades file on main, blamed to the tick (following renames), and the tick's
+  state write is in the book's state-file history (`--follow`). Each anchor
+  records its proofs and the candidates refused. Later epochs use the ledger's
+  anchor for their start. The withdrawn 680.40 is never used. A book no tick
+  qualifies for stops the build (`AnchorUnproven`).
+  `report_meta.spy_benchmark.book_anchors` lists each row's anchor with its tick.
+- **leaderboard[]**: `model` (epoch key), `book`, `group`, `label`, `epoch`
+  {key, start, end, status, venue, inception_value_usd, label, label_source,
+  rank_group, spy_anchor {date, benchmark_value, tick_utc, tick_commit, source}},
+  `rank_group`, `rank`, `monthly_return` (the calendar month inside the epoch:
+  from the epoch's inception value when it starts in the month, else from its
+  last close before the month), `cumulative_return_epoch` (epoch to date, to the
+  epoch's inception value; never ranked), `spy_relative_alpha_epoch` (against
+  SPY from the book's own anchor), `spy_epoch`, `cumulative_return_clean` (the
+  clean window applies only to the epochs that began 2026-04-09;
+  `source: not_applicable` elsewhere), `data_confidence`, and on an epoch from
+  2026-04-09 `spy_comparison` (h_res_59_60_64 section 2.3): `from_epoch_start`
+  and `clean_window` (from the book's first qualifying tick of 2026-04-23, book
+  and SPY both based there), each {from, tick_utc, tick_commit, spy_anchor,
+  book_base, book_return, spy_return, alpha}, and `leads` (null in the layer:
+  Reports says which figure leads, in prose). One SPY row per
+  (group, epoch) table, keyed `spy_benchmark|<group>|<start>`, anchored at the
+  epoch's earliest admitted tick.
+- **leaderboard_tables[]** (H-RES-61 section 2): one per (group, epoch):
+  `group`, `epoch_start`, `epoch_end`, `label`, `rank_group`, `ranked_by`
+  (`monthly_return` on a ranked table, null otherwise), `columns`
+  (`["monthly_return", "cumulative_return_epoch"]`, the month's return and the
+  epoch-to-date return), `rows` (epoch keys in table order), `spy_row`,
+  `spy_anchor`, `books_started_later` [{book, tick_utc, tick_commit,
+  benchmark_value}] and `note` naming them.
+- **Ranks** only within one `rank_group` (one role, one epoch, one book size):
+  the confirmatory arms' broker-paper epoch and the fallbacks' internal-paper
+  epoch from 2026-12-07, and a pilot epoch in a month that is its own
+  (h_res_59_60_64 section 4: August to October the paper epoch's five arms;
+  November the paper epoch to 2026-11-05 and the venue epoch from 2026-11-06,
+  each its own group; from December a closed pilot epoch beside current ones is
+  unranked). By `monthly_return` descending, never by a cumulative figure.
+  DeepSeek (the Exploratory arm) is shown, unranked, labelled exploratory.
+- **Curves** are indexed to 100 at each book's inception value in its epoch, at
+  the book's first admitted tick, with an `inception` point when the epoch starts
+  in the month; points are the month's closes inside the epoch. Underwater is
+  against the running peak from the epoch's inception value. Caption: H-RES-61
+  section 7, verbatim.
+- **Phase-A statuses** (corrupt book, clean-window start, book splices) carry
+  only to the epoch they arose in, the one that began at the experiment's start;
+  a re-incepted book is a new book.
+- **Model and configuration facts** (H-RES-61 section 3) apply by date to
+  whichever book the model drove, across epoch boundaries:
+  `data_integrity.regime_facts[<epoch key>]` lists each fact in force on the
+  row's dates in the month (the DeepSeek identity splice, the Anthropic API
+  version, the SDK retry regime, client-timeout events), each with
+  `in_force_from` / `in_force_until` (exclusive) or `date`, and its source. The
+  Anthropic API-version change is dated by the first production tick after the
+  release (`monthly_epochs.first_tick_after`: cycle 20261021T160312Z, tick
+  commit e59723ba5), not by the release time, so its bounds are UTC timestamps
+  and 2026-10-21 carries both versions. The 300 s cohort timeout of 2026-09-17
+  is not emitted until it is ledgered (H-OPS-114 item 3). The
+  identity gate reads the splice as such a fact. `fingerprint_transitions` counts
+  inside each epoch, seeded from the book's earlier rows.
+- **report_meta.published_figures_note** (H-RES-61 section 4), in the first
+  newly built layer only: `date`, `basis`, `published_layers`, `statement`,
+  `anchor_withdrawal` (each published figure that used 680.40, with its value on
+  the per-book anchors and the change) and `current_builder` (every other
+  numeric figure the current builder gives differently, beyond float noise of
+  1e-12 relative, with the change). Reports writes the text and attributes each
+  figure to its ruling.
+- **Validator** (`_epoch_validate`): every row carries a ruled label; no rank
+  group mixes roles, epochs or book sizes; ranks are 1..n by the month's return;
+  nothing is ranked outside a group; no chart point lies outside its epoch; every
+  row sits in a table; each table shows both columns and a ranked one names
+  `monthly_return`; later-starting books are noted; the first newly built layer
+  carries the note.
