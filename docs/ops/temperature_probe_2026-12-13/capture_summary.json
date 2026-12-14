@@ -823,5 +823,40 @@
     "path": "docs/ops/research_rulings/probe_documentation_reading_ruling_2026-12-13.md",
     "bytes": 3752,
     "sha256": "b6b43e0017bbf96db9f0d4f0230dc86d9a4f03cb2a592c2cee52a0c774075baf"
+  },
+  "per_call_table": {
+    "file": "per_call_table.csv",
+    "rows": 166,
+    "rows_per_phase": {
+      "claude": 12,
+      "astra": 2,
+      "grok": 76,
+      "argon": 76
+    },
+    "source": "derived only from run_49183996955/{claude,astra,grok,argon}/calls.jsonl, in run order; outcome_class and outcome_basis recomputed with call_outcome() of scripts/temperature_probe.py at b283097f6; one header row; CSV (RFC 4180 quoting), UTF-8, LF",
+    "requested_by": "probe_outcome_rulings_2026-12-13.md section 6 item 1"
+  },
+  "permutation_implementation_of_record": {
+    "requested_by": "probe_outcome_rulings_2026-12-13.md section 6 item 2; hub H-OPS-120 item 2",
+    "code": "scripts/temperature_probe.py at b283097f6: permutation_test() (method figure) and entropy_bits(); the section 1 figure uses the same entropy_bits, seed, permutation count and shuffle loop, with a two-sided count (docs/ops/temperature_probe_2026-12-13/check_capture.py)",
+    "library": "CPython standard library, module random (no NumPy or SciPy)",
+    "rng": "random.Random: the Mersenne Twister MT19937 (state version 3, 625 words)",
+    "seeding": "one generator per test, created as random.Random(20261204): an int seed, which CPython applies through init_by_array over the seed's 32-bit words. Not reseeded between permutations.",
+    "permutation": "pooled = list(group_a) + list(group_b) once (method: low then high; section 1: default then high); then 10,000 times: rng.shuffle(pooled) in place (each shuffle starts from the previous one's order), statistic = entropy_bits(pooled[len(group_a):]) - entropy_bits(pooled[:len(group_a)])",
+    "p_value": "(1 + count) / (1 + 10,000); count = permuted >= observed - 1e-12 (one-sided, method) or |permuted| >= |observed| - 1e-12 (two-sided, section 1)",
+    "figures_of_record": {
+      "method_one_sided_grok_low_vs_high": {
+        "count_ge": 5026,
+        "p": 0.5026497350264973,
+        "produced_by": "the run, Python 3.11.18 on Linux"
+      },
+      "section_1_two_sided_grok_high_vs_default": {
+        "count_ge": 10000,
+        "p": 1.0,
+        "produced_by": "Operations, Python 3.14.4"
+      }
+    },
+    "reproduced": "Operations re-ran the method test under Python 3.14.4: count 5026, p 0.5026 for Grok and p 1.0 for Argon, identical to the run's figures",
+    "research_check": "Research's independent check gave p of about 0.496 for the one-sided Grok test: a different random stream with the same result in substance. With one non-modal answer in 50, p is the chance the 7 lands in the high group (about one half); the figure of record is 0.5026 from the implementation above. The two-sided 1.0 does not depend on the stream: every permutation ties."
   }
 }
