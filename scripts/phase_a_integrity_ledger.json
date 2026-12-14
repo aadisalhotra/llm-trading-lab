@@ -4884,6 +4884,86 @@
           "Workflow 258420523 (intraday.yml) was created 2026-04-09T11:10:01Z. The daily.yml workflow (id 258242565) has been deleted."
         ],
         "consequence": "1d1deb683 (19:20 ET) is the commit of the 19:17 ET manual dispatch, after the close; it is the claude book's first qualifying tick (operational_events.2026-12[spy_anchor_2026_04_09_per_book])."
+      },
+      {
+        "id": "four_decimal_defect_dropped_remainders",
+        "date": "2026-12-14",
+        "type": "record_addition",
+        "scope": "the remainders under 0.01 share that the no-position rule in force removed from the six pilot books between the seed tick and 2026-11-05, and the 4-decimal defect's share of them",
+        "authority": "deposit_base_and_seed_rulings_2026-12-14.md (sha256 8f550821547a3ee6c77766c0c72d0e7fdc48e9841fd23833e545566479eff983, 6,753 B) section 2; h_res_76_78_rulings_2026-12-14.md (sha256 9c8576cb74b19bb52f72a47e85fb1c6f5b65fc99162a1c2f7707d20ee797a596, 5,982 B) section 1.6; h_res_62_conservation_audit_rulings_2026-12-12.md (sha256 12c162c7896cc6d1147c1dca99a0d818fa727482fcef375c129f8d922cab9877, 3,863 B) section 1 (the ledger entry for the 4-decimal defect cites the certifications' totals). Hub H-OPS-125 item 3, H-OPS-127 item 3, H-OPS-128 item 3.",
+        "adds_to": "operational_events.2026-11[ghost_position_defect_2026_11_09] and regime_boundaries.deepseek_full_quantity_exits, which are not edited.",
+        "replay": "Seeded at 760853c5c (end-of-day tick 2026-04-22T21:52:44Z) through 85883c74e (end-of-day tick 2026-11-05). Every executed fill applied in record order under the rule in force: a holding under 0.01 share (Portfolio.GHOST_SHARES_EPSILON) is removed, from e7548f746 until 5f89c03cc. Zero share and zero cash difference against the committed state for all six books at all eight month-ends; no infeasible or clamped fill (H-OPS-122 item 1, accepted H-OPS-124; confirmed by deposit_base_and_seed_rulings_2026-12-14.md section 2).",
+        "defect_footprint": {
+          "what": "The remainders of exactly 0.0001 share: the 4-decimal defect's signature, a full exit sized one 0.0001-share tick short.",
+          "count": 465,
+          "shares": "0.0465",
+          "value_usd_net": 13.78,
+          "value_usd_gross": 14.77,
+          "per_book": {
+            "claude": "40 remainders, $1.28",
+            "claude_opus": "48 remainders, $1.43",
+            "deepseek": "56 remainders, $1.70",
+            "gemini": "118 remainders, $2.83 net, $3.77 gross (20 short-side)",
+            "gpt": "70 remainders, $1.99 net, $2.04 gross (1 short-side)",
+            "grok": "133 remainders, $4.54"
+          }
+        },
+        "rounding_noise": "398 further remainders of 2.2e-16 to 1.2e-13 share: floating-point residues of the holding minus the fill, 2.1e-12 share and $0.0000000004 in all (claude 46, claude_opus 35, deepseek 51, gemini 67, gpt 79, grok 120). Rounding noise, not attributed to the defect.",
+        "all_remainders": "The rule removed 863 remainders in all, the 465 and the 398: the count in the ruling's section 2. Its money totals ($13.78 net, $14.77 gross) are the 465's; the 398 add nothing at the cent. The per-book totals in that section (claude 1.28, claude_opus 1.43, deepseek 1.70, gemini 2.83, gpt 1.99, grok 4.54) are the net figures above.",
+        "value_basis": "Each remainder is valued at the price of the fill that left it, with its sign. 21 of the 465 are short-side and enter negative (20 in gemini, 1 in gpt), so $13.78 (13.7778) is net. Counted gross, every remainder positive, the total is $14.77 (14.7667). The other four books have no short-side remainder and are the same on both bases. 4 of the 398 are also short-side (gemini); they change nothing at the cent.",
+        "earlier_figure": "The $14.77 Operations reported on 2026-12-12 is the gross total, not an error. The correction Operations made to it on 2026-12-14 (to $13.78) is withdrawn: each total is right on its own basis.",
+        "first_and_last": "claude 2026-04-24 to 2026-10-22; claude_opus 2026-04-23 to 2026-10-23; deepseek 2026-04-23 to 2026-11-05; gemini 2026-04-24 to 2026-11-04; gpt 2026-04-23 to 2026-10-30; grok 2026-04-24 to 2026-11-02 (all 863).",
+        "not_comparable_with": "ghost_position_defect_2026_11_09.phase_a_exposure.deepseek (67 deletions of exactly 0.0001 share, from 2026-04-13, valued at each day's marks) counts another window and another valuation. Both figures stand.",
+        "listing": "Each remainder (book, date, ticker, shares, value) is in the replay's output (sha256 b693a9f807cc4f025885fcd84b64d7faf2dd16606bbd042d762bd82d94832a2b), not committed, kept in the PI's evidence folder. Per H-RES-62 section 1 item 2, each certification lists them with the fill that left them and gives the per-book total.",
+        "launch_window": "All after the unaudited launch window (2026-04-09 to 2026-04-22). Remainders the rule removed before 760853c5c are not counted here.",
+        "cross_references": [
+          "operational_events.2026-12[launch_window_state_routing_defect]",
+          "operational_events.2026-12[launch_window_local_runs]"
+        ]
+      },
+      {
+        "id": "replay_calls_jsonl_cleared",
+        "date": "2026-12-14",
+        "type": "record_addition",
+        "scope": "the loss of replay_calls.jsonl, the replay input to the recompute summary of record",
+        "authority": "deposit_base_and_seed_rulings_2026-12-14.md (sha256 8f550821547a3ee6c77766c0c72d0e7fdc48e9841fd23833e545566479eff983, 6,753 B) section 3 item 2. Hub H-OPS-125 item 3, H-OPS-127 item 3.",
+        "file": "replay_calls.jsonl, 343 rows, written 2026-12-03 by the Operations replay run (replay_claude.py) in a Claude Code session scratch folder under %TEMP% (claude\\<project>\\<session>\\scratchpad\\replay\\). Never committed.",
+        "last_used": "2026-12-05, by the recompute tool's run that wrote summary_of_record_2026-12-05.json (sha256 258822a239cc61bb4ccff301b158c2c1a15e99e6fadce1102a0ddc962ce98e6b, file time 10:47:13 ET).",
+        "found_missing": "2026-12-13, about 22:00 ET, while locating the freeze material (H-OPS-122 item 2).",
+        "cleared_by": "Windows, not the lab. The SilentCleanup scheduled task (cleanmgr.exe /autocleanstoragesense) runs Storage Sense, which on this computer was on with 'delete temporary files that my apps aren't using' (StoragePolicy values 01 = 1, 04 = 1). It deletes files under %TEMP% that have gone unused. The replay's .py files in the same folder survived; its data files did not. No lab script, git command or session command deleted it.",
+        "when": "Between 2026-12-05 10:47 ET and 2026-12-13 11:54:49 ET. The upper bound is the replay folder's last modification, which a deletion inside it would have set; it matches a cleanup pass that changed folders across the scratch tree at 11:54:48-49 ET. Earlier passes changed the scratch tree at 2026-12-09 11:50, 2026-12-11 11:55 and 2026-12-12 10:52 ET. Which pass removed the file is not recorded: the Task Scheduler operational log is off.",
+        "survives": "replay_calls.csv (sha256 f7d5ee2296e75e8813eabd4f89674e813bb765ab4d93eca6bbf19824d62ab2b0, 115,231 B, 343 rows), the CSV export analyze_replay.py wrote on 2026-12-03 from the JSONL, with raw_usage_hashes.txt (sha256 0ac2d1903ccebc24ca7c960b179dbbbf27d2d4ba2178948eebe9eabd1f848780, 63,438 B) and replay_summary.json (sha256 692158fbda7306758cca6599b10a28b5f19c8fe94287a3e799e3f2876d39b7b6, 34,509 B) from the same run. The CSV equals the copy Research used for replay_outcome_record_2026-12-03.md, so it is the evidence of record (ruling section 3 item 2). The CSV and the hash list are deposited on review/freeze-material-2026-12-14; the summary is deposited as a redacted copy, and the original is kept off the repository.",
+        "consequence": "None for the outcome record, which was computed from the CSV. The summary of record's replay part was computed from the JSONL; recomputing it from the CSV is untested.",
+        "remedy": "The PI turned off Storage Sense and its temporary-file cleanup on 2026-12-14 (StoragePolicy 01 = 0 and 04 = 0, read 16:11 ET). Until the filing, evidence is kept outside %TEMP% and outside synced folders, in the PI's evidence folder (hub H-OPS-127 item 4)."
+      },
+      {
+        "id": "deposit_bases_rebuilt_2026_12_14",
+        "date": "2026-12-14",
+        "type": "record_addition",
+        "scope": "how the deposit bases of docs/PRE_REGISTRATION.md and docs/METHODOLOGY.md were obtained",
+        "authority": "deposit_base_and_seed_rulings_2026-12-14.md (sha256 8f550821547a3ee6c77766c0c72d0e7fdc48e9841fd23833e545566479eff983, 6,753 B) section 1.1; h_res_76_78_rulings_2026-12-14.md (sha256 9c8576cb74b19bb52f72a47e85fb1c6f5b65fc99162a1c2f7707d20ee797a596, 5,982 B) section 1.2 (accepted as the bases; the ledger notes they were rebuilt). Hub H-OPS-127 item 1, H-OPS-128 item 1.",
+        "finding": "The final forms of both files at the end of Research's verified chain were never saved: no file on the PI's computer and no git object had their hashes. They were rebuilt on 2026-12-14 by reapplying Research's verified splices to the verified starting copies.",
+        "PRE_REGISTRATION.md": [
+          "start: 1ca38ba3c3629eb20e540c951c270fb6aabd14ea3c1e16ce7cd99aaecb6be117, 64,592 B (the 2026-11-26 splice's stated base; the PI's saved copy of 2026-11-21)",
+          "deposit_splice_2026-11-26.md (sha256 3fad0b264b08f40d75a7db2e89522b03e99521e9ca25f8f2fc1448c45b5663fd, 53,618 B): edits P1-P14 and the section 3 table rows, giving d7c869ac6959ddbf8b1eb2289ddb94fc7d1718d667d156a62d12e2c3f54eb430, 72,448 B, the splice's stated post-splice hash",
+          "deposit_splice_2026-11-26_addendum_R2.md (sha256 671f336a6c864b8b53a0aabb16014074aca3d8694e4a38fd322847b0ee7786e5, 1,355 B): one table row, giving 7a262acef2427b8027e273053298ebda90eed8d9e65b7144de76241a193c7d84, 72,448 B, the base"
+        ],
+        "METHODOLOGY.md": [
+          "start: 54c5d53967133b8869d176d93fa712699b31f9183a214b324b27ba615cf13570, 14,498 B (the 2026-11-26 splice's stated base; the PI's saved copy of 2026-11-21)",
+          "deposit_splice_2026-11-26.md: edits M1-M12, giving 2acf48a093bb03610dd54ec24dccf619174ecc30a34542a7a1e2e27f695bf2f0, 18,038 B, the stated post-splice hash and the base"
+        ],
+        "method": "Each anchor was asserted to occur exactly once before it was replaced; table rows were placed in path order. Every intermediate and final hash equals the one Research's tables state.",
+        "landed": "review/deposit-base-2026-12-14 at 414fffb2b, with the other 20 bases and the rebuild record in its README."
+      },
+      {
+        "id": "h_res_65_section_2_item_1_correction",
+        "date": "2026-12-14",
+        "type": "record_correction",
+        "scope": "Research's wording of the routing defect in h_res_65_claude_anchors_correction_2026-12-12.md section 2 item 1",
+        "authority": "h_res_76_78_rulings_2026-12-14.md (sha256 9c8576cb74b19bb52f72a47e85fb1c6f5b65fc99162a1c2f7707d20ee797a596, 5,982 B) section 2 item 2. Hub H-OPS-128 item 3.",
+        "corrects": "h_res_65_claude_anchors_correction_2026-12-12.md (sha256 0d392526fec2fdcad287e33f6864319e5b9afb2865fb1e8752e646ec91813bda, 4,181 B) section 2 item 1, which is not edited. It said Opus's decisions \"entered the state file\" of the Sonnet book.",
+        "accurate_statement": "Opus's runs wrote their state to claude.json. Decision rows were never misrouted: at 5917fe87c all 115 claude trade rows are claude-sonnet-4-6 and all 120 claude_opus rows are claude-opus-4-6. What that means for which model's trades a book's state reflects is stated in operational_events.2026-12[launch_window_state_routing_defect].",
+        "also_accepted": "The defect began on 2026-04-09 at 1d1deb683, and cacd80582's \"byte-identical\" claim is inexact (the two state files agree on cash and holdings on 2026-04-21 and differ in last_updated and the session counters). Both supersede Research's wording where it differs."
       }
     ]
   }
