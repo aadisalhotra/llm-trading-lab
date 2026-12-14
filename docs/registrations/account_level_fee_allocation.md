@@ -2,6 +2,7 @@
 
 - **Artifact:** `docs/registrations/account_level_fee_allocation.md` — governing text; amends the fee-attribution rule at `docs/prereg/tier2_novel_sections.md:378` (under ①(g)). Registered before the first Phase B fee is incurred (2026-12-01).
 - **Ruled:** 2026-11-07 (Research), on the hub's finding that the venue charges **$0.01 CAT + $0.01 REG per trading day, account-level, not per sell order** (~$5/year). Size is immaterial; partition control (2) makes the rule material.
+- **Amended 2026-11-14** (`dividend_build_rulings.md`, ruling 2). The three-class taxonomy stands. The named instance does not: the daily CAT and REG charges are activity-caused and cent-rounded, not activity-independent. REG is order-attached and allocates by each book's sell proceeds that day; CAT is presumptively order-attached and allocates by each book's executed fills that day, pending the zero-execution-day test. The statements below that these charges accrue on a day no book trades, and that they are charged to the reserve, are superseded. Class 3 keeps its definition and awaits a flat fee.
 - **Quoted strings verified against origin `35f4b1c` before issue** (standing rule, 2026-11-07).
 
 ## 1. Ruling: activity-independent account fees are charged to the reserve ledger
