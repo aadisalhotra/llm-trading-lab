@@ -4964,6 +4964,88 @@
         "corrects": "h_res_65_claude_anchors_correction_2026-12-12.md (sha256 0d392526fec2fdcad287e33f6864319e5b9afb2865fb1e8752e646ec91813bda, 4,181 B) section 2 item 1, which is not edited. It said Opus's decisions \"entered the state file\" of the Sonnet book.",
         "accurate_statement": "Opus's runs wrote their state to claude.json. Decision rows were never misrouted: at 5917fe87c all 115 claude trade rows are claude-sonnet-4-6 and all 120 claude_opus rows are claude-opus-4-6. What that means for which model's trades a book's state reflects is stated in operational_events.2026-12[launch_window_state_routing_defect].",
         "also_accepted": "The defect began on 2026-04-09 at 1d1deb683, and cacd80582's \"byte-identical\" claim is inexact (the two state files agree on cash and holdings on 2026-04-21 and differ in last_updated and the session counters). Both supersede Research's wording where it differs."
+      },
+      {
+        "id": "google_argon_routed_to_carbon_2026_12_15",
+        "date": "2026-12-15",
+        "type": "identity_event",
+        "scope": "cb_argon (gemini-4-argon), the Google arm's confirmatory identifier, on the venue path in the validation month",
+        "authority": "google_arm_identity_event_rulings_2026-12-15.md (sha256 cb2c9db445a182f565aa039fceff8ddf4d8bc52fc105ebabe0a0513792834a16, 8,159 B) section 2 item 1 and section 6 item 4. Hub H-OPS-136, H-OPS-137 item 4, H-OPS-138 (the saved pages).",
+        "event": "Google retired gemini-4-argon by routing. From the decision call of the 2026-12-15 14:00 ET slot, requests that name gemini-4-argon are answered by gemini-4-carbon, and the response names gemini-4-carbon.",
+        "provider_notice": {
+          "announced": "2026-12-01",
+          "effective": "2026-12-15",
+          "notice_days": 14,
+          "quotes_note": "Verbatim from the saved bytes, with link targets and line breaks removed.",
+          "pages": [
+            {
+              "url": "https://ai.google.dev/gemini-api/docs/changelog",
+              "served_from": "https://aistudio.google.com/docs/changelog",
+              "fetched_utc": "2026-12-15T22:55:26Z",
+              "bytes": 128528,
+              "sha256": "bb7bbe00733d4514b52c0fa3e1f48feb5ab557c7dd2d21ad9dba48bda987c1ad",
+              "page_date": "entry 'December 1, 2026'",
+              "quote": "Effective December 15, 2026, Gemini 4 Argon will no longer be available to select in Google AI Studio. All API requests to `gemini-4-argon` will automatically route to `gemini-4-carbon` at Gemini 4 Carbon rates."
+            },
+            {
+              "url": "https://ai.google.dev/gemini-api/docs/deprecations",
+              "served_from": "https://aistudio.google.com/docs/deprecations",
+              "fetched_utc": "2026-12-15T22:55:26Z",
+              "bytes": 75987,
+              "sha256": "4692c3671396b370a8b8e62e926280db7d1645d79e0dab647f1e4d5ea6dd1397",
+              "page_date": "undated list; the table gives gemini-4-argon's release as October 13, 2026 and its shutdown as December 15, 2026",
+              "quote": "`gemini-4-argon` is deprecated. Effective December 15, 2026, API requests will automatically route to `gemini-4-carbon`."
+            },
+            {
+              "url": "https://ai.google.dev/gemini-api/docs/whats-new-gemini-4-argon",
+              "served_from": "https://aistudio.google.com/docs/whats-new-gemini-4-argon",
+              "fetched_utc": "2026-12-15T22:55:28Z",
+              "bytes": 63933,
+              "sha256": "939350d0409a6ee19b785317842c67b5c441a593747ba9cc9c2f0d2fc418052a",
+              "page_date": "undated",
+              "quote": "Starting December 15, 2026, API requests automatically route to Gemini 4 Carbon."
+            }
+          ],
+          "kept": "docs/ops/provider_pages_2026-12-15/, with the other 23 pages of the same sweep (MANIFEST.json sha256 351afbf89f7143d83433592f204817ea73dd9be6d8650fe0812308c317c1306b)."
+        },
+        "cycles": {
+          "last_argon_cycle": "20261215T183258Z (slot 13:30 ET): both legs returned gemini-4-argon.",
+          "last_argon_response": "The screening leg of 20261215T190323Z (slot 14:00 ET).",
+          "first_carbon_decision_leg": "20261215T190323Z (slot 14:00 ET).",
+          "first_carbon_screening_leg": "20261215T193346Z (slot 14:30 ET)."
+        },
+        "guard": {
+          "action": "IDENTITY_MISMATCH on every cycle from 20261215T190323Z: the decision failed, was not parsed or retried, and executed nothing; the book registered empty at the barrier (abstained true); a WARN 'Candidate identity event: cb_argon' was sent. On a screening-leg mismatch no decision call is made.",
+          "cycles_through_2026_12_15": [
+            "20261215T190323Z, decision leg",
+            "20261215T193346Z, screening leg",
+            "20261215T200347Z, screening leg",
+            "20261215T203310Z, screening leg"
+          ],
+          "orders_after_the_event": "None. cb_argon's last order is cb_argon-20261215T170325Z-00-a0 (BUY 0.5448 AVGO, submitted 2026-12-15T17:04:46Z, filled), confirmed by a read-only export of the venue's orders at 2026-12-15T22:57:57Z.",
+          "later_cycles": "The arm is unchanged to the 2026-12-31 close (ruling section 4). Each later cycle's outcome is on its own row in data/trades/cb_argon_2026-12.jsonl."
+        },
+        "validated_sessions_before_the_event": {
+          "count": 6,
+          "sessions": [
+            "2026-12-07",
+            "2026-12-08",
+            "2026-12-09",
+            "2026-12-10",
+            "2026-12-11",
+            "2026-12-14"
+          ],
+          "record": "78 cycles, 77 successful. The one failure is 20261207T143312Z (slot 09:30 ET), a provider 503 (API_ERROR). Every response that named a model named gemini-4-argon, on both legs.",
+          "event_session": "2026-12-15: 9 cycles on gemini-4-argon (09:30 to 13:30 ET), then the 4 above."
+        },
+        "detection": {
+          "statement": "The audit by hand missed the 2026-12-01 notice for 14 days. The identity guard, not the audit, caught the change, on the first decision call that gemini-4-carbon answered.",
+          "last_reads_before_the_event": "Operations, 2026-11-21: the changelog, saved 17:18:34Z (docs/ops/provider_pages_2026-11-21/gemini_api_changelog.html, sha256 980346d29edd1feacc1bed0336d4ae4cc45889c8fcf07fb6a5eebb876d472fa1), which carries no Argon deprecation. The hub, 2026-11-22 (H-RES-03): no shutdown date announced. Both precede the notice.",
+          "why_missed": "The registered triggers for an audit are the deposit day, each monthly data-layer build and a provider announcement reaching the project (docs/PRE_REGISTRATION.md section 3.10, Monitoring mechanism). None is on record between 2026-12-01 and the event, and the automated monitor registered as a December 2026 upgrade was not built.",
+          "first_observed_redirect": "The first case in this project's production record of a provider's redirect changing the model the response names: Case A of lifecycle_and_identity_ruling_2026-11-22.md section 2.3."
+        },
+        "monitoring_from_here": "Daily on every session day from 2026-12-16, for every cohort identifier, by hand after the close until an automated version lands (ruling section 6). The sweep of 2026-12-15 (22:55:26Z to 22:56:57Z, 26 pages) is its first entry. It found no model deprecation or retirement notice for the other ten identifiers.",
+        "consequence": "Recorded here as a fact, not as a gate outcome. Both the target's and the snapshot's gate outcomes are ledgered at the Go/No-Go (ruling section 2 item 3)."
       }
     ]
   }
