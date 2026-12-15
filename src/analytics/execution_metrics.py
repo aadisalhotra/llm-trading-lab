@@ -50,7 +50,7 @@ from typing import Any, Iterable
 from ..config_loader import RECONCILIATION_DIR, TRADES_DIR
 from ..execution.broker import TERMINAL_STATES
 from ..execution.executor import CONSTRAINT_WASH_TRADE_BLOCK, REGISTERED_SKIP_CLASSES
-from ..record_class import (ADMIN_CLASS_EOD_POSITION_STOP, EOD_STOP_NOT_EXECUTABLE,
+from ..record_class import (EOD_ORDER_ADMIN_CLASSES, EOD_STOP_NOT_EXECUTABLE,
                             RECORD_CLASS_ADMINISTRATIVE)
 
 logger = logging.getLogger("llmlab.analytics.execution_metrics")
@@ -125,7 +125,8 @@ def classify_admin_execution(e: dict[str, Any], row: dict[str, Any]) -> str:
 
     A terminal state comes before the tag: an order not terminal, or one the
     EOD run could not confirm, fails as unresolved_status whatever it carries
-    (case C). The tag is honoured only on an EOD_POSITION_STOP row with the
+    (case C). The tag is honoured only on an EOD_POSITION_STOP or DRAWDOWN_HALT
+    row (the end-of-day pass's orders) with the
     venue's market-closed evidence. Case A (refused) scores as a market
     rejection; case B (accepted for the open, cancelled at our deadline) as a
     resolved terminal state; case D (filled) as an ordinary fill.
@@ -135,7 +136,7 @@ def classify_admin_execution(e: dict[str, Any], row: dict[str, Any]) -> str:
     if e.get("eod_open_order") or (bo and status not in TERMINAL_STATES):
         return "fail:unresolved_status"
     if e.get("constraint") == EOD_STOP_NOT_EXECUTABLE:
-        if (row.get("admin_class") != ADMIN_CLASS_EOD_POSITION_STOP
+        if (row.get("admin_class") not in EOD_ORDER_ADMIN_CLASSES
                 or not market_closed_evidence(row, e)):
             return "fail:unclassified_skip"
         if bo and status != "rejected":

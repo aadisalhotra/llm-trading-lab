@@ -582,6 +582,9 @@ def serialize_execution(e: Any, agreement_counts: dict[str, int] | None = None) 
 ADMIN_EOD_SENTENCE = (
     "Administrative row (EOD_POSITION_STOP): the end-of-day pass's position-stop sweep "
     "produced the forced results below. No model was called.")
+ADMIN_HALT_SENTENCE = (
+    "Administrative row (DRAWDOWN_HALT): the 30% portfolio drawdown check, run before any "
+    "model call, produced the forced results below. No model was called.")
 
 
 def log_administrative_row(

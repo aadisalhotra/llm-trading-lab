@@ -211,12 +211,14 @@ iff its decisions were durably committed.
 
 The **EOD wrap-up is guarded under its own key** (`"EOD"`, one per session;
 `tick_admission_guards_ruling.md` rev. 5 §2). It places no *model* trades, but
-it **can submit per-position stop orders**: `run_one_model` runs the stop sweep
-before its `is_eod` branch, and in broker modes a triggered stop goes to the
+it **can submit per-position stop orders and the 30% drawdown halt's
+liquidation**: `run_one_model` runs the stop sweep, then the drawdown check,
+before its `is_eod` branch, and in broker modes a triggered exit goes to the
 venue. Before that sweep the pipeline checks this ledger under the EOD key, the
 spacing guard's fail-closed blocking conditions, and the pre-trade venue check
 (V, in shadow). An unreadable guard file withholds, and an EOD key already
-handled this session suspends: either way **only the stop sweep** is suspended,
+handled this session suspends: either way **only the stop sweep and the drawdown
+check** are suspended,
 and the closing snapshot and report still run. An EOD withhold is recorded in
 `data/admission/{YYYY-MM}.jsonl` with `scope: "EOD"`; it is not a G-COMPLETE
 miss and counts toward unprotected time. The EOD key is marked at the end of the

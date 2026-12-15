@@ -33,7 +33,15 @@ ADMIN_PROVIDER = "administrative"
 # Closed set (§1), extended only by registration.
 ADMIN_CLASS_EOD_POSITION_STOP = "EOD_POSITION_STOP"
 ADMIN_CLASS_BOUNDARY_ADMIN = "BOUNDARY_ADMIN"
-REGISTERED_ADMIN_CLASSES = frozenset({ADMIN_CLASS_EOD_POSITION_STOP, ADMIN_CLASS_BOUNDARY_ADMIN})
+# A cycle on which the 30% drawdown halt liquidated the book before any model
+# call (drawdown_halt_defect_ruling_2026-12-15.md section 1.4). The row may also
+# hold the same cycle's position-stop exits; each execution names its reason.
+ADMIN_CLASS_DRAWDOWN_HALT = "DRAWDOWN_HALT"
+REGISTERED_ADMIN_CLASSES = frozenset({ADMIN_CLASS_EOD_POSITION_STOP, ADMIN_CLASS_BOUNDARY_ADMIN,
+                                      ADMIN_CLASS_DRAWDOWN_HALT})
+# The classes whose orders the end-of-day pass can place after the close, so the
+# only ones that can carry EOD_STOP_NOT_EXECUTABLE.
+EOD_ORDER_ADMIN_CLASSES = frozenset({ADMIN_CLASS_EOD_POSITION_STOP, ADMIN_CLASS_DRAWDOWN_HALT})
 
 # §4 cases A/B: an EOD stop the venue cannot execute after the close (rejected,
 # or accepted for the next open and cancelled at our fill deadline). Its own

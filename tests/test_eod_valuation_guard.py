@@ -42,7 +42,9 @@ def _frame(close):
 
 
 def _book(key):
-    p = Portfolio(model_key=key, cash=100.0, inception_value=2000.0,
+    # Inception at the books' own scale: the EOD pass checks the 30% halt line
+    # (drawdown_halt_defect_ruling_2026-12-15.md), and these books are above it.
+    p = Portfolio(model_key=key, cash=100.0, inception_value=400.0,
                   inception_date="2026-11-06")
     p.holdings = {t: Holding(ticker=t, shares=s, avg_cost=c)
                   for t, (s, c) in HOLDINGS[key].items()}

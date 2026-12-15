@@ -8,13 +8,14 @@ models and double-trading.
 
 The EOD wrap-up is keyed here too, under the slot "EOD" (one EOD per session;
 tick_admission_guards_ruling.md rev. 5 section 2). It places no MODEL trades,
-but it CAN submit per-position stop orders: run_one_model runs the stop sweep
-before its is_eod branch, and in broker modes a triggered stop goes to the
-venue. So a second EOD run (the 22:00 UTC backup beside the chain post-close
+but it CAN submit per-position stop orders and the 30% drawdown halt's
+liquidation: run_one_model runs the stop sweep, then the drawdown check, before
+its is_eod branch, and in broker modes a triggered exit goes to the venue. So a second EOD run (the 22:00 UTC backup beside the chain post-close
 handoff, or a late firing) could re-run the sweep. The pipeline checks this
 ledger, the spacing guard's fail-closed conditions and the pre-trade venue
 check (shadow) before the sweep; an unreadable ledger or an EOD key already
-handled suspends the stop sweep only, and the snapshot and report still run.
+handled suspends the sweep and the drawdown check only, and the snapshot and
+report still run.
 The EOD key is marked at the end of the pass, never over an unreadable ledger.
 
 What this protects against: a Fix A dispatch retry, a manual force-run, a
