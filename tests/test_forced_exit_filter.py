@@ -76,7 +76,6 @@ def test_venue_stops_and_halt_flattens_are_forced_and_a_model_sale_is_not(strip)
 
 def test_each_mark_is_enough_alone_and_an_unexecuted_stop_is_still_forced():
     stop = _before_this_lane(_stop())
-    assert forced_exit_reason({**stop, "decision_id": ""}) == "POSITION_STOP"     # 2026-11-06 rows
     assert forced_exit_reason({**stop, "decision": {}}) == "FORCED"
     assert forced_exit_reason({"order_id": "FORCED_BOUNDARY_ADMIN"}) == "BOUNDARY_ADMIN"
     assert forced_exit_reason(_before_this_lane(_stop(fill_ratio=0.0))) == "POSITION_STOP"
@@ -89,6 +88,16 @@ def test_a_models_own_words_never_make_its_sale_a_forced_exit():
     assert sale["decision_id"].endswith("-d00") and forced_exit_reason(sale) == ""
     assert "administrative_reason" not in sale
     assert forced_exit_reason(None) == "" and forced_exit_reason({}) == ""
+
+
+def test_reasoning_alone_never_marks_a_forced_exit():
+    """h_res_93 section 1: only the executor's marks decide. A sale with no
+    decision id, no stamp and no FORCED_ id is the model's, whatever it says."""
+    stop = _before_this_lane(_stop())
+    unmarked = {**stop, "decision_id": ""}
+    assert unmarked["decision"]["reasoning"].startswith("Forced liquidation:")
+    assert forced_exit_reason(unmarked) == ""
+    assert forced_exit_reason({**unmarked, "administrative_reason": "POSITION_STOP"}) == "POSITION_STOP"
 
 
 # ------------------------------------------------ what RQ2 and RQ3 then see
@@ -134,3 +143,48 @@ def test_no_reader_tests_the_simulators_prefix_by_itself():
     hits = [p.relative_to(ROOT).as_posix() for d in ("src", "scripts") for p in (ROOT / d).rglob("*.py")
             if re.search(r"startswith\(\s*[\"']FORCED", p.read_text(encoding="utf-8"))]
     assert hits == ["src/pipeline.py"]
+
+
+# ------------------------------------------- RQ5's pre-trade weights (H-RES-93 s2)
+def _rq5_row(date, execs, held):
+    return {"date": date, "timestamp": f"{date}T15:00:00", "api_success": True, "executions": execs,
+            "portfolio_after": {"total_value": 2000.0, "holdings": [
+                {"ticker": t, "shares": 10.0, "current_price": 100.0, "market_value": 1000.0}
+                for t in held]}}
+
+
+def _exit(ticker, **marks):
+    return {"ticker": ticker, "side": "SELL", "executed": True, "shares": 10.0,
+            "fill_price": 100.0, "notional": 1000.0, **marks}
+
+
+@pytest.mark.parametrize("marks", [
+    {"order_id": "b-c-1-a0", "decision_id": "b-c-stop-B", "administrative_reason": "POSITION_STOP"},
+    {"order_id": "FORCED_POSITION_STOP"},
+], ids=["venue_stop", "paper_stop"])
+def test_rq5_pre_trade_weights_are_taken_after_the_cycles_forced_exits(marks):
+    """The stop sold B before the call, so the prompt showed a book of A alone:
+    nothing the model did changed concentration, and dHHI_trade is 0."""
+    rows = [_rq5_row("2026-12-07", [], ["A", "B"]),
+            _rq5_row("2026-12-08", [_exit("B", **marks)], ["A"])]
+    (obs,) = R._rq5_trade_panel(rows, "2026-12-01")
+    assert obs["dHHI_trade"] == pytest.approx(0.0)
+
+
+def test_rq5_a_models_own_sale_is_the_trade():
+    sale = _exit("B", order_id="b-c-1-a0", decision_id="b-c-d00",
+                 decision={"reasoning": "Forced liquidation: I must raise cash"})
+    rows = [_rq5_row("2026-12-07", [], ["A", "B"]), _rq5_row("2026-12-08", [sale], ["A"])]
+    (obs,) = R._rq5_trade_panel(rows, "2026-12-01")
+    assert obs["dHHI_trade"] == pytest.approx(0.5)          # 1.0 after, 0.5 before
+
+
+def test_rq5_a_short_stop_is_netted_by_its_cover():
+    rows = [_rq5_row("2026-12-07", [], ["A"]), _rq5_row("2026-12-08", [], ["A"])]
+    rows[0]["portfolio_after"]["holdings"].append(
+        {"ticker": "S", "shares": -10.0, "current_price": 100.0, "market_value": -1000.0})
+    cover = {**_exit("S", order_id="b-c-1-a0", decision_id="b-c-stop-S",
+                     administrative_reason="POSITION_STOP"), "side": "COVER"}
+    rows[1]["executions"] = [cover]
+    (obs,) = R._rq5_trade_panel(rows, "2026-12-01")
+    assert obs["dHHI_trade"] == pytest.approx(0.0)

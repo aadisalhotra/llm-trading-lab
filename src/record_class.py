@@ -74,8 +74,15 @@ def forced_exit_reason(ex: Any) -> str:
     "BOUNDARY_ADMIN", ...), or "" for the model's own decision (§2 item 1).
 
     A venue order id cannot answer this: a stop's is {book}-{cycle}-{seq}-a{n},
-    the same form as any sale's. Where a decision id exists it decides alone, so
-    a model whose own reasoning opens with the executor's words is still a model.
+    the same form as any sale's. The test (h_res_93_rulings_2026-12-15.md
+    section 1) is the executor's marks only: the reason it stamps on every
+    forced result, the simulator's FORCED_ order id it assigns, and the
+    {book}-{cycle}-stop-{ticker} decision id. Reasoning text never decides: a
+    model's own sale is behavioural whatever its reasoning says, including a
+    sale whose reasoning opens with the executor's words. The reasoning only
+    names the reason once a mark has decided. On the record through 2026-12-15
+    no forced result lacks all three marks, so dropping the reasoning test
+    changes no row.
     """
     if not isinstance(ex, dict):
         return ""
@@ -89,7 +96,7 @@ def forced_exit_reason(ex: Any) -> str:
     decision_id = str(ex.get("decision_id") or "")
     if decision_id:
         return (said or "FORCED") if _FORCED_DECISION_ID.match(decision_id) else ""
-    return said
+    return ""
 
 
 def is_model_call_row(row: Any) -> bool:
