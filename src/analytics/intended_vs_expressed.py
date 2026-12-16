@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from ..config_loader import DATA_DIR, TRADES_DIR
-from ..record_class import is_administrative_row
+from ..record_class import forced_exit_reason, is_administrative_row
 
 logger = logging.getLogger("llmlab.analytics.intended_vs_expressed")
 
@@ -66,7 +66,7 @@ def session_row(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
             continue
         n += 1
         for e in rec.get("executions") or []:
-            if str(e.get("order_id") or "").startswith("FORCED_"):
+            if forced_exit_reason(e):
                 continue
             usd, logged = _intended(e, nav)
             if e.get("side") == "HOLD":

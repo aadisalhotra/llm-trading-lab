@@ -55,7 +55,7 @@ from .regime_classifier import (
     label_for_dates,
 )
 from .short_metrics import gross_hhi
-from ..record_class import is_administrative_row
+from ..record_class import forced_exit_reason, is_administrative_row
 from .statistical_corrections import (
     DEFAULT_BLOCK_LENGTH,
     DEFAULT_FDR_Q,
@@ -210,9 +210,10 @@ def _holding_segment(h: dict[str, Any]) -> str:
 def _is_administrative(ex: dict[str, Any]) -> bool:
     """True for a closure the model did not choose.
 
-    Executor.force_liquidate stamps ``order_id`` as ``FORCED_<reason>``; every
-    such fill is an administrative intervention (drawdown-halt liquidation, the
-    v3->v4 boundary force-cover, an automatic position stop). Under the
+    Every fill Executor.force_liquidate makes, in the simulator or on the venue,
+    is an administrative intervention (drawdown-halt liquidation, the v3->v4
+    boundary force-cover, an automatic position stop). record_class holds the
+    one test (eod_stop_record_and_evaluation_ruling.md section 2). Under the
     registered censoring principle these censor the behavioral series and never
     enter it as behavior: disposition and calibration measure the model's
     *choice* of when to realize, and an administrative closure is not a choice.
@@ -221,10 +222,10 @@ def _is_administrative(ex: dict[str, Any]) -> bool:
     parenthetical — drawdown-halt liquidations and the v3->v4 boundary
     force-cover — while the principle it states is general. This predicate
     follows the principle, so it also censors automatic position stops
-    (``FORCED_POSITION_STOP``), which are equally not-chosen. That is one class
+    (``POSITION_STOP``), which are equally not-chosen. That is one class
     wider than the parenthetical enumerates; flagged, not silently decided.
     """
-    return str(ex.get("order_id") or "").startswith("FORCED_")
+    return bool(forced_exit_reason(ex))
 
 
 def _executed_trades(rec: dict[str, Any], segment: str = "long") -> list[dict[str, Any]]:

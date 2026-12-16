@@ -108,7 +108,7 @@ from scripts.monthly_epochs import (  # noqa: E402
     spy_anchors,
 )
 from src.reports.cash_defect_flag import window_flags  # noqa: E402
-from src.record_class import is_administrative_row  # noqa: E402
+from src.record_class import forced_exit_reason, is_administrative_row  # noqa: E402
 
 logger = logging.getLogger("llmlab.data_layer")
 
@@ -835,6 +835,8 @@ def _err_type(msg):
 # long-only "BUY/SELL" literal is the defect class that produced the July 2026
 # daily-report render bug and this one.
 _TRADE_SIDES = ("BUY", "SELL", "SHORT", "COVER")
+# A forced exit that is not a position stop keeps its own name in the layer.
+_FORCED_TRIGGER = {"PORTFOLIO_STOP": "drawdown_halt", "BOUNDARY_ADMIN": "boundary_admin"}
 
 
 def _notable_events(full_records, model_keys, win_start, win_end):
@@ -842,7 +844,7 @@ def _notable_events(full_records, model_keys, win_start, win_end):
 
     No notability judgment / no narrative — only objectively-defined events:
       * top 3 executed trades by absolute USD value  {ticker, action, value, date}
-      * every position stop-loss force-sell          {ticker, date, trigger}
+      * every forced exit, a stop's or the halt's    {ticker, date, trigger}
       * every portfolio drawdown-halt trigger         {date, level}
       * every API/JSON error event                    {timestamp, type}
     Empty arrays where none occurred. Fixed field, every model, every month."""
@@ -880,17 +882,17 @@ def _notable_events(full_records, model_keys, win_start, win_end):
                 notional = abs(float(ex.get("notional") or 0.0))
                 trades.append({"ticker": ex.get("ticker"), "action": side,
                                "value": _f(round(notional, 2)), "date": r.get("date")})
-                order_id = str(ex.get("order_id") or "")
-                if order_id.startswith("FORCED"):
+                reason = forced_exit_reason(ex)
+                if reason:
                     # A long stop (SELL) and a short stop (COVER) are different
                     # events on different thresholds — stop_loss_position_pct vs
                     # stop_loss_short_pct (src/portfolio/risk.py) — so the
                     # direction is recorded rather than flattened.
                     stop_loss.append({"ticker": ex.get("ticker"), "date": r.get("date"),
-                                      "trigger": "position_stop_loss",
+                                      "trigger": _FORCED_TRIGGER.get(reason, "position_stop_loss"),
                                       "side": side,
                                       "direction": "short" if side == "COVER" else "long",
-                                      "order_id": order_id})
+                                      "order_id": str(ex.get("order_id") or "")})
             # drawdown-halt trigger: portfolio_after.halted flips False -> True
             pa = r.get("portfolio_after") or {}
             halted_now = bool(pa.get("halted"))

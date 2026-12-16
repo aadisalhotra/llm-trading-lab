@@ -173,6 +173,9 @@ class ExecutionResult:
     # resolved, read by nothing in the execution path.
     barrier_tag: str = ""
     barrier_detail: dict[str, Any] | None = None
+    # force_liquidate's reason on every result it makes; "" on a model's
+    # decision. Record only: no order reads it.
+    administrative_reason: str = ""
 
 
 def requires_skip_alarm(result: ExecutionResult) -> bool:
@@ -1072,6 +1075,7 @@ class Executor:
                 ))
         for r in results:
             r.decision_id = f"{portfolio.model_key}-{self.cycle_id}-stop-{r.ticker}"
+            r.administrative_reason = reason
             if r.side == "SKIP" and not r.constraint and not r.broker_order:
                 r.constraint = CONSTRAINT_UNCLASSIFIED_SKIP
         return results

@@ -21,10 +21,16 @@ rows carry only the provider marker, and report `api_success: true`,
 `api_attempt: 1`, `api_latency_seconds: 0.0` for a call that never happened —
 §3 rules them out of model-call populations by this discriminator).
 
-Stdlib only and import-free, so any module can use it.
+An EXECUTION is administrative when the executor created it by forced
+liquidation -- a position stop, the drawdown halt's flatten, a boundary
+force-cover -- whichever row it sits on and whatever the execution mode (§2).
+`forced_exit_reason` is the one test for that.
+
+Stdlib only, so any module can use it.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 RECORD_CLASS_ADMINISTRATIVE = "ADMINISTRATIVE"
@@ -53,6 +59,37 @@ def is_administrative_row(row: Any) -> bool:
         return False
     return (row.get("record_class") == RECORD_CLASS_ADMINISTRATIVE
             or row.get("provider") == ADMIN_PROVIDER)
+
+
+# Executor.force_liquidate's marks, in every era: the simulator's order id, the
+# decision id {book}-{cycle}-stop-{ticker} (from 2026-11-09), and the synthetic
+# decision's reasoning.
+_FORCED_ORDER_PREFIX = "FORCED_"
+_FORCED_REASONING = "Forced liquidation:"
+_FORCED_DECISION_ID = re.compile(r"^[^-]+-[^-]+-stop-.+$")
+
+
+def forced_exit_reason(ex: Any) -> str:
+    """Why the executor forced this execution ("POSITION_STOP", "PORTFOLIO_STOP",
+    "BOUNDARY_ADMIN", ...), or "" for the model's own decision (§2 item 1).
+
+    A venue order id cannot answer this: a stop's is {book}-{cycle}-{seq}-a{n},
+    the same form as any sale's. Where a decision id exists it decides alone, so
+    a model whose own reasoning opens with the executor's words is still a model.
+    """
+    if not isinstance(ex, dict):
+        return ""
+    if ex.get("administrative_reason"):
+        return str(ex["administrative_reason"])
+    order_id = str(ex.get("order_id") or "")
+    reasoning = str((ex.get("decision") or {}).get("reasoning") or "")
+    said = reasoning[len(_FORCED_REASONING):].strip() if reasoning.startswith(_FORCED_REASONING) else ""
+    if order_id.startswith(_FORCED_ORDER_PREFIX):
+        return order_id[len(_FORCED_ORDER_PREFIX):] or "FORCED"
+    decision_id = str(ex.get("decision_id") or "")
+    if decision_id:
+        return (said or "FORCED") if _FORCED_DECISION_ID.match(decision_id) else ""
+    return said
 
 
 def is_model_call_row(row: Any) -> bool:

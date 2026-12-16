@@ -46,7 +46,7 @@ from ..config_loader import (
 )
 from ..data.sentiment import score_headline, sentiment_label
 from ..portfolio import load_portfolio
-from ..record_class import is_administrative_row, last_model_call_row
+from ..record_class import forced_exit_reason, is_administrative_row, last_model_call_row
 from .cash_defect_flag import FLAG_CODE, FLAG_TEXT, MARKER as CASH_FLAG_MARKER, cash_flag, footnote
 
 logger = logging.getLogger("llmlab.reports")
@@ -1296,10 +1296,9 @@ def _build_health_section(model_keys: list[str], run_date: datetime) -> str:
         if isinstance(latency, (int, float)) and latency > LATENCY_WARN_THRESHOLD:
             notes.append(f"- **{key.upper()}**: high API latency ({latency:.1f}s).")
 
-        # Forced liquidations show up as executions with order_id starting FORCED_
         forced = [
             e for e in record.get("executions", [])
-            if str(e.get("order_id", "")).startswith("FORCED_")
+            if e.get("executed") and forced_exit_reason(e)
         ]
         if forced:
             tickers = ", ".join(e["ticker"] for e in forced)

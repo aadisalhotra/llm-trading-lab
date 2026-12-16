@@ -522,7 +522,7 @@ def serialize_execution(e: Any, agreement_counts: dict[str, int] | None = None) 
     """One execution result as the decision log records it. Shared by the
     model-call writer and the administrative writer, so an EOD stop's
     execution has exactly the schema of an intraday one."""
-    return {
+    row = {
         "ticker": e.ticker,
         "side": e.side,
         # Direction of the executed trade, encoded from go-live so the
@@ -582,6 +582,11 @@ def serialize_execution(e: Any, agreement_counts: dict[str, int] | None = None) 
         # execution time. Drives the consensus/agreement analysis.
         "agreement_count": (agreement_counts or {}).get(e.ticker),
     }
+    # Present only on a forced exit (eod_stop_record_and_evaluation_ruling.md
+    # section 2 item 2), so a model decision's row is unchanged.
+    if getattr(e, "administrative_reason", ""):
+        row["administrative_reason"] = e.administrative_reason
+    return row
 
 
 ADMIN_EOD_SENTENCE = (

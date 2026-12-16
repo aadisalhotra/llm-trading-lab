@@ -41,7 +41,7 @@ from ..config_loader import (
     window_public_keys,
 )
 from ..portfolio import load_portfolio
-from ..record_class import is_administrative_row
+from ..record_class import forced_exit_reason, is_administrative_row
 
 logger = logging.getLogger("llmlab.reports.monthly")
 
@@ -410,7 +410,7 @@ def _section_risk_events(
         executions = _walk_trades_for_month(key, start, end)
         forced = [
             e for e in executions
-            if str(e.get("order_id", "")).startswith("FORCED_")
+            if forced_exit_reason(e) not in ("", "PORTFOLIO_STOP")
         ]
         if forced:
             tickers = sorted({e["ticker"] for e in forced})
