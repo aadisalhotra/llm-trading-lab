@@ -370,6 +370,25 @@ def test_dust_the_venue_cannot_sell_does_not_hold_the_halt_open_or_page(monkeypa
     assert p.halted and set(p.holdings) == {"PEP"} and p.drawdown_trigger is None
     assert [s["ticker"] for s in broker.submissions] == ["KO"]
     assert _critical(h) == ["portfolio_halt"]
+    # h_res_93 section 3.2: the dust is listed on the row with its quantity and
+    # value, and the venue's minimum sellable quantity at that mark ($1 / mark).
+    row = seen["admin"][0]["drawdown_halt"]
+    assert row["state"] == "HALTED" and row["flattened"] is True and row["remaining"] == {}
+    [d] = row["dust"]
+    assert d["ticker"] == "PEP" and d["quantity"] == pytest.approx(0.001)
+    assert d["mark"] == pytest.approx(60.0) and d["value"] == pytest.approx(0.06)
+    assert d["min_sellable_quantity"] == pytest.approx(1 / 60.0)
+    assert d["quantity"] < d["min_sellable_quantity"]
+
+
+def test_a_holding_at_the_venue_minimum_is_not_dust_and_is_sold(monkeypatch):
+    """$1 of notional is sellable: it is ordered, not listed as dust."""
+    broker = _Broker()
+    h, p, seen, _ = _tick(monkeypatch, {**BEYOND, "trigger": TRIGGER}, broker,
+                          extra={"PEP": (1 / 50.0, 50.0)})
+    assert sorted(s["ticker"] for s in broker.submissions) == ["KO", "PEP"]
+    row = seen["admin"][0]["drawdown_halt"]
+    assert row["dust"] == [] and p.halted and p.holdings == {}
 
 
 def test_a_flatten_due_on_a_reconciliation_halt_waits_for_a_person_then_runs_itself(monkeypatch):

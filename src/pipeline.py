@@ -147,6 +147,7 @@ from .portfolio.risk import (
 )
 from .execution import CycleBarrier, Executor
 from .execution.executor import alarm_fill_overruns, alarm_unclassified_skips
+from .execution.broker import MIN_ORDER_NOTIONAL
 from .execution.barrier import rotation_tick
 from .execution.reconciliation import run_post_cycle_reconciliation
 from .prompt_builder import (
@@ -548,6 +549,18 @@ def _flatten_and_halt(model_key: str, portfolio: Any, trigger: dict[str, Any],
                                      exclude=tried)
     remaining = {t: h.shares for t, h in portfolio.holdings.items()
                  if not is_stop_exempt_dust(portfolio, t, prices)}
+    # h_res_93_rulings_2026-12-15.md section 3.2: dust is a quantity below the
+    # venue's minimum sellable quantity for that symbol. The venue states its
+    # minimum as $1 of notional (MIN_ORDER_NOTIONAL), so at a mark m the minimum
+    # sellable quantity is $1 / m, and a holding below it is exactly a holding
+    # whose notional is under $1: is_stop_exempt_dust's test. The book is
+    # flattened when every position is sold or is dust; the dust stays in the
+    # valuation, is listed on the row with its quantity and value, and raises
+    # no alarm.
+    dust = [{"ticker": d["ticker"], "quantity": d["shares"], "mark": d["mark"],
+             "value": d["notional"],
+             "min_sellable_quantity": MIN_ORDER_NOTIONAL / d["mark"] if d["mark"] else None}
+            for d in stop_dust_holdings(portfolio, prices)]
     flat = not remaining
     portfolio.halted = flat
     portfolio.drawdown_trigger = None if flat else {**trigger, "attempts": attempt}
@@ -569,7 +582,8 @@ def _flatten_and_halt(model_key: str, portfolio: Any, trigger: dict[str, Any],
             extra={"drawdown_halt": {"state": "HALTED" if flat else "HALT_PENDING",
                                      "attempt": attempt, "trigger": trigger,
                                      "flatten_order_ids": [r.order_id for r in flatten],
-                                     "flattened": flat, "remaining": remaining},
+                                     "flattened": flat, "remaining": remaining,
+                                     "dust": dust},
                    "abstained": barrier.abstained_flag(model_key) if barrier is not None else None})
     except Exception as e:  # noqa: BLE001 — the book must still be saved
         logger.exception("[%s] drawdown-halt row NOT written: %s", model_key, e)
