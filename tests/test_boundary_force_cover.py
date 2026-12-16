@@ -81,7 +81,8 @@ def test_book_persists_like_a_normal_cycle(sim):
     cost = 99.9598 * 131.0 + 94.0503 * 72.0
     assert saved["cash"] == pytest.approx(40000.0 - cost)
     # Same schema a normal save writes, and not a model run:
-    assert set(saved) == set(_state())
+    # peak_value: the drawdown halt's running peak, added to every saved book.
+    assert set(saved) == set(_state()) | {"peak_value"}
     # New session day (10-16 -> 10-19) resets counters exactly as a normal cycle
     # does; the cover itself consumes no run slot and no trade-cap slot.
     assert saved["intraday"]["session_date"] == "2026-10-19"

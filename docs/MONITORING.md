@@ -211,19 +211,23 @@ iff its decisions were durably committed.
 
 The **EOD wrap-up is guarded under its own key** (`"EOD"`, one per session;
 `tick_admission_guards_ruling.md` rev. 5 §2). It places no *model* trades, but
-it **can submit per-position stop orders and the 30% drawdown halt's
-liquidation**: `run_one_model` runs the stop sweep, then the drawdown check,
-before its `is_eod` branch, and in broker modes a triggered exit goes to the
+it **can submit per-position stop orders**: `run_one_model` runs the stop sweep
+before its `is_eod` branch, and in broker modes a triggered stop goes to the
 venue. Before that sweep the pipeline checks this ledger under the EOD key, the
 spacing guard's fail-closed blocking conditions, and the pre-trade venue check
 (V, in shadow). An unreadable guard file withholds, and an EOD key already
-handled this session suspends: either way **only the stop sweep and the drawdown
-check** are suspended,
+handled this session suspends: either way **only the stop sweep** is suspended,
 and the closing snapshot and report still run. An EOD withhold is recorded in
 `data/admission/{YYYY-MM}.jsonl` with `scope: "EOD"`; it is not a G-COMPLETE
 miss and counts toward unprotected time. The EOD key is marked at the end of the
 pass, and never over an unreadable ledger (the mark would self-heal the file and
 silently re-arm the intraday guard).
+
+The EOD pass also evaluates the **30% drawdown halt** (70% of the book's running
+peak). It places no order for it: a trigger is recorded on the day's
+`data/performance/{book}.jsonl` row (`drawdown_trigger`) and paged, and the next
+admitted tick flattens and halts the book before anything else acts on it,
+whatever the price did overnight.
 
 > ⚠️ **TRIPWIRE — do not remove the intraday concurrency group.** The guard is a
 > read-check-then-write and is race-free *only* because

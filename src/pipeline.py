@@ -109,8 +109,8 @@ from .logging.tick_admission import (
 )
 from .logging.venue_check import run_shadow_check
 from .logging.call_inputs import CallInput, alert_if_flagged, retain_call_inputs
-from .logging.decision_log import (ADMIN_EOD_SENTENCE, ADMIN_HALT_SENTENCE,
-                                   log_administrative_row, serialize_execution)
+from .logging.decision_log import (ADMIN_HALT_SENTENCE, log_administrative_row,
+                                   serialize_execution)
 from .record_class import (ADMIN_CLASS_DRAWDOWN_HALT, ADMIN_CLASS_EOD_POSITION_STOP,
                            EOD_STOP_NOT_EXECUTABLE)
 
@@ -139,6 +139,7 @@ from .portfolio import (
 from .portfolio.risk import (
     STOP_BREACH,
     STOP_UNEVALUABLE,
+    drawdown_line,
     evaluate_portfolio_stop,
     is_stop_exempt_dust,
     position_stops_unevaluable,
@@ -313,10 +314,8 @@ def _write_eod_admin_row(model_key: str, portfolio: Any, results: list[Any],
                          pre_sweep: dict[str, tuple[float, float]], prices: dict[str, float],
                          executor: Executor, settings: dict[str, Any], run_date: datetime,
                          snapshot_after: dict[str, Any], stop_dust_exempt: list[dict[str, Any]],
-                         logger: logging.Logger,
-                         admin_class: str = ADMIN_CLASS_EOD_POSITION_STOP) -> dict[str, Any] | None:
-    """Write the end-of-day administrative row (ruling §1, §4): EOD_POSITION_STOP,
-    or DRAWDOWN_HALT when the pass's drawdown check liquidated the book.
+                         logger: logging.Logger) -> dict[str, Any] | None:
+    """Write the EOD_POSITION_STOP administrative row (ruling §1, §4).
 
     Record class only: the orders already happened; this reads them back and
     writes the row. Never raises -- a failure is CRITICAL (any venue fill is
@@ -372,15 +371,13 @@ def _write_eod_admin_row(model_key: str, portfolio: Any, results: list[Any],
         if open_orders:
             extra["eod_open_orders"] = open_orders
         row = log_administrative_row(
-            model_key, run_date, admin_class=admin_class,
+            model_key, run_date, admin_class=ADMIN_CLASS_EOD_POSITION_STOP,
             cycle_id=executor.cycle_id, executions=executions,
             portfolio_snapshot_after=snapshot_after,
             prompt_version=settings.get("prompt_version", ""),
             execution_mode=effective_mode(model_key, settings),
             inception_date=settings["experiment_start_date"],
             stop_evaluation=_stop_evaluation(pre_sweep, prices, results),
-            overall_reasoning=(ADMIN_HALT_SENTENCE if admin_class == ADMIN_CLASS_DRAWDOWN_HALT
-                               else ADMIN_EOD_SENTENCE),
             stop_dust_exempt=stop_dust_exempt, extra=extra)
         logger.info("[%s] EOD administrative row: %d forced result(s), %d not executable, "
                     "%d open", model_key, len(executions),
@@ -453,19 +450,13 @@ def _warn_registration_timeout(barrier: CycleBarrier | None, cycle_id: str) -> N
                dedup_key=f"barrier_registration_timeout:{cycle_id}")
 
 
-def _check_drawdown_halt(model_key: str, portfolio: Any, prices: dict[str, float],
-                         executor: Executor, session_date_str: str,
-                         barrier: CycleBarrier | None = None) -> list[Any] | None:
-    """The 30% portfolio drawdown halt, on the book's state alone
-    (drawdown_halt_defect_ruling_2026-12-15.md section 1).
-
-    Returns the liquidation's results if the halt fired, else None. Run after
-    the position-stop sweep and before any model call, so no call outcome can
-    skip it; again at the end-of-day pass; and after execution, where it always
-    was. A breached venue book registers empty at the barrier before its sales,
-    so the other books never wait for them.
-    """
+def _check_drawdown(model_key: str, portfolio: Any, prices: dict[str, float], source: str,
+                    cycle_id: str, session_date_str: str) -> dict[str, Any] | None:
+    """Evaluate the 30% drawdown halt on the book's state alone and return the
+    trigger record if it fired, else None (h_res_88_rulings_2026-12-15.md
+    sections 1-2). Places no order. The valuation also raises the running peak."""
     verdict = evaluate_portfolio_stop(portfolio, prices)
+    portfolio.note_valuation(prices)
     if verdict == STOP_UNEVALUABLE:
         send_alert("CRITICAL", f"Drawdown halt unevaluable: {model_key}",
                    "A held name has no valid price this cycle and the book is not "
@@ -478,24 +469,21 @@ def _check_drawdown_halt(model_key: str, portfolio: Any, prices: dict[str, float
                    dedup_key=f"drawdown_unevaluable:{model_key}:{session_date_str}")
     if verdict != STOP_BREACH:
         return None
-    _abstain_from_barrier(barrier, model_key, routine=True)
-    send_alert("CRITICAL", f"Portfolio stop hit: {model_key}",
-               "Liquidating to cash and halting model", {"model": model_key},
-               kind="portfolio_halt", dedup_key=f"portfolio_halt:{model_key}")
-    # Routed through the executor so the halt reaches the venue. Calling
-    # Portfolio.liquidate_all directly flattened the book without placing
-    # a single order, which in a broker mode leaves every position open
-    # behind a book showing all cash.
-    results = executor.liquidate_all(portfolio, prices, run_date=session_date_str)
-    portfolio.halted = True
-    return results
+    return {"source": source, "cycle_id": cycle_id, "date": session_date_str,
+            "valuation": portfolio.total_value(prices), "peak": portfolio.running_peak(),
+            "line": drawdown_line(portfolio.running_peak())}
 
 
-def _alarm_unprotected(model_key: str, results: list[Any]) -> None:
-    """Any stop — position-level or portfolio-level — that did not close at the
+def _alarm_executions(model_key: str, results: list[Any], cycle_id: str) -> None:
+    """Every alarm owed on a cycle's executions, whatever the model's call did.
+
+    Any stop — position-level or portfolio-level — that did not close at the
     venue leaves live exposure with its safety disabled. This is the loudest
     condition the system can report, and it must never be inferred from a
-    quiet log line."""
+    quiet log line. A skip with no registered class is an execution failure and
+    an alarm, so the next silent suppression fails loudly on first firing
+    (ruling 5.3).
+    """
     unprotected = [e for e in results if getattr(e, "stop_unprotected", False)]
     if unprotected:
         send_alert(
@@ -507,19 +495,47 @@ def _alarm_unprotected(model_key: str, results: list[Any]) -> None:
              "detail": "; ".join(f"{e.ticker}: {e.error or e.constraint}"
                                  for e in unprotected)[:500]},
             kind="stop_unprotected", dedup_key=f"stop_unprotected:{model_key}")
+    alarm_unclassified_skips(model_key, results, send_alert, cycle_id=cycle_id)
+    alarm_fill_overruns(model_key, results, send_alert, cycle_id=cycle_id)
 
 
-def _finish_halted_cycle(model_key: str, portfolio: Any, results: list[Any],
-                         pre: dict[str, tuple[float, float]], prices: dict[str, float],
-                         executor: Executor, settings: dict[str, Any], run_date: datetime,
-                         stop_dust_exempt: list[dict[str, Any]],
-                         logger: logging.Logger) -> dict[str, Any]:
-    """Record an intraday cycle whose book halted before its model call: the
-    alarms, one DRAWDOWN_HALT administrative row holding every forced result of
-    the cycle, the saved book and its intraday row. No model is called."""
-    _alarm_unprotected(model_key, results)
-    alarm_unclassified_skips(model_key, results, send_alert, cycle_id=executor.cycle_id)
-    alarm_fill_overruns(model_key, results, send_alert, cycle_id=executor.cycle_id)
+def _count_trades(results: list[Any]) -> int:
+    """Executed trades, forced exits included. Shorts and covers are trades too
+    and count toward the daily cap."""
+    return sum(1 for e in results if e.executed and e.side in ("BUY", "SELL", "SHORT", "COVER"))
+
+
+def _flatten_and_halt(model_key: str, portfolio: Any, trigger: dict[str, Any],
+                      earlier: list[Any], pre: dict[str, tuple[float, float]],
+                      prices: dict[str, float], executor: Executor, settings: dict[str, Any],
+                      run_date: datetime, stop_dust_exempt: list[dict[str, Any]],
+                      barrier: CycleBarrier | None, logger: logging.Logger) -> dict[str, Any]:
+    """Flatten the book administratively, halt it and record the cycle
+    (h_res_88_rulings_2026-12-15.md sections 2-3). No model is called.
+
+    `earlier` is what the same cycle's stop sweep already executed. A venue book
+    registers empty at the barrier before its sales, so the other books never
+    wait for them. If a sale does not close, the book is NOT marked halted: a
+    halted book is skipped before its stop sweep, so its open position would
+    have no stop. The trigger stays set, nothing else acts on the book, and the
+    next tick flattens what is left.
+    """
+    _abstain_from_barrier(barrier, model_key, routine=True)
+    send_alert("CRITICAL", f"Portfolio stop hit: {model_key}",
+               f"Liquidating to cash and halting model. Triggered at {trigger['valuation']:.2f} "
+               f"against a peak of {trigger['peak']:.2f} ({trigger['source']}, {trigger['date']}).",
+               {"model": model_key}, kind="portfolio_halt",
+               dedup_key=f"portfolio_halt:{model_key}")
+    # Routed through the executor so the halt reaches the venue. Calling
+    # Portfolio.liquidate_all directly flattened the book without placing
+    # a single order, which in a broker mode leaves every position open
+    # behind a book showing all cash.
+    flatten = executor.liquidate_all(portfolio, prices, run_date=run_date.strftime("%Y-%m-%d"))
+    flat = all(is_stop_exempt_dust(portfolio, t, prices) for t in portfolio.holdings)
+    portfolio.halted = flat
+    portfolio.drawdown_trigger = None if flat else trigger
+    results = earlier + flatten
+    _alarm_executions(model_key, results, executor.cycle_id)
     snapshot = portfolio.snapshot(prices)
     try:
         log_administrative_row(
@@ -531,15 +547,19 @@ def _finish_halted_cycle(model_key: str, portfolio: Any, results: list[Any],
             execution_mode=effective_mode(model_key, settings),
             inception_date=settings["experiment_start_date"],
             stop_evaluation=_stop_evaluation(pre, prices, results),
-            stop_dust_exempt=stop_dust_exempt, overall_reasoning=ADMIN_HALT_SENTENCE)
+            overall_reasoning=ADMIN_HALT_SENTENCE,
+            stop_dust_exempt=stop_dust_exempt,
+            extra={"drawdown_halt": {"trigger": trigger,
+                                     "flatten_order_ids": [r.order_id for r in flatten],
+                                     "flattened": flat}})
     except Exception as e:  # noqa: BLE001 — the book must still be saved
         logger.exception("[%s] drawdown-halt row NOT written: %s", model_key, e)
         send_alert("CRITICAL", f"Drawdown-halt row not written: {model_key}",
-                   f"The halt liquidated the book but its row could not be written ({e}). "
+                   f"The halt flattened the book but its row could not be written ({e}). "
                    f"Any venue fill is now an order without a record.", {"model": model_key},
                    kind="halt_row_error",
                    dedup_key=f"halt_row_error:{model_key}:{executor.cycle_id}")
-    n = sum(1 for r in results if r.executed and r.side in ("BUY", "SELL", "SHORT", "COVER"))
+    n = _count_trades(results)
     portfolio.record_intraday_run(run_date.isoformat(), trades_executed=n)
     save_portfolio(portfolio)
     log_intraday_snapshot(
@@ -549,7 +569,8 @@ def _finish_halted_cycle(model_key: str, portfolio: Any, results: list[Any],
         trades_executed_today=portfolio.intraday.trades_executed_today,
         runs_today=portfolio.intraday.runs_today,
         api_success=True)               # no call was made, so none failed (as at EOD)
-    logger.error("[%s] HALTED before the model call: %d forced result(s)", model_key, len(results))
+    logger.error("[%s] drawdown halt: %d forced result(s), %s", model_key, len(results),
+                 "HALTED" if flat else "NOT FLAT, flatten pending")
     return {"model_key": model_key, "status": "HALTED", "trades_executed": n,
             "total_value": snapshot["total_value"],
             "cumulative_return": snapshot["cumulative_return"]}
@@ -631,51 +652,68 @@ def run_one_model(
     if portfolio.halted:
         logger.warning("[%s] Portfolio HALTED — skipping", model_key)
         _abstain_from_barrier(barrier, model_key)
+        if portfolio.drawdown_trigger:
+            # Halted by something else (a G-BOOK divergence) with a flatten due.
+            # No order is placed from a book the venue disagrees with.
+            send_alert("CRITICAL", f"Drawdown flatten blocked: {model_key}",
+                       "The drawdown halt triggered, but the book was already halted by "
+                       "reconciliation, so its positions were not flattened. They are open "
+                       "with no stop until a person clears the book.",
+                       {"model": model_key}, kind="drawdown_flatten_blocked",
+                       dedup_key=f"drawdown_flatten_blocked:{model_key}:{session_date_str}")
         return {"model_key": model_key, "status": "HALTED"}
+
+    # An administrative row records each triggered holding as it stood before
+    # the sweep or the flatten moved it (eod_stop_record_and_evaluation_ruling.md §1).
+    pre_sweep = {t: (h.shares, h.avg_cost) for t, h in portfolio.holdings.items()}
+
+    # A drawdown trigger set at an earlier end-of-day pass, or a flatten that did
+    # not complete: flatten before anything else. Not re-evaluated, so an
+    # overnight recovery does not undo it (h_res_88_rulings_2026-12-15.md §2).
+    flatten_due = portfolio.drawdown_trigger is not None
+    if flatten_due and not is_eod:
+        return _flatten_and_halt(model_key, portfolio, portfolio.drawdown_trigger, [], pre_sweep,
+                                 prices, executor, settings, run_date, [], barrier, logger)
 
     # Per-position stop-loss sweep BEFORE the model trades. Skipped on an EOD
     # pass whose valuation aborted: its one CRITICAL already names every
     # missing close, and nothing is sized or valued.
     valuation_aborted = is_eod and not eod_valuation_ok
     # EOD admission (rev. 5 section 2): a withheld EOD pass, or a duplicate of
-    # an EOD pass already handled this session, suspends the stop sweep and the
-    # drawdown check only.
+    # an EOD pass already handled this session, suspends the stop sweep only.
     # `eod_stops_suspended` names why; the snapshot below still runs.
     sweep_suspended = is_eod and bool(eod_stops_suspended)
-    # An administrative row records each triggered holding as it stood before
-    # the sweep or the halt moved it (eod_stop_record_and_evaluation_ruling.md §1).
-    pre_sweep = {t: (h.shares, h.avg_cost) for t, h in portfolio.holdings.items()}
     if sweep_suspended:
         logger.info("[%s] EOD stop sweep suspended (%s): no stop evaluated, no order",
                     model_key, eod_stops_suspended)
     forced_results, stop_dust_exempt = (
-        ([], []) if (valuation_aborted or sweep_suspended) else _position_stop_sweep(
+        ([], []) if (valuation_aborted or sweep_suspended or flatten_due)
+        else _position_stop_sweep(
             model_key, portfolio, prices, executor, session_date_str, logger))
 
-    # The 30% drawdown halt: after the sweep, before any model call, on the same
-    # valuation, so no call outcome can skip it; and at the end-of-day pass
-    # (drawdown_halt_defect_ruling_2026-12-15.md section 1.4). It places orders,
-    # so an EOD pass whose valuation aborted or whose stops are suspended does
-    # not run it, as it does not run the sweep.
-    halt_fired = False
-    if not (valuation_aborted or sweep_suspended):
-        halt_results = _check_drawdown_halt(model_key, portfolio, prices, executor,
-                                            session_date_str, barrier)
-        if halt_results is not None:
-            halt_fired = True
-            forced_results = forced_results + halt_results
-            if not is_eod:
-                return _finish_halted_cycle(model_key, portfolio, forced_results, pre_sweep,
-                                            prices, executor, settings, run_date,
-                                            stop_dust_exempt, logger)
-            if any(not is_stop_exempt_dust(portfolio, t, prices) for t in portfolio.holdings):
-                # A closed venue executes nothing after the close (§4 cases A/B).
-                # A halted book is skipped before its stop sweep, so marking this
-                # one halted would leave its open positions with no stop at all.
-                # As for an EOD position stop, the trigger is a detection: the
-                # next session's first admitted tick evaluates the line again,
-                # before the call, and liquidates then.
-                portfolio.halted = False
+    # The 30% drawdown halt, on the same valuation, after the sweep and before
+    # any model call, so no call outcome can skip it. Intraday a trigger flattens
+    # and halts the book in this cycle. At the end-of-day pass it places no
+    # order: the trigger is recorded on the day's row and paged, and the next
+    # tick flattens, for venue and paper books alike. Evaluated once per close:
+    # not on a pass whose day's row already exists.
+    if not is_eod or not (valuation_aborted or flatten_due
+                          or eod_row_exists(model_key, session_date_str)):
+        trigger = _check_drawdown(model_key, portfolio, prices,
+                                  "end_of_day_pass" if is_eod else "intraday_cycle",
+                                  executor.cycle_id, session_date_str)
+        if trigger is not None and not is_eod:
+            return _flatten_and_halt(model_key, portfolio, trigger, forced_results, pre_sweep,
+                                     prices, executor, settings, run_date, stop_dust_exempt,
+                                     barrier, logger)
+        if trigger is not None:
+            portfolio.drawdown_trigger = trigger
+            send_alert("CRITICAL", f"Drawdown halt triggered at the close: {model_key}",
+                       f"Closing value {trigger['valuation']:.2f} is at or below 70% of the "
+                       f"peak {trigger['peak']:.2f}. The next tick flattens and halts the "
+                       f"book before anything else, whatever the price does overnight.",
+                       {"model": model_key}, kind="drawdown_trigger",
+                       dedup_key=f"drawdown_trigger:{model_key}:{session_date_str}")
 
     snapshot_before = portfolio.snapshot(prices)
     adapter = get_adapter(cfg["provider"], cfg["model"])
@@ -705,9 +743,7 @@ def run_one_model(
         if forced_results:
             _write_eod_admin_row(model_key, portfolio, forced_results, pre_sweep, prices,
                                  executor, settings, run_date, snapshot_after,
-                                 stop_dust_exempt, logger,
-                                 admin_class=(ADMIN_CLASS_DRAWDOWN_HALT if halt_fired
-                                              else ADMIN_CLASS_EOD_POSITION_STOP))
+                                 stop_dust_exempt, logger)
         portfolio.record_intraday_run(run_date.isoformat(), trades_executed=0)
         save_portfolio(portfolio)
         if not eod_valuation_ok:
@@ -728,7 +764,7 @@ def run_one_model(
         )
         log_daily_snapshot(model_key, run_date, snapshot_after,
                            prices.get(settings["benchmark_ticker"]),
-                           api_success=True)
+                           api_success=True, drawdown_trigger=portfolio.drawdown_trigger)
         return {
             "model_key": model_key,
             "status": "OK",
@@ -894,6 +930,10 @@ def run_one_model(
         # unconditionally; it decides from the failure class itself and only
         # alerts. Nothing here branches on the class.
         alert_if_account_state(model_key, decision_result, executor.cycle_id)
+        # The stop sweep ran before the call, so its exits are owed the same
+        # alarms as on a successful cycle (h_res_88_rulings_2026-12-15.md §4).
+        _alarm_executions(model_key, forced_results, executor.cycle_id)
+        n_forced = _count_trades(forced_results)
         # Still log the failure + intraday snapshot
         log_decision_run(
             model_key=model_key, run_date=run_date,
@@ -919,7 +959,7 @@ def run_one_model(
             **frame_fields,
         )
         # Still bump the intraday counter (this run consumed a slot)
-        portfolio.record_intraday_run(run_date.isoformat(), trades_executed=0)
+        portfolio.record_intraday_run(run_date.isoformat(), trades_executed=n_forced)
         save_portfolio(portfolio)
         snap_after = portfolio.snapshot(prices)
         log_intraday_snapshot(
@@ -927,7 +967,7 @@ def run_one_model(
             run_timestamp=run_date,
             snapshot=snap_after,
             benchmark_value=prices.get(settings["benchmark_ticker"]),
-            trades_executed_this_run=0,
+            trades_executed_this_run=n_forced,
             trades_executed_today=portfolio.intraday.trades_executed_today,
             runs_today=portfolio.intraday.runs_today,
             api_success=False,
@@ -965,22 +1005,10 @@ def run_one_model(
     if barrier_timeout is not None:
         _warn_registration_timeout(barrier, executor.cycle_id)
 
-    # Portfolio stop check AFTER execution, as before the pre-call check existed:
-    # fills at prices other than the marks can move a book across its line.
-    halt_results = _check_drawdown_halt(model_key, portfolio, prices, executor,
-                                        session_date_str, barrier)
-    if halt_results is not None:
-        all_exec = all_exec + halt_results
-    _alarm_unprotected(model_key, all_exec)
+    _alarm_executions(model_key, all_exec, executor.cycle_id)
 
-    # A skip with no registered class is an execution failure and an alarm, so
-    # the next silent suppression fails loudly on first firing (ruling 5.3).
-    alarm_unclassified_skips(model_key, all_exec, send_alert, cycle_id=executor.cycle_id)
-    alarm_fill_overruns(model_key, all_exec, send_alert, cycle_id=executor.cycle_id)
-
-    # Update intraday counters with this run's trade count. Shorts and covers
-    # are trades too and count toward the daily cap.
-    n_executed = sum(1 for e in all_exec if e.executed and e.side in ("BUY", "SELL", "SHORT", "COVER"))
+    # Update intraday counters with this run's trade count.
+    n_executed = _count_trades(all_exec)
     portfolio.record_intraday_run(run_date.isoformat(), trades_executed=n_executed)
     save_portfolio(portfolio)
     snapshot_after = portfolio.snapshot(prices)
@@ -1292,7 +1320,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # section 2): this ledger under the EOD key (day, "EOD"), the spacing
     # guard's fail-closed blocking conditions, and (V) in shadow all run before
     # that sweep; a withhold, or an EOD key already handled this session,
-    # suspends the stop sweep and the drawdown check only. _eod_skip_reason above still skips a whole
+    # suspends the stop sweep only. _eod_skip_reason above still skips a whole
     # pass whose day's rows already exist.
     #
     # RACE-FREEDOM DEPENDS ON THE intraday-pipeline CONCURRENCY GROUP in
@@ -1410,7 +1438,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # The EOD pass can submit orders (the stop sweep in run_one_model), so the
     # admission point exists here too. Both guards run before that sweep under
     # an EOD boundary key, one EOD per session. At EOD a withhold suspends the
-    # stop sweep and the drawdown check ONLY: the closing snapshot, the report and the digest submit
+    # stop sweep ONLY: the closing snapshot, the report and the digest submit
     # nothing and still run. An EOD withhold is recorded under the same class
     # with scope EOD; it is not a G-COMPLETE miss and it counts toward
     # unprotected time.

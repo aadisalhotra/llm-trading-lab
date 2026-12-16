@@ -387,8 +387,22 @@ def _validate_with_shorting(
     return accepted, violations
 
 
+def drawdown_line(peak: float, stop_pct: float | None = None) -> float:
+    """The value at or below which the drawdown halt triggers. A relative 1e-12
+    absorbs float rounding, so a book at exactly 70% of its peak is at the line."""
+    if stop_pct is None:
+        stop_pct = float(load_settings()["risk_controls"]["stop_loss_portfolio_pct"])
+    return peak * (1.0 - stop_pct) * (1.0 + 1e-12)
+
+
 def evaluate_portfolio_stop(portfolio: Portfolio, prices: dict[str, float]) -> str:
     """The drawdown halt as a three-state verdict: breach, clear or unevaluable.
+
+    The line is 70% of the book's RUNNING PEAK of total value, cash included,
+    starting at the epoch's inception value (h_res_88_rulings_2026-12-15.md
+    section 1; the prompts: "draws down 30% from its peak value"). At or below
+    the line is a breach. Until 2026-12 this measured from inception. The peak
+    is kept on the book (Portfolio.peak_value); this function only reads it.
 
     Equity (total_value) already nets short liabilities, so a short that moves
     against the book pulls equity down and counts toward the drawdown halt with
@@ -409,15 +423,17 @@ def evaluate_portfolio_stop(portfolio: Portfolio, prices: dict[str, float]) -> s
         return STOP_CLEAR
     if portfolio.inception_value <= 0:
         return STOP_CLEAR
+    peak = portfolio.running_peak()
+    line = drawdown_line(peak, stop_pct)
     unpriced = [t for t in portfolio.holdings if not is_valid_price(prices.get(t))]
     if not unpriced:
         current = portfolio.total_value(prices)
         if not is_finite_number(current):
             return STOP_UNEVALUABLE
-        drawdown = 1.0 - (current / portfolio.inception_value)
-        if drawdown >= stop_pct:
-            logger.error("[%s] PORTFOLIO STOP TRIGGERED — drawdown %.2f%% ≥ %.2f%%",
-                         portfolio.model_key, drawdown * 100, stop_pct * 100)
+        if current <= line:
+            logger.error("[%s] PORTFOLIO STOP TRIGGERED — drawdown %.2f%% from the peak "
+                         "%.2f ≥ %.2f%%", portfolio.model_key,
+                         (1.0 - current / peak) * 100, peak, stop_pct * 100)
             return STOP_BREACH
         return STOP_CLEAR
     if any(portfolio.holdings[t].is_short for t in unpriced):
@@ -428,7 +444,7 @@ def evaluate_portfolio_stop(portfolio: Portfolio, prices: dict[str, float]) -> s
                                  for t, h in portfolio.holdings.items() if t not in unpriced)
     if not is_finite_number(floor):
         return STOP_UNEVALUABLE
-    if 1.0 - (floor / portfolio.inception_value) < stop_pct:
+    if floor > line:
         return STOP_CLEAR
     logger.error("[%s] Drawdown halt UNEVALUABLE: with unpriced %s at zero the book "
                  "is not provably clear of the %.2f%% stop", portfolio.model_key,
