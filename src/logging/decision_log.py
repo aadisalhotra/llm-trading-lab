@@ -588,8 +588,9 @@ ADMIN_EOD_SENTENCE = (
     "Administrative row (EOD_POSITION_STOP): the end-of-day pass's position-stop sweep "
     "produced the forced results below. No model was called.")
 ADMIN_HALT_SENTENCE = (
-    "Administrative row (DRAWDOWN_HALT): the book was at or below 70% of its running peak, "
-    "and the forced results below flattened it. No model was called.")
+    "Administrative row (DRAWDOWN_HALT): the book was at or below 70% of its running peak. "
+    "The forced results below are its flatten; drawdown_halt.state says whether it is "
+    "complete. No model was called.")
 
 
 def log_administrative_row(

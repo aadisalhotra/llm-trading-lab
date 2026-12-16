@@ -7,7 +7,8 @@ execution alarms, and the end-of-day pass never made the drawdown check. The
 check also measured from inception; the rule, stated in the prompts, is 30% from
 the running peak. The demonstrations are those of
 drawdown_halt_defect_ruling_2026-12-15.md section 1.4, by number, with
-demonstration 4 as replaced, and the one added, by h_res_88_rulings_2026-12-15.md.
+demonstration 4 as replaced, and the one added, by h_res_88_rulings_2026-12-15.md,
+and the halt-pending state of h_res_90_rulings_2026-12-15.md section 2.
 
 They drive the real run_one_model, the real evaluate_portfolio_stop, the real
 Executor and a real CycleBarrier. Only I/O and the venue are stubbed.
@@ -18,6 +19,7 @@ import json
 import logging
 import sys
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -95,9 +97,9 @@ def _setup(monkeypatch, behaviour, book, broker=None, venue=frozenset()):
     if broker is None:
         real.broker, real.venue_books = None, frozenset()     # a paper book
 
-    def liquidate_all(portfolio, prices, run_date=None):
+    def liquidate_all(portfolio, prices, run_date=None, **kw):
         seen["order"].append("halt")
-        return real.liquidate_all(portfolio, prices, run_date=run_date)
+        return real.liquidate_all(portfolio, prices, run_date=run_date, **kw)
     inner = h.executor.force_liquidate
 
     def force(portfolio, tickers, prices, reason="RISK_STOP", run_date=None):
@@ -229,46 +231,178 @@ TRIGGER = {"source": "end_of_day_pass", "cycle_id": "c0", "date": "2026-12-04",
            "valuation": 1300.0, "peak": 2000.0, "line": 1400.0}
 
 
-@pytest.mark.parametrize("venue", VENUES)
-def test_nothing_else_acts_between_the_trigger_and_the_flatten(monkeypatch, venue):
-    """KO is also down 25%, so its position stop would fire. A later end-of-day
-    pass does not run the sweep; the next tick's only orders are the flatten's."""
-    state = dict(cash=100.0, shares=20.0, cost=80.0, trigger=TRIGGER)
-    broker = _Broker() if venue else None
+class _Venue(_Broker):
+    """Refuses the named tickers, or fills them in part, and fills the rest."""
+
+    def __init__(self, refuse=(), partial=None, **k):
+        super().__init__(**k)
+        self.refuse, self.partial = set(refuse), dict(partial or {})
+
+    def submit_market_order(self, *, ticker, **k):
+        self.raise_error = BrokerAPIError("venue down") if ticker in self.refuse else None
+        self.fill_ratio = self.partial.get(ticker, 1.0)
+        return super().submit_market_order(ticker=ticker, **k)
+
+
+def _tick(monkeypatch, state, broker, extra=None):
+    """One intraday tick of a venue book through the real wrapper and barrier."""
     h, books, seen = _setup(monkeypatch, {"v_fail": ("ok", 0.0)}, state, broker=broker,
-                            venue={"v_fail"} if venue else set())
-    _eod(h)
-    assert seen["order"] == [] and books["v_fail"].holdings["KO"].shares == 20.0
-    assert books["v_fail"].drawdown_trigger == TRIGGER and h.alerts == []
-    h.run_all(["v_fail"], _barrier({"v_fail"} if venue else set()))
-    assert seen["order"] == ["halt"] and books["v_fail"].halted
-    assert [a["kind"] for a in h.alerts] == ["portfolio_halt"]
-    assert ("v_fail", "decision_call") not in h.events and ("v_fail", "register") not in h.events
-
-
-def test_a_flatten_the_venue_refuses_stays_due_and_is_retried(monkeypatch):
-    """A halted book is skipped before its stop sweep, so a book that is not
-    flat is not marked halted: it is paged, and the next tick flattens it."""
-    refuse = _Broker(raise_error=BrokerAPIError("venue down"))
-    h, books, seen = _setup(monkeypatch, {"v_fail": ("ok", 0.0)}, BEYOND, broker=refuse,
                             venue={"v_fail"})
-    h.run_all(["v_fail"], _barrier({"v_fail"}))
+    if extra:
+        inner = pipeline.load_portfolio
+
+        def load(k):
+            p = inner(k)
+            p.holdings.update({t: Holding(t, *v) for t, v in extra.items()})
+            return p
+        monkeypatch.setattr(pipeline, "load_portfolio", load)
+    barrier = _barrier({"v_fail"})
+    h.run_all(["v_fail"], barrier)
+    return h, books["v_fail"], seen, barrier
+
+
+def _not_called(h):
+    return (("v_fail", "decision_call") not in h.events and ("v_fail", "register") not in h.events
+            and "v_fail" not in h.rows)
+
+
+def test_a_halt_pending_book_is_not_called_abstains_and_retries_every_tick_until_flat(monkeypatch):
+    """Three ticks: refused, refused, filled. Each writes a row with the state
+    and the attempt; the book is marked halted only when it is flat. The price
+    recovery on the second tick changes nothing."""
+    state, attempts = BEYOND, []
+    for n, refuse in enumerate([{"KO"}, {"KO"}, set()], 1):
+        broker = _Venue(refuse)
+        h, p, seen, barrier = _tick(monkeypatch, state, broker)
+        assert _not_called(h) and barrier.abstained() == frozenset({"v_fail"})
+        assert [s["ticker"] for s in broker.submissions] == ["KO"]          # one order a tick
+        (row,) = seen["admin"]
+        d, done = row["drawdown_halt"], not refuse
+        assert (d["state"], d["attempt"]) == (("HALTED" if done else "HALT_PENDING"), n)
+        assert d["flattened"] is done and d["remaining"] == ({} if done else {"KO": 20.0})
+        assert d["flatten_order_ids"] == [broker.submissions[0]["client_order_id"]]
+        assert row["abstained"] is True
+        assert h.results["v_fail"]["status"] == d["state"]
+        assert p.halted is done and seen["saved"] == [("v_fail", done)]
+        assert ("stop_unprotected" in _critical(h)) is not done
+        assert (p.drawdown_trigger is None) is done
+        attempts.append(d["trigger"])
+        state = {**_state_of(p), "cash": 1000.0 if n == 1 else p.cash}      # 2,200 from tick 2
+    assert attempts[0] == attempts[1] == attempts[2]                        # the trigger's own record
+
+
+def test_a_partial_flatten_keeps_what_it_sold_and_retries_the_rest(monkeypatch):
+    """One name refused, one part-filled, one sold. Nothing is bought back; the
+    next tick orders only what is left."""
+    broker = _Venue(refuse={"PEP"}, partial={"MCD": 0.25})
+    h, p, seen, _ = _tick(monkeypatch, dict(cash=100.0, shares=5.0, cost=65.0, trigger=TRIGGER), broker,
+                          extra={"PEP": (5.0, 60.0), "MCD": (8.0, 60.0)})
+    d = seen["admin"][0]["drawdown_halt"]
+    assert d["state"] == "HALT_PENDING" and d["remaining"] == {"PEP": 5.0, "MCD": 6.0}
+    assert not p.halted and set(p.holdings) == {"PEP", "MCD"}
+    assert p.cash == pytest.approx(100.0 + 5 * KO + 2 * KO)
+    again = _Venue()
+    h2, q, seen2, _ = _tick(monkeypatch, dict(cash=p.cash, shares=0.0, cost=0.0, peak=p.peak_value,
+                                              trigger=p.drawdown_trigger), again,
+                            extra={t: (x.shares, x.avg_cost) for t, x in p.holdings.items()})
+    assert {s["ticker"]: s["shares"] for s in again.submissions} == {"PEP": 5.0, "MCD": 6.0}
+    assert {s["side"] for s in again.submissions} == {"sell"}
+    assert q.halted and q.holdings == {} and seen2["admin"][0]["drawdown_halt"]["attempt"] == 2
+
+
+@pytest.mark.parametrize("venue", VENUES)
+def test_the_stop_sweep_keeps_running_while_the_halt_is_pending(monkeypatch, venue):
+    """KO is down 25%, so its own stop fires on a pending tick: the sweep sells
+    it, the flatten finds nothing left, and the book is halted."""
+    state = dict(cash=100.0, shares=20.0, cost=80.0, trigger=TRIGGER)
+    books_v = {"v_fail"} if venue else set()
+    h, books, seen = _setup(monkeypatch, {"v_fail": ("ok", 0.0)}, state,
+                            broker=_Broker() if venue else None, venue=books_v)
+    h.run_all(["v_fail"], _barrier(books_v))
+    assert seen["order"] == ["sweep", "halt"] and _not_called(h)
+    assert books["v_fail"].halted and books["v_fail"].holdings == {}
+    (row,) = seen["admin"]
+    assert len(row["executions"]) == 1 and row["drawdown_halt"]["flatten_order_ids"] == []
+
+
+def test_a_pending_book_abstains_before_its_own_sweep_places_an_order(monkeypatch):
+    """A slow stop on the pending book must not hold the other venue books."""
+    broker = _Broker()
+    slow = broker.await_terminal
+
+    def await_terminal(order, deadline_seconds=None):
+        time.sleep(1.5)
+        return slow(order)
+    broker.await_terminal = await_terminal
+    h, books, seen = _setup(monkeypatch, {**BEHAVIOUR, "v_fail": ("ok", 0.0)},
+                            dict(cash=100.0, shares=20.0, cost=80.0, trigger=TRIGGER),
+                            broker=broker, venue=VENUE)
+    _released_promptly(h, h.run_all(sorted(VENUE), _barrier(VENUE)))
+    assert seen["order"] == ["sweep", "halt"] and books["v_fail"].halted
+
+
+def test_the_stop_sweep_keeps_running_at_the_close_of_a_pending_day(monkeypatch):
+    """The end-of-day pass sweeps as on any book and flattens nothing. The day's
+    row still carries the trigger; it is not evaluated or paged again."""
+    state = dict(cash=100.0, shares=20.0, cost=80.0, trigger=TRIGGER)
+    h, books, seen = _setup(monkeypatch, {"v_fail": ("ok", 0.0)}, state)
+    _eod(h)
     p = books["v_fail"]
-    assert not p.halted and p.drawdown_trigger["source"] == "intraday_cycle"
-    assert seen["admin"][0]["drawdown_halt"]["flattened"] is False
-    assert "stop_unprotected" in _critical(h)
-    h2, books2, _ = _setup(monkeypatch, {"v_fail": ("ok", 0.0)}, _state_of(p), broker=_Broker(),
-                           venue={"v_fail"})
-    h2.run_all(["v_fail"], _barrier({"v_fail"}))
-    assert books2["v_fail"].halted and books2["v_fail"].holdings == {}
+    assert seen["order"] == ["sweep"] and p.holdings == {} and not p.halted
+    assert p.drawdown_trigger == TRIGGER and seen["daily"] == [TRIGGER]
+    assert "drawdown_trigger" not in _critical(h)
 
 
-def test_a_book_halted_by_reconciliation_is_not_traded_and_is_paged(monkeypatch):
-    h, books, seen = _setup(monkeypatch, {"v_fail": ("ok", 0.0)},
-                            {**BEYOND, "trigger": TRIGGER, "halted": True})
-    h.run_all(["v_fail"], _barrier(set()))
-    assert seen["order"] == [] and books["v_fail"].drawdown_trigger == TRIGGER
-    assert _critical(h) == ["drawdown_flatten_blocked"]
+def test_a_position_gets_one_order_a_tick_from_the_sweep_or_the_flatten(monkeypatch):
+    """The sweep's refused sale may still be live at the venue, and the account
+    is shared: the flatten must not sell the same shares again in that tick."""
+    broker = _Venue(refuse={"KO"})
+    h, p, seen, _ = _tick(monkeypatch, dict(cash=100.0, shares=20.0, cost=80.0), broker)
+    assert seen["order"] == ["sweep", "halt"]
+    assert [s["ticker"] for s in broker.submissions] == ["KO"]
+    assert seen["admin"][0]["drawdown_halt"]["state"] == "HALT_PENDING" and p.drawdown_trigger
+
+
+def test_dust_the_venue_cannot_sell_does_not_hold_the_halt_open_or_page(monkeypatch):
+    broker = _Broker()
+    h, p, seen, _ = _tick(monkeypatch, {**BEYOND, "trigger": TRIGGER}, broker,
+                          extra={"PEP": (0.001, 60.0)})
+    assert p.halted and set(p.holdings) == {"PEP"} and p.drawdown_trigger is None
+    assert [s["ticker"] for s in broker.submissions] == ["KO"]
+    assert _critical(h) == ["portfolio_halt"]
+
+
+def test_a_flatten_due_on_a_reconciliation_halt_waits_for_a_person_then_runs_itself(monkeypatch):
+    """Section 2.2, through the real reconciliation handler: pending, then halted
+    by a divergence, blocked on the tick and at the close, and flattened at the
+    first tick after the halt is cleared, before the call."""
+    from src.execution import reconciliation as rec
+    h, p, seen, _ = _tick(monkeypatch, BEYOND, _Venue({"KO"}))
+    monkeypatch.setattr(rec, "save_portfolio", lambda q: None)
+    event = rec.GBookEvent(kind="cash", ticker="", expected_value=1.0, broker_value=2.0,
+                                delta=1.0, tolerance=0.01)
+    rec.handle_reconciliation_result(
+        types.SimpleNamespace(events=[event], orphan_positions={}, clean=False, cycle_id="c",
+                              books=["v_fail"]), [p], lambda *a, **k: None)
+    due = p.drawdown_trigger
+    assert p.halted and due["attempts"] == 1
+
+    broker = _Broker()
+    for run in ("tick", "close"):
+        h, books, seen = _setup(monkeypatch, {"v_fail": ("ok", 0.0)}, _state_of(p), broker=broker,
+                                venue={"v_fail"})
+        barrier = _barrier({"v_fail"})
+        _eod(h) if run == "close" else h.run_all(["v_fail"], barrier)
+        assert broker.submissions == [] and seen["order"] == [] and _not_called(h)
+        assert _critical(h) == ["drawdown_flatten_blocked"]
+        assert books["v_fail"].halted and books["v_fail"].drawdown_trigger == due
+        if run == "tick":
+            assert barrier.abstained() == frozenset({"v_fail"})
+
+    cleared = {**_state_of(p), "halted": False}                             # the person's one step
+    h, q, seen, _ = _tick(monkeypatch, cleared, broker)
+    assert [s["ticker"] for s in broker.submissions] == ["KO"] and _not_called(h)
+    assert q.halted and q.holdings == {} and q.drawdown_trigger is None
 
 
 # ------------------------------------------------------- the running peak

@@ -513,27 +513,44 @@ def _flatten_and_halt(model_key: str, portfolio: Any, trigger: dict[str, Any],
     """Flatten the book administratively, halt it and record the cycle
     (h_res_88_rulings_2026-12-15.md sections 2-3). No model is called.
 
-    `earlier` is what the same cycle's stop sweep already executed. A venue book
-    registers empty at the barrier before its sales, so the other books never
-    wait for them. If a sale does not close, the book is NOT marked halted: a
-    halted book is skipped before its stop sweep, so its open position would
-    have no stop. The trigger stays set, nothing else acts on the book, and the
-    next tick flattens what is left.
+    `earlier` is what the same cycle's stop sweep did. A venue book registers
+    empty at the barrier before its sales, so the other books never wait for
+    them. If a sale does not close, the book is HALT PENDING, not halted
+    (h_res_90_rulings_2026-12-15.md section 2.1): a halted book is skipped
+    before its stop sweep, so its open position would have no stop. What was
+    sold stays sold, the trigger stays set with its count of attempts, and the
+    next tick sweeps and flattens what is left.
+
+    One order per position per tick: a name the sweep already tried this tick
+    is left for the next one. Its first order may still be live at the venue
+    after a transport failure, and the account is shared, so a second sale
+    could sell another book's shares.
     """
     _abstain_from_barrier(barrier, model_key, routine=True)
+    attempt = int(trigger.get("attempts") or 0) + 1
+    trigger = {k: v for k, v in trigger.items() if k != "attempts"}
     send_alert("CRITICAL", f"Portfolio stop hit: {model_key}",
                f"Liquidating to cash and halting model. Triggered at {trigger['valuation']:.2f} "
-               f"against a peak of {trigger['peak']:.2f} ({trigger['source']}, {trigger['date']}).",
+               f"against a peak of {trigger['peak']:.2f} ({trigger['source']}, {trigger['date']}). "
+               f"Flatten attempt {attempt}.",
                {"model": model_key}, kind="portfolio_halt",
                dedup_key=f"portfolio_halt:{model_key}")
     # Routed through the executor so the halt reaches the venue. Calling
     # Portfolio.liquidate_all directly flattened the book without placing
     # a single order, which in a broker mode leaves every position open
     # behind a book showing all cash.
-    flatten = executor.liquidate_all(portfolio, prices, run_date=run_date.strftime("%Y-%m-%d"))
-    flat = all(is_stop_exempt_dust(portfolio, t, prices) for t in portfolio.holdings)
+    # Dust has no venue order that could close it, and trying raises a false
+    # STOP UNPROTECTED (ghost_position_ruling.md); a paper book just sells it.
+    tried = {r.ticker for r in earlier}
+    if executor.on_venue(model_key):
+        tried |= {t for t in portfolio.holdings if is_stop_exempt_dust(portfolio, t, prices)}
+    flatten = executor.liquidate_all(portfolio, prices, run_date=run_date.strftime("%Y-%m-%d"),
+                                     exclude=tried)
+    remaining = {t: h.shares for t, h in portfolio.holdings.items()
+                 if not is_stop_exempt_dust(portfolio, t, prices)}
+    flat = not remaining
     portfolio.halted = flat
-    portfolio.drawdown_trigger = None if flat else trigger
+    portfolio.drawdown_trigger = None if flat else {**trigger, "attempts": attempt}
     results = earlier + flatten
     _alarm_executions(model_key, results, executor.cycle_id)
     snapshot = portfolio.snapshot(prices)
@@ -549,9 +566,11 @@ def _flatten_and_halt(model_key: str, portfolio: Any, trigger: dict[str, Any],
             stop_evaluation=_stop_evaluation(pre, prices, results),
             overall_reasoning=ADMIN_HALT_SENTENCE,
             stop_dust_exempt=stop_dust_exempt,
-            extra={"drawdown_halt": {"trigger": trigger,
+            extra={"drawdown_halt": {"state": "HALTED" if flat else "HALT_PENDING",
+                                     "attempt": attempt, "trigger": trigger,
                                      "flatten_order_ids": [r.order_id for r in flatten],
-                                     "flattened": flat}})
+                                     "flattened": flat, "remaining": remaining},
+                   "abstained": barrier.abstained_flag(model_key) if barrier is not None else None})
     except Exception as e:  # noqa: BLE001 — the book must still be saved
         logger.exception("[%s] drawdown-halt row NOT written: %s", model_key, e)
         send_alert("CRITICAL", f"Drawdown-halt row not written: {model_key}",
@@ -570,8 +589,9 @@ def _flatten_and_halt(model_key: str, portfolio: Any, trigger: dict[str, Any],
         runs_today=portfolio.intraday.runs_today,
         api_success=True)               # no call was made, so none failed (as at EOD)
     logger.error("[%s] drawdown halt: %d forced result(s), %s", model_key, len(results),
-                 "HALTED" if flat else "NOT FLAT, flatten pending")
-    return {"model_key": model_key, "status": "HALTED", "trades_executed": n,
+                 "HALTED" if flat else f"HALT PENDING after attempt {attempt}")
+    return {"model_key": model_key, "status": "HALTED" if flat else "HALT_PENDING",
+            "trades_executed": n,
             "total_value": snapshot["total_value"],
             "cumulative_return": snapshot["cumulative_return"]}
 
@@ -654,11 +674,14 @@ def run_one_model(
         _abstain_from_barrier(barrier, model_key)
         if portfolio.drawdown_trigger:
             # Halted by something else (a G-BOOK divergence) with a flatten due.
-            # No order is placed from a book the venue disagrees with.
+            # No order is placed from a book the venue disagrees with, by anyone.
+            # The trigger stays due and executes at the first tick after the halt
+            # is cleared (h_res_90_rulings_2026-12-15.md section 2.2).
             send_alert("CRITICAL", f"Drawdown flatten blocked: {model_key}",
                        "The drawdown halt triggered, but the book was already halted by "
                        "reconciliation, so its positions were not flattened. They are open "
-                       "with no stop until a person clears the book.",
+                       "with no stop. Do not place the sales by hand: reconcile the book "
+                       "and clear its halt, and the next tick flattens it before the call.",
                        {"model": model_key}, kind="drawdown_flatten_blocked",
                        dedup_key=f"drawdown_flatten_blocked:{model_key}:{session_date_str}")
         return {"model_key": model_key, "status": "HALTED"}
@@ -667,13 +690,14 @@ def run_one_model(
     # the sweep or the flatten moved it (eod_stop_record_and_evaluation_ruling.md §1).
     pre_sweep = {t: (h.shares, h.avg_cost) for t, h in portfolio.holdings.items()}
 
-    # A drawdown trigger set at an earlier end-of-day pass, or a flatten that did
-    # not complete: flatten before anything else. Not re-evaluated, so an
-    # overnight recovery does not undo it (h_res_88_rulings_2026-12-15.md §2).
+    # HALT PENDING (h_res_90_rulings_2026-12-15.md section 2.1): a trigger set at
+    # an earlier end-of-day pass, or a flatten that did not complete. The stop
+    # sweep keeps running; every tick then flattens what is left, before any
+    # model call, until the book is flat and halted. Not re-evaluated, so a
+    # recovery does not undo it (h_res_88_rulings_2026-12-15.md section 2).
     flatten_due = portfolio.drawdown_trigger is not None
     if flatten_due and not is_eod:
-        return _flatten_and_halt(model_key, portfolio, portfolio.drawdown_trigger, [], pre_sweep,
-                                 prices, executor, settings, run_date, [], barrier, logger)
+        _abstain_from_barrier(barrier, model_key)    # before the sweep's own orders
 
     # Per-position stop-loss sweep BEFORE the model trades. Skipped on an EOD
     # pass whose valuation aborted: its one CRITICAL already names every
@@ -687,7 +711,7 @@ def run_one_model(
         logger.info("[%s] EOD stop sweep suspended (%s): no stop evaluated, no order",
                     model_key, eod_stops_suspended)
     forced_results, stop_dust_exempt = (
-        ([], []) if (valuation_aborted or sweep_suspended or flatten_due)
+        ([], []) if (valuation_aborted or sweep_suspended)
         else _position_stop_sweep(
             model_key, portfolio, prices, executor, session_date_str, logger))
 
@@ -699,9 +723,9 @@ def run_one_model(
     # not on a pass whose day's row already exists.
     if not is_eod or not (valuation_aborted or flatten_due
                           or eod_row_exists(model_key, session_date_str)):
-        trigger = _check_drawdown(model_key, portfolio, prices,
-                                  "end_of_day_pass" if is_eod else "intraday_cycle",
-                                  executor.cycle_id, session_date_str)
+        trigger = portfolio.drawdown_trigger or _check_drawdown(
+            model_key, portfolio, prices, "end_of_day_pass" if is_eod else "intraday_cycle",
+            executor.cycle_id, session_date_str)
         if trigger is not None and not is_eod:
             return _flatten_and_halt(model_key, portfolio, trigger, forced_results, pre_sweep,
                                      prices, executor, settings, run_date, stop_dust_exempt,

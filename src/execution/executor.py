@@ -23,7 +23,7 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Iterable
 
 from ..config_loader import live_cohort_keys, load_settings
 from ..data.price_validity import is_valid_price
@@ -1131,6 +1131,7 @@ class Executor:
         prices: dict[str, float],
         reason: str = "PORTFOLIO_STOP",
         run_date: str | None = None,
+        exclude: Iterable[str] = (),
     ) -> list[ExecutionResult]:
         """Flatten the whole book through the venue (portfolio-level stop).
 
@@ -1140,9 +1141,10 @@ class Executor:
         position would have stayed open at the venue behind a book showing all
         cash. Routing through `force_liquidate` gives the halt the same
         confirmed-fill discipline and the same unprotected-stop reporting.
+        `exclude` names holdings the caller must not order this tick.
         """
         return self.force_liquidate(
-            portfolio, list(portfolio.holdings.keys()), prices, reason, run_date)
+            portfolio, [t for t in portfolio.holdings if t not in exclude], prices, reason, run_date)
 
     # ----- internals -----
 

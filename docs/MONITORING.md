@@ -226,8 +226,13 @@ silently re-arm the intraday guard).
 The EOD pass also evaluates the **30% drawdown halt** (70% of the book's running
 peak). It places no order for it: a trigger is recorded on the day's
 `data/performance/{book}.jsonl` row (`drawdown_trigger`) and paged, and the next
-admitted tick flattens and halts the book before anything else acts on it,
-whatever the price did overnight.
+admitted tick flattens the book after its stop sweep and before any model call,
+whatever the price did overnight. Until the flatten completes the book is **halt
+pending**: not called, its stop sweep still running, the flatten retried every
+tick. Each attempt writes a `DRAWDOWN_HALT` row (`drawdown_halt.state`,
+`attempt`, `remaining`). If the book is already halted by reconciliation, nobody
+places the flatten: reconcile the book and clear `halted`, leave
+`drawdown_trigger` in the state file, and the next tick flattens it.
 
 > ⚠️ **TRIPWIRE — do not remove the intraday concurrency group.** The guard is a
 > read-check-then-write and is race-free *only* because
