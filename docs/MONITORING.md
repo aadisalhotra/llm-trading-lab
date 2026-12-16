@@ -230,7 +230,10 @@ admitted tick flattens the book after its stop sweep and before any model call,
 whatever the price did overnight. Until the flatten completes the book is **halt
 pending**: not called, its stop sweep still running, the flatten retried every
 tick. Each attempt writes a `DRAWDOWN_HALT` row (`drawdown_halt.state`,
-`attempt`, `remaining`). If the book is already halted by reconciliation, nobody
+`attempt`, `remaining`, `dust`). Dust is a holding below the venue's minimum
+sellable quantity for its symbol ($1 of notional at the mark): it is not
+ordered, the book counts as flat once everything else is sold, and the dust is
+listed on the row with its quantity and value and raises no alarm. If the book is already halted by reconciliation, nobody
 places the flatten: reconcile the book and clear `halted`, leave
 `drawdown_trigger` in the state file, and the next tick flattens it.
 
