@@ -41,15 +41,18 @@
   },
   "daily": {
     "date": "2026-12-16",
-    "sent_count": 3,
+    "sent_count": 6,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-16",
       "api_failure:cb_argon",
-      "macro_event:Systemic event"
+      "macro_event:Systemic event",
+      "completeness:cb_argon:2026-12-16",
+      "news:CMCSA:88cd294311",
+      "news:LLY:f953ef0d2f"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "identity_mismatch",
@@ -82,6 +85,30 @@
         },
         "disposition": "sent",
         "dispatch_id": "c584d48cf3a1"
+      },
+      {
+        "kind": "completeness",
+        "severity": "CRITICAL",
+        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
+        "timestamp": "2026-12-16T22:07:48.318084+00:00",
+        "disposition": "sent",
+        "dispatch_id": "ad00900b0416"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on CMCSA (held by 7)",
+        "timestamp": "2026-12-16T22:07:48.585598+00:00",
+        "disposition": "sent",
+        "dispatch_id": "3a168ae41568"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on LLY (held by 10)",
+        "timestamp": "2026-12-16T22:07:48.587159+00:00",
+        "disposition": "sent",
+        "dispatch_id": "c790eac5bb0b"
       }
     ]
   },
