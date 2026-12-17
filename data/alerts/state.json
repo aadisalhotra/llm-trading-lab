@@ -41,16 +41,18 @@
   },
   "daily": {
     "date": "2026-12-17",
-    "sent_count": 4,
+    "sent_count": 6,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-17",
       "api_failure:cb_argon",
       "macro_event:Systemic event",
-      "macro_event:Macro crisis"
+      "macro_event:Macro crisis",
+      "completeness:cb_argon:2026-12-17",
+      "news:DIS:0289a5fcef"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "identity_mismatch",
@@ -99,6 +101,22 @@
         },
         "disposition": "sent",
         "dispatch_id": "29bebed1e8ad"
+      },
+      {
+        "kind": "completeness",
+        "severity": "CRITICAL",
+        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
+        "timestamp": "2026-12-17T22:08:30.737283+00:00",
+        "disposition": "sent",
+        "dispatch_id": "4b7384c282e6"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on DIS (held by 6)",
+        "timestamp": "2026-12-17T22:08:31.158199+00:00",
+        "disposition": "sent",
+        "dispatch_id": "805bf79bb3f7"
       }
     ]
   },
