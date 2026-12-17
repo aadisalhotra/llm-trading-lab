@@ -40,75 +40,31 @@
     ]
   },
   "daily": {
-    "date": "2026-12-16",
-    "sent_count": 6,
+    "date": "2026-12-17",
+    "sent_count": 2,
     "dedup_keys": [
-      "identity_mismatch:cb_argon:2026-12-16",
-      "api_failure:cb_argon",
-      "macro_event:Systemic event",
-      "completeness:cb_argon:2026-12-16",
-      "news:CMCSA:88cd294311",
-      "news:LLY:f953ef0d2f"
+      "identity_mismatch:cb_argon:2026-12-17",
+      "api_failure:cb_argon"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
         "kind": "identity_mismatch",
         "severity": "WARN",
         "title": "Candidate identity event: cb_argon",
-        "timestamp": "2026-12-16T14:33:55.822242+00:00",
+        "timestamp": "2026-12-17T14:33:42.872285+00:00",
         "disposition": "sent",
-        "dispatch_id": "4f36272df20a"
+        "dispatch_id": "29c7e503db0c"
       },
       {
         "kind": "api_failure",
         "severity": "WARN",
         "title": "Model cb_argon failed",
-        "timestamp": "2026-12-16T14:33:55.940365+00:00",
+        "timestamp": "2026-12-17T14:33:42.998743+00:00",
         "disposition": "sent",
-        "dispatch_id": "5d4e8177318f"
-      },
-      {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-16T17:33:38.590654+00:00",
-        "trigger": {
-          "headline": "Canadian oil and gas M&A surges in 2026, boosted by high crude prices, policy shifts - Reuters",
-          "source": "Reuters",
-          "headline_time": "2026-12-16T17:00:17+00:00",
-          "category": "Systemic event",
-          "matched_term": "oil and gas M&A surges",
-          "score": -0.8225
-        },
-        "disposition": "sent",
-        "dispatch_id": "c584d48cf3a1"
-      },
-      {
-        "kind": "completeness",
-        "severity": "CRITICAL",
-        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
-        "timestamp": "2026-12-16T22:07:48.318084+00:00",
-        "disposition": "sent",
-        "dispatch_id": "ad00900b0416"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on CMCSA (held by 7)",
-        "timestamp": "2026-12-16T22:07:48.585598+00:00",
-        "disposition": "sent",
-        "dispatch_id": "3a168ae41568"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on LLY (held by 10)",
-        "timestamp": "2026-12-16T22:07:48.587159+00:00",
-        "disposition": "sent",
-        "dispatch_id": "c790eac5bb0b"
+        "dispatch_id": "98ba2af33cd9"
       }
     ]
   },
