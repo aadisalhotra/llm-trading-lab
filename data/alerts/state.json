@@ -41,15 +41,22 @@
   },
   "daily": {
     "date": "2026-12-18",
-    "sent_count": 3,
+    "sent_count": 10,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-18",
       "api_failure:cb_argon",
-      "macro_event:Severe economic data"
+      "macro_event:Severe economic data",
+      "missed_cycle:2026-12-18",
+      "completeness:cb_argon:2026-12-18",
+      "ath:gpt",
+      "ath:gemini",
+      "ath:grok",
+      "ath:cb_sonnet",
+      "ath:cb_argon"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "identity_mismatch",
@@ -82,6 +89,62 @@
         },
         "disposition": "sent",
         "dispatch_id": "5fc1088a6c0d"
+      },
+      {
+        "kind": "missed_cycle",
+        "severity": "CRITICAL",
+        "title": "Slot 15:30 produced no cycle",
+        "timestamp": "2026-12-18T23:27:13.590754+00:00",
+        "disposition": "sent",
+        "dispatch_id": "c2a4a81d7d7d"
+      },
+      {
+        "kind": "completeness",
+        "severity": "CRITICAL",
+        "title": "Gemini 4 Argon completeness 0% today (12/12 cycles failed)",
+        "timestamp": "2026-12-18T23:27:13.823789+00:00",
+        "disposition": "sent",
+        "dispatch_id": "50abd5c5a498"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "GPT-5.4 hit a new all-time high",
+        "timestamp": "2026-12-18T23:27:14.115237+00:00",
+        "disposition": "sent",
+        "dispatch_id": "d7a2cd57f66f"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "Gemini 3.1 Pro hit a new all-time high",
+        "timestamp": "2026-12-18T23:27:14.116640+00:00",
+        "disposition": "sent",
+        "dispatch_id": "96eeba248fba"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "Grok 4.20 (Reasoning) hit a new all-time high",
+        "timestamp": "2026-12-18T23:27:14.117881+00:00",
+        "disposition": "sent",
+        "dispatch_id": "104230dcf962"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "Claude Sonnet 5.5 hit a new all-time high",
+        "timestamp": "2026-12-18T23:27:14.119290+00:00",
+        "disposition": "sent",
+        "dispatch_id": "68e33df1fd13"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "Gemini 4 Argon hit a new all-time high",
+        "timestamp": "2026-12-18T23:27:14.123406+00:00",
+        "disposition": "sent",
+        "dispatch_id": "047847b440dc"
       }
     ]
   },
