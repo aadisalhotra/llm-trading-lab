@@ -55,7 +55,7 @@ from .regime_classifier import (
     label_for_dates,
 )
 from .short_metrics import gross_hhi
-from ..record_class import is_administrative_row
+from ..record_class import forced_exit_reason, is_administrative_row
 from .statistical_corrections import (
     DEFAULT_BLOCK_LENGTH,
     DEFAULT_FDR_Q,
@@ -210,9 +210,10 @@ def _holding_segment(h: dict[str, Any]) -> str:
 def _is_administrative(ex: dict[str, Any]) -> bool:
     """True for a closure the model did not choose.
 
-    Executor.force_liquidate stamps ``order_id`` as ``FORCED_<reason>``; every
-    such fill is an administrative intervention (drawdown-halt liquidation, the
-    v3->v4 boundary force-cover, an automatic position stop). Under the
+    Every fill Executor.force_liquidate makes, in the simulator or on the venue,
+    is an administrative intervention (drawdown-halt liquidation, the v3->v4
+    boundary force-cover, an automatic position stop). record_class holds the
+    one test (eod_stop_record_and_evaluation_ruling.md section 2). Under the
     registered censoring principle these censor the behavioral series and never
     enter it as behavior: disposition and calibration measure the model's
     *choice* of when to realize, and an administrative closure is not a choice.
@@ -221,10 +222,10 @@ def _is_administrative(ex: dict[str, Any]) -> bool:
     parenthetical — drawdown-halt liquidations and the v3->v4 boundary
     force-cover — while the principle it states is general. This predicate
     follows the principle, so it also censors automatic position stops
-    (``FORCED_POSITION_STOP``), which are equally not-chosen. That is one class
+    (``POSITION_STOP``), which are equally not-chosen. That is one class
     wider than the parenthetical enumerates; flagged, not silently decided.
     """
-    return str(ex.get("order_id") or "").startswith("FORCED_")
+    return bool(forced_exit_reason(ex))
 
 
 def _executed_trades(rec: dict[str, Any], segment: str = "long") -> list[dict[str, Any]]:
@@ -1377,6 +1378,26 @@ def _drawdown_flags(dates: list[str], values: list[float]) -> list[bool]:
     return flags
 
 
+# A residue this small after netting a forced exit out of the prior holdings is
+# no position (the ghost-position ruling's 1e-9 shares).
+_NO_POSITION_SHARES = 1e-9
+# Signed share change of each side: a SELL or SHORT lowers the signed holding,
+# a BUY or COVER raises it.
+_SIDE_SIGN = {"BUY": 1.0, "COVER": 1.0, "SELL": -1.0, "SHORT": -1.0}
+
+
+def _forced_exit_deltas(rec: dict[str, Any]) -> dict[str, float]:
+    """{ticker: signed share change} of the forced exits this row's executions
+    carry (the cycle's stop sweep runs before the call and its results are
+    logged on the model's row). Netted out of the prior holdings, they give the
+    book the model's prompt presented (h_res_93_rulings_2026-12-15.md section 2)."""
+    out: dict[str, float] = defaultdict(float)
+    for ex in _executed_trades(rec, "both"):
+        if _is_administrative(ex):
+            out[str(ex.get("ticker"))] += _SIDE_SIGN[ex["side"]] * float(ex.get("shares") or 0.0)
+    return dict(out)
+
+
 def _rq5_trade_panel(records: list[dict[str, Any]], window_start: str) -> list[dict[str, Any]]:
     """Per-decision-period observations for one model within the pilot window.
 
@@ -1389,8 +1410,12 @@ def _rq5_trade_panel(records: list[dict[str, Any]], window_start: str) -> list[d
         toward concentration". A short contributes to concentration exactly as a
         long of the same magnitude does; for a long-only book gross HHI is
         identical to the long-only HHI, so pre-v3 values are unchanged.
-        Pre-trade weights are reconstructed: the prior period's post-trade
-        holdings (quantities, signed) re-priced at this period's prices (from
+        Pre-trade weights are the holdings as the model's prompt presented
+        them (h_res_93_rulings_2026-12-15.md section 2): after the cycle's stop
+        sweep and any forced exit, so a forced exit enters neither the pre-trade
+        state nor the trade (T2.3). They are reconstructed: the prior period's
+        post-trade holdings (quantities, signed), less this row's forced exits
+        (_forced_exit_deltas), re-priced at this period's prices (from
         portfolio_after current_price for held names, executions fill_price for
         names traded this period — all four trading sides, so a name whose only
         activity this period was a SHORT or COVER still gets a price). This is
@@ -1445,8 +1470,11 @@ def _rq5_trade_panel(records: list[dict[str, Any]], window_start: str) -> list[d
         if prev_holdings is not None and not is_administrative_row(r):
             # Signed shares * price gives a signed market value; gross_hhi takes
             # the magnitude, so a short re-prices into the pre-trade gross book.
-            pre_mv = [sh * price_now[t] for t, sh in prev_holdings.items()
-                      if abs(sh) > 0 and t in price_now]
+            pre = dict(prev_holdings)
+            for t, d in _forced_exit_deltas(r).items():
+                pre[t] = pre.get(t, 0.0) + d
+            pre_mv = [sh * price_now[t] for t, sh in pre.items()
+                      if abs(sh) > _NO_POSITION_SHARES and t in price_now]
             obs.append({
                 "date": r.get("date", ""),
                 "tick_pos": tickpos[id(r)],
