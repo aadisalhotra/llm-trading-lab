@@ -41,10 +41,11 @@
   },
   "daily": {
     "date": "2026-12-18",
-    "sent_count": 2,
+    "sent_count": 3,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-18",
-      "api_failure:cb_argon"
+      "api_failure:cb_argon",
+      "macro_event:Severe economic data"
     ],
     "overflow": [],
     "continuing": [],
@@ -65,6 +66,22 @@
         "timestamp": "2026-12-18T14:33:46.579763+00:00",
         "disposition": "sent",
         "dispatch_id": "2a132c1ea56a"
+      },
+      {
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-18T19:03:32.490033+00:00",
+        "trigger": {
+          "headline": "Bank stocks appear to be pricing in a recession, setting up a potentially lucrative trade",
+          "source": "CNBC",
+          "headline_time": "2026-12-18T18:15:23+00:00",
+          "category": "Severe economic data",
+          "matched_term": "recession",
+          "score": -0.7003
+        },
+        "disposition": "sent",
+        "dispatch_id": "5fc1088a6c0d"
       }
     ]
   },
