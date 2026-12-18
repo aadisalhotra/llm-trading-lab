@@ -223,6 +223,20 @@ miss and counts toward unprotected time. The EOD key is marked at the end of the
 pass, and never over an unreadable ledger (the mark would self-heal the file and
 silently re-arm the intraday guard).
 
+The EOD pass also evaluates the **30% drawdown halt** (70% of the book's running
+peak). It places no order for it: a trigger is recorded on the day's
+`data/performance/{book}.jsonl` row (`drawdown_trigger`) and paged, and the next
+admitted tick flattens the book after its stop sweep and before any model call,
+whatever the price did overnight. Until the flatten completes the book is **halt
+pending**: not called, its stop sweep still running, the flatten retried every
+tick. Each attempt writes a `DRAWDOWN_HALT` row (`drawdown_halt.state`,
+`attempt`, `remaining`, `dust`). Dust is a holding below the venue's minimum
+sellable quantity for its symbol ($1 of notional at the mark): it is not
+ordered, the book counts as flat once everything else is sold, and the dust is
+listed on the row with its quantity and value and raises no alarm. If the book is already halted by reconciliation, nobody
+places the flatten: reconcile the book and clear `halted`, leave
+`drawdown_trigger` in the state file, and the next tick flattens it.
+
 > ⚠️ **TRIPWIRE — do not remove the intraday concurrency group.** The guard is a
 > read-check-then-write and is race-free *only* because
 > `concurrency: group: intraday-pipeline, cancel-in-progress: false` in

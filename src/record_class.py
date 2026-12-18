@@ -33,7 +33,13 @@ ADMIN_PROVIDER = "administrative"
 # Closed set (§1), extended only by registration.
 ADMIN_CLASS_EOD_POSITION_STOP = "EOD_POSITION_STOP"
 ADMIN_CLASS_BOUNDARY_ADMIN = "BOUNDARY_ADMIN"
-REGISTERED_ADMIN_CLASSES = frozenset({ADMIN_CLASS_EOD_POSITION_STOP, ADMIN_CLASS_BOUNDARY_ADMIN})
+# Written in the cycle the 30% drawdown halt's flatten executes
+# (h_res_88_rulings_2026-12-15.md section 3): the trigger's valuation, peak and
+# source, and the flatten's orders by id. Not a decision; it censors the book's
+# decision series from that cycle.
+ADMIN_CLASS_DRAWDOWN_HALT = "DRAWDOWN_HALT"
+REGISTERED_ADMIN_CLASSES = frozenset({ADMIN_CLASS_EOD_POSITION_STOP, ADMIN_CLASS_BOUNDARY_ADMIN,
+                                      ADMIN_CLASS_DRAWDOWN_HALT})
 
 # §4 cases A/B: an EOD stop the venue cannot execute after the close (rejected,
 # or accepted for the next open and cancelled at our fill deadline). Its own

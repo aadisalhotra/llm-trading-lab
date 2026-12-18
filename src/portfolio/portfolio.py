@@ -15,9 +15,10 @@ from typing import Any
 
 import pandas as pd
 
-from ..config_loader import STATE_DIR, book_inception_capital, effective_mode, load_settings
+from ..config_loader import (INTRADAY_DIR, STATE_DIR, book_inception_capital, effective_mode,
+                             load_settings)
 from .settlement import SettlementLedger
-from ..price_checks import is_valid_price
+from ..price_checks import is_finite_number, is_valid_price
 
 logger = logging.getLogger("llmlab.portfolio")
 
@@ -107,12 +108,31 @@ class Portfolio:
     # Cleared by save_portfolio once cash is back at or above zero.
     fill_overrun_usd: float = 0.0
 
+    # The drawdown halt's state (h_res_88_rulings_2026-12-15.md sections 1-2).
+    # peak_value: the running peak of total value over every valuation the halt
+    # check uses; read it through running_peak(), which never falls below
+    # inception. drawdown_trigger: set when the halt has triggered and its
+    # flatten has not completed; until then nothing else acts on the book.
+    peak_value: float = 0.0
+    drawdown_trigger: dict[str, Any] | None = None
+
     # Per-cycle valuation marks for HELD tickers that have no valid price this
     # cycle: {ticker: (mark, source)}, set by the pipeline from the ingestion
     # guard (src/data/price_validity.py) and never persisted. Each one is a
     # classified MISSING_PRICE event with its mark named; see mark().
     fallback_marks: dict[str, tuple[float, str]] = field(default_factory=dict, repr=False,
                                                           compare=False)
+
+    def running_peak(self) -> float:
+        return max(float(self.peak_value or 0.0), float(self.inception_value))
+
+    def note_valuation(self, prices: dict[str, float]) -> None:
+        """Raise the running peak to this valuation. Only a valuation with every
+        held name validly priced counts: a stand-in mark never sets a peak."""
+        if all(is_valid_price(prices.get(t)) for t in self.holdings):
+            value = self.total_value(prices)
+            if is_finite_number(value):
+                self.peak_value = max(self.running_peak(), value)
 
     def mark(self, ticker: str, prices: dict[str, float]) -> float:
         """The price this book values `ticker` at this cycle.
@@ -562,7 +582,41 @@ def load_portfolio(model_key: str) -> Portfolio:
         settlement=SettlementLedger.from_list(data.get("unsettled_cash")),
         inception_epoch=data.get("inception_epoch") or "paper",
         fill_overrun_usd=float(data.get("fill_overrun_usd", 0.0)),
+        peak_value=(float(data["peak_value"]) if data.get("peak_value") is not None
+                    else peak_from_record(model_key, data.get("inception_date", ""),
+                                          float(data.get("inception_value", data["cash"])))),
+        drawdown_trigger=data.get("drawdown_trigger"),
     )
+
+
+def peak_from_record(model_key: str, inception_date: str, inception_value: float) -> float:
+    """The running peak of a book whose state file predates the field, from its
+    committed intraday rows (one per cycle and per end-of-day pass). Used once:
+    the next save stores the peak. A row belongs to the book's epoch if it is
+    dated on or after inception and its own return implies this inception value,
+    so an earlier epoch's $100,000 rows can never set a $2,000 book's peak."""
+    peak, used = float(inception_value), 0
+    if not inception_date or inception_value <= 0 or not INTRADAY_DIR.exists():
+        return peak
+    prefix = f"{model_key}_"
+    for path in sorted(INTRADAY_DIR.glob(f"{prefix}????-??-??.jsonl")):
+        if path.stem[len(prefix):] < inception_date:
+            continue
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                value, ret = float(row["total_value"]), float(row["cumulative_return"])
+            except (ValueError, KeyError, TypeError) as e:
+                logger.error("[%s] %s line %d unusable for the running peak: %s",
+                             model_key, path.name, n, e)
+                continue
+            if (is_finite_number(value) and is_finite_number(ret) and ret > -1.0
+                    and abs(value / (1.0 + ret) / inception_value - 1.0) < 1e-6):
+                peak, used = max(peak, value), used + 1
+    logger.info("[%s] running peak %.2f from %d committed row(s)", model_key, peak, used)
+    return peak
 
 
 def save_portfolio(p: Portfolio) -> None:
@@ -591,7 +645,10 @@ def save_portfolio(p: Portfolio) -> None:
         # Stamped so a book cannot silently survive a phase boundary; see
         # InceptionEpochError.
         "inception_epoch": p.inception_epoch or effective_mode(p.model_key),
+        "peak_value": p.running_peak(),
     }
+    if p.drawdown_trigger:
+        out["drawdown_trigger"] = p.drawdown_trigger
     # Present only while a book carries one, so an ordinary state file is unchanged.
     if p.fill_overrun_usd:
         out["fill_overrun_usd"] = p.fill_overrun_usd

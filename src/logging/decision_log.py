@@ -371,6 +371,7 @@ def log_daily_snapshot(
     benchmark_value: float | None,
     api_success: bool = True,
     price_source: str = PRICE_SOURCE_VENDOR,
+    drawdown_trigger: dict[str, Any] | None = None,
 ) -> None:
     """Append EOD portfolio value to /data/performance/{model}.jsonl.
 
@@ -460,6 +461,10 @@ def log_daily_snapshot(
         "num_shorts": snapshot.get("num_shorts", 0),
         "price_source": price_source,
     }
+    # Present only while the book's drawdown halt has triggered and its flatten
+    # is due at the next tick (h_res_88_rulings_2026-12-15.md section 2).
+    if drawdown_trigger:
+        record["drawdown_trigger"] = drawdown_trigger
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
 
@@ -582,6 +587,10 @@ def serialize_execution(e: Any, agreement_counts: dict[str, int] | None = None) 
 ADMIN_EOD_SENTENCE = (
     "Administrative row (EOD_POSITION_STOP): the end-of-day pass's position-stop sweep "
     "produced the forced results below. No model was called.")
+ADMIN_HALT_SENTENCE = (
+    "Administrative row (DRAWDOWN_HALT): the book was at or below 70% of its running peak. "
+    "The forced results below are its flatten; drawdown_halt.state says whether it is "
+    "complete. No model was called.")
 
 
 def log_administrative_row(
