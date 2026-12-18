@@ -482,3 +482,23 @@ The registered text above is **not edited**. This note supersedes the clauses li
 **What is not superseded.** The own-tier flagship definition and the functional test of general availability; the exclusion of DeepSeek from the live cohort; the per-model gates; the mid-window branch (truncate, never migrate); T2.3, T2.4 and T2.5; every RQ entry. **Reasoning and budgets** for the refreshed cohort are in `docs/registrations/cohort_refresh_ruling.md` §5 and Tier 1, T1.4.
 
 Source for the session counts: NYSE calendar via `pandas_market_calendars`, checked 2026-11-21.
+
+## Amendment 2026-12-16 — freeze splice, Part 1
+
+The registered text above is **not edited**. This note adds to it, pre-deposit.
+
+| # | Where | Addition |
+|---|---|---|
+| 1 | T2.3, instance (1) | The drawdown-halt flatten writes a row of the registered administrative class `DRAWDOWN_HALT`, in the cycle the flatten executes: the trigger's valuation, peak and source (an intraday cycle or the end-of-day pass), the flatten's orders by order id, and any quantity below the venue's minimum left in the book. It is not a decision. The book's decision series is censored from the trigger's cycle, and a book whose flatten is pending is not called. The halt's rule is stated in `docs/PRE_REGISTRATION.md` §1, "Portfolio and risk rules". |
+| 2 | T2.3 | A forced exit is identified by the executor's stamp: a decision id of the `…-stop-…` form and the stamped reason. A model's own sale counts as behavioural whatever its reasoning text says. |
+| 3 | RQ5, under T2.3 | RQ5's pre-trade weights are the holdings as the model's prompt presented them, after any stop or forced exit in that period, at that period's prices; a forced exit enters neither the pre-trade weights nor the trade. |
+| 4 | RQ1 | Interpretation limit, shared inputs: every arm receives the same market data and the same fetched news in each cycle; the news feed covers 59 of the 79 names on most cycles, and names without fetched news are shown with a neutral sentiment score (`docs/PRE_REGISTRATION.md` §1, "News coverage"). Cross-model agreement can therefore reflect shared attention to the same inputs, including how news and its absence are presented, rather than shared reasoning. RQ1 does not separate the two; that separation is exploratory. The estimand, its test and its place in the family are unchanged. |
+
+## Amendment 2026-12-17 — freeze splice, Part 2
+
+The registered text above is **not edited**. This note adds to it, pre-deposit.
+
+| # | Where | Addition |
+|---|---|---|
+| 1 | T2.6, validation and fallback | The December 2026 validation is recorded in the configuration verification record (`docs/PRE_REGISTRATION.md` §3.12): for every confirmatory arm except Gemini 4 Argon, completeness 117 of 117, identity on 234 of 234 calls and no budget stop, through the 15:30 ET tick of 2026-12-17. |
+| 2 | T2.6, the Google arm | Google routed `gemini-4-argon` to `gemini-4-carbon` from 2026-12-15, and the arm fails its identity gate. `gemini-4-carbon` is outside the refresh rule. Under the registered fallback rule the gate outcomes decide whether the Google arm enters Phase B on `gemini-3.1-pro-preview` or is excluded; the outcome and the final cohort are recorded in the ledger and the amendment log before the first confirmatory tick (`docs/PRE_REGISTRATION.md` §3.10). |
