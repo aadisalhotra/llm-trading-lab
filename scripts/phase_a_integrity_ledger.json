@@ -346,6 +346,118 @@
       "analysis_rule": "Timeout, failure and latency series are split at this boundary and not pooled across it. Before it a stalled call ran to about 600 s for three providers and was clipped at 120 s for two; after it every arm is clipped at 300 s.",
       "until": "Not closed by this entry. src/adapters/base.py on main still reads 300. The refreshed arms' cap at the decision deadline D is a separate regime.",
       "cross_ref": "data/annotations/client_timeouts_retro_2026-11-19.jsonl (DeepSeek 2026-04-22 at 120 s; Grok 2026-11-05 at 300 s); data/annotations/xai_client_timeouts_retro_2026-11-15.jsonl (four xAI calls at 120 s)."
+    },
+
+    "slot_identity_guard_2026_12_02": {
+      "date": "2026-12-02",
+      "first_governed_run": "The 10:30 ET slot of 2026-12-03 (tick commit 71818a82b, 2026-12-03T15:43:04Z). It started 784.259 s into its slot, so the guard recorded it as late_start in data/state/missed_slots.jsonl (slot_id 2026-12-03T10:30) and it decided nothing. data/cycle_completeness/2026-12.jsonl also classes the slot MISSED_CYCLE, with the 09:30 and 10:00 slots of that day.",
+      "first_effective_cycle": "20261203T160313Z, slot_id 2026-12-03T11:00: the first decision cycle that carries a slot_id.",
+      "type": "regime_boundary",
+      "series": "the assignment of decision rows to scheduled slots, and tick admission by slot",
+      "authority": {
+        "ruling": {
+          "path": "docs/ops/research_rulings/slot_identity_guard_ruling_2026-11-21.md",
+          "sha256": "336c0da5b2ee723f7380a311f90a403ca32e9422e60fa4f16bc61cdca67c1bf0"
+        },
+        "hub": "H-OPS-149 (this entry), H-OPS-155 (the 10:30 slot's second record)."
+      },
+      "commit": "80492ecd2 (review/slot-identity-guard-2026-11-24), landed on main in 7e4195d804ad9c24a290c49ad097d7cdcf4f05bd (2026-12-02T19:21:42-05:00)",
+      "change": "The spacing guard is keyed on the scheduled slot, and every decision row carries the slot_id of the slot it belongs to.",
+      "before_it": "Every decision row before cycle 20261203T160313Z carries no slot identifier (12,757 rows in data/trades/), so earlier rows are assigned to slots from their timestamps. No row from that cycle on lacks one.",
+      "cross_ref": "operational_events.2026-12[missed_slots_2026_12_03]: why the three slots were missed."
+    },
+
+    "drawdown_halt_every_cycle_2026_12_18": {
+      "date": "2026-12-18",
+      "first_governed_pass": "The end-of-day pass of 2026-12-18: run 50409894741, rows stamped 18:26:20 ET, commit eb6e3edbce6383955854555d680047c80fac4142. One earlier run started on the fixed code (50400670071, 22:21:19Z); the market was closed and it loaded no book. No intraday tick had run under the fix when this entry was written.",
+      "type": "regime_boundary",
+      "series": "the 30% portfolio drawdown halt, every book",
+      "authority": {
+        "rulings": [
+          "docs/ops/research_rulings/drawdown_halt_defect_ruling_2026-12-15.md (sha256 64fdd7ec38d6d7fe412d47b579beb87c63b88ac139c6084f835b4a2923831b0e) section 1",
+          "docs/ops/research_rulings/h_res_88_rulings_2026-12-15.md (sha256 0c102d0b9c335427383e24d30f062f2df67c8ee55055dbe053532a8098be566b) sections 1 to 4",
+          "docs/ops/research_rulings/h_res_90_rulings_2026-12-15.md (sha256 7bb5ef2c63187218e98d98704589dd9a95b48a863f7ad1e2ce5638222bfae00f) section 2",
+          "docs/ops/research_rulings/h_res_93_rulings_2026-12-15.md (sha256 ab05c37823a72a713718b58411351e8b61707e14b2a241e6e5e56429d90c0b89) section 3"
+        ],
+        "hub": "H-OPS-138, H-OPS-140, H-OPS-142, H-OPS-144 (the build), H-OPS-155, H-OPS-161 (sign-off), H-OPS-165 (the first governed pass)."
+      },
+      "commit": "32c3bb9bd, cc53d5f19, 761a662a9 and a489cf200 (review/drawdown-halt-2026-12-15), landed on main in 97ca84bd326b675669500cdf40b5be3a266b4f74 (2026-12-18, after the close)",
+      "defect": "run_one_model returned on any failed call before it reached the drawdown check, and the end-of-day pass never made the check. This held from the initial commit, c2d08fcd2 (2026-04-08), for every arm and every failure class.",
+      "statement": "Before the fix, the registered 30% drawdown halt did not operate on cycles in which the model's call failed, nor at the end-of-day pass. It operated only on cycles with a successful call. Position stops were unaffected, because their sweep runs before the call.",
+      "base": "Before the fix, the code measured the halt from the epoch's inception value, not from the running peak the prompts state.",
+      "never_triggered": {
+        "finding": "The halt never triggered under either definition, in any phase. The lowest valuation was -5.3% from inception (claude, 2026-12-03 11:02 ET) and -8.9% from a running peak (gpt, 2026-10-01 11:02 ET). On rows whose call failed, the lowest was -3.3% from inception (gemini, 2026-04-10) and -7.2% from a running peak (grok, 2026-10-09). So no book was at or below its line on a failed cycle, and none traded while it should have been halted.",
+        "method": "Read-only, from main at eb6e3edbc: every row of data/trades/ (14,429 decision rows, 524 of them failed calls) and of data/intraday/ from launch through the 15:00 ET tick of 2026-12-18, each valued against its epoch's inception value and against the running peak of its book within the epoch."
+      },
+      "rule_as_fixed": "The line is 70% of the book's running peak of total value, cash included, starting at the epoch's inception value; at or below it the halt triggers. It is checked once per cycle, after the position-stop sweep and before the model call, and at the end-of-day pass. A trigger at the end-of-day pass is recorded and alerted, and the book is flattened at the next tick before the call. While a flatten is pending the model is not called. The 30% threshold is unchanged.",
+      "consequence": "There is one evaluation point per cycle. A crossing caused by a cycle's own fills, which the removed post-execution check would have caught in the same cycle, is caught at the next cycle's check or at the end-of-day pass.",
+      "also_fixed": "Checks a failed call used to skip: the STOP UNPROTECTED, unclassified-skip and fill-overrun alarms, and forced exits in the daily trade count. None had affected the record.",
+      "dust": {
+        "value_usd_notional": 1.0,
+        "rule": "Dust is a quantity below the venue's minimum sellable quantity for the symbol. The venue states its minimum as $1 of notional, so at mark m the minimum sellable quantity is 1/m shares. A book is flattened when every position is sold or is dust. Dust raises no alarm and is listed on the DRAWDOWN_HALT row.",
+        "source": "The venue's rejection, 'cost basis must be >= minimal amount of order 1', registered in docs/registrations/below_venue_minimum.md (sha256 164f6dd77e61867f79e780b0de175d6e0fa855a2100eabb3db09eeb3b13fe706); MIN_ORDER_NOTIONAL in src/execution/broker.py."
+      },
+      "first_pass_result": {
+        "outcome": "All 11 books evaluated; none triggered and none is halted. A clear verdict writes no record of its own. The evidence is the peak_value now stored in each state file, the absence of any drawdown_trigger, and the values below.",
+        "peaks": "The pass set no peak: every end-of-day value was below the stored peak.",
+        "books_usd": {
+          "cb_argon": {
+            "stored_peak": 2052.84,
+            "eod_value": 2044.43,
+            "line_70pct": 1436.99
+          },
+          "cb_astra": {
+            "stored_peak": 2007.18,
+            "eod_value": 1990.24,
+            "line_70pct": 1405.03
+          },
+          "cb_grok": {
+            "stored_peak": 2019.15,
+            "eod_value": 2005.46,
+            "line_70pct": 1413.41
+          },
+          "cb_opus": {
+            "stored_peak": 2016.91,
+            "eod_value": 2012.69,
+            "line_70pct": 1411.84
+          },
+          "cb_sonnet": {
+            "stored_peak": 2003.9,
+            "eod_value": 2000.73,
+            "line_70pct": 1402.73
+          },
+          "claude": {
+            "stored_peak": 2021.28,
+            "eod_value": 2005.26,
+            "line_70pct": 1414.9
+          },
+          "claude_opus": {
+            "stored_peak": 2022.94,
+            "eod_value": 2015.06,
+            "line_70pct": 1416.06
+          },
+          "deepseek": {
+            "stored_peak": 128522.26,
+            "eod_value": 125050.45,
+            "line_70pct": 89965.58
+          },
+          "gemini": {
+            "stored_peak": 2027.41,
+            "eod_value": 2025.34,
+            "line_70pct": 1419.19
+          },
+          "gpt": {
+            "stored_peak": 2037.69,
+            "eod_value": 2028.71,
+            "line_70pct": 1426.38
+          },
+          "grok": {
+            "stored_peak": 2020.1,
+            "eod_value": 2014.62,
+            "line_70pct": 1414.07
+          }
+        }
+      }
     }
   },
 
@@ -5046,6 +5158,152 @@
         },
         "monitoring_from_here": "Daily on every session day from 2026-12-16, for every cohort identifier, by hand after the close until an automated version lands (ruling section 6). The sweep of 2026-12-15 (22:55:26Z to 22:56:57Z, 26 pages) is its first entry. It found no model deprecation or retirement notice for the other ten identifiers.",
         "consequence": "Recorded here as a fact, not as a gate outcome. Both the target's and the snapshot's gate outcomes are ledgered at the Go/No-Go (ruling section 2 item 3)."
+      },
+      {
+        "id": "forced_exit_filter_2026_12_18",
+        "date": "2026-12-18",
+        "type": "analysis_correction",
+        "scope": "the test that separates administrative forced exits from a model's own sales, in RQ2, RQ3, the intended-vs-expressed descriptor, the daily and monthly reports and the monthly layer; and RQ5's pre-trade weights",
+        "authority": "docs/registrations/eod_stop_record_and_evaluation_ruling.md (sha256 a1c086cc51829e9c5613d4474a7b8f469d9e09936f2c8b1b6ede793beef66043) section 2; docs/ops/research_rulings/h_res_90_rulings_2026-12-15.md (sha256 7bb5ef2c63187218e98d98704589dd9a95b48a863f7ad1e2ce5638222bfae00f) section 3; docs/ops/research_rulings/h_res_93_rulings_2026-12-15.md (sha256 ab05c37823a72a713718b58411351e8b61707e14b2a241e6e5e56429d90c0b89) sections 1 and 2. Hub H-OPS-141, H-OPS-142, H-OPS-144, H-OPS-155, H-OPS-161.",
+        "commit": "eec70c5ee and d2423f9bd (review/forced-exit-filter-2026-12-15), landed on main in 3023286093631e57d332acf5ab2dfa21cec477ff (2026-12-18, after the close)",
+        "ruled_and_not_built": "Items 1 and 2 of the 2026-11-17 ruling's section 2 were not built until eec70c5ee (2026-12-15).",
+        "defect": "The filter recognised only the simulator's FORCED_ order id. On the venue a stop and an ordinary sale carry order ids of the same form, so a stop or halt flatten executed there would have counted as the model's own sale.",
+        "test_now": "Only the executor's marks decide: the stamped administrative_reason, the simulator's FORCED_ order id, or a decision id of the form {book}-{cycle}-stop-{ticker}. A model's own sale is behavioural whatever its reasoning says.",
+        "effect": "The defect had no effect on any figure. From 2026-11-06 through 2026-12-18 no forced exit executed on the venue: all 232 executed venue sales were model decisions, and the one forced result is Grok's unexecuted dust stop of 2026-11-12. RQ2 and RQ3 were identical before and after for all 11 books (replay recorded in eec70c5ee).",
+        "rq5": "d2423f9bd also takes RQ5's pre-trade weights after the cycle's stop sweep and any forced exit, as the prompt presented the book. Two pilot observations change (deepseek 2026-10-30, gemini 2026-08-03); no published layer contains either (recorded in d2423f9bd)."
+      },
+      {
+        "id": "november_2026_realized_collision_rate",
+        "date": "2026-12-19",
+        "type": "month_end_fact",
+        "scope": "November 2026, the venue books: the realized cross-book collision rate, and the count of WASH_REJECT_POST_BARRIER",
+        "authority": "docs/registrations/spike_rulings_parity_wash_barrier.md (sha256 d1048d8faf044452b367512f8b45b3e9c8ca90d9d04f8faeb664cc825be6b6f2) rev. 5, section 3 rule 3; h_res_108_manifest_and_cohort_options_2026-12-17.md (sha256 4e1a1140b1d5684b1939f62c4de39bfa3374e6b5d591de1a14bc9abfc473cae0) section 3; h_res_110_assembly_entries_and_barrier_ledger_wording_2026-12-17.md (sha256 126f7ab3713492835bbb30792d90cc8b6a9279cc2e9842dffd335421e6dfb013) section 2. Hub H-OPS-155, H-OPS-157 to H-OPS-160.",
+        "rate": "0 contended cycles of 147 order-sending cycles.",
+        "denominator": "Order-sending cycles: cycles in which at least one venue book submitted an order. Contended: the same ticker, opposite broker sides, different venue books, in the same cycle.",
+        "parts": [
+          {
+            "dates": "2026-11-06 to 2026-11-13",
+            "venue_sessions": 6,
+            "order_sending_cycles": 50,
+            "contended": 0,
+            "source": "reconstruction from the decision log; the tag did not exist"
+          },
+          {
+            "dates": "2026-11-16 to 2026-11-30",
+            "venue_sessions": 10,
+            "order_sending_cycles": 97,
+            "contended": 0,
+            "source": "the BARRIER_DELAYED records, cross-checked by the same reconstruction"
+          }
+        ],
+        "source_boundary": "57c8fd84f (2026-11-15T19:55:56-05:00). The first cycle it governs is 20261116T143237Z, the 09:30 ET slot of 2026-11-16.",
+        "wash_reject_post_barrier": {
+          "count": 0,
+          "scan": "Every decision row of 2026-11-02 to 2026-11-30: 1,500 rows, 416 venue orders. No wash-trade rejection of any other class appears either."
+        },
+        "not_evidence_that_the_barrier_works": "No November cycle was contended, so the barrier had nothing to serialize and never engaged. The zero count of WASH_REJECT_POST_BARRIER cannot have come from it. The barrier's behaviour on contention rests on the code, the four tests named here, and Operations' five-book CycleBarrier measurement of 2026-11-08 (the spike ruling, rev. 4, section 1). It does not rest on live November evidence.",
+        "a_delay_would_have_been_recorded": {
+          "code": "At 57c8fd84f, src/execution/executor.py:831 sets barrier_tag on a held order's result, and src/logging/decision_log.py:256 writes it to the row.",
+          "tests": "tests/test_logging_package_2026_11_15.py: test_executor_tags_the_held_order_and_only_the_held_order, test_execution_rows_carry_the_barrier_tag, test_held_order_detail_when_the_release_times_out, test_a_held_order_rejected_after_release_keeps_both_labels."
+        },
+        "beside_the_pre_test_figure": "Tier 2 gives ~7.7% as the pre-test exposure. Its denominator differs: it is over all trading cycles, measured over the Phase A record before the barrier existed, not over order-sending cycles. The two are not comparable as rates.",
+        "script": "docs/ops/ledger_evidence_2026-12/collision_and_wash_nov_1217.py (sha256 4f1aa39538a61270b3f080e035bf57fe428828424fd0868e99c5a61de3b32ce1). It produced the reconstruction, the tag count and the WASH_REJECT_POST_BARRIER scan; re-run on 2026-12-19 with the same output."
+      },
+      {
+        "id": "session_10_missed_slot_2026_12_18_1530",
+        "date": "2026-12-18",
+        "type": "operational_incident",
+        "scope": "slot 2026-12-18T15:30 (scheduled 15:30 ET, 20:30:00Z), session 10, all 11 arms",
+        "authority": "docs/ops/research_rulings/h_res_111_session_10_missed_slot_ruling_2026-12-18.md (sha256 3374fee31a4dc832a8efcb7c01a637e218095e00dd78d2025b31eb90046cb988); docs/ops/research_rulings/h_res_112_eod_occurrence_and_h_res_111_correction_2026-12-18.md (sha256 189d2257e13644f7c3151858940b75c93a0ef8505f29e19064f5ee16648651d0) sections 1, 2 and 4; docs/ops/research_rulings/h_res_113_correction_to_h_res_112_2026-12-18.md (sha256 733e36e55424ead69507b415a6fba8d3426dc1ce9aae7337f468c01ea9e1099f) sections 1 and 2. Hub H-OPS-163 to H-OPS-168.",
+        "what_happened": "The slot ran for none of the 11 arms. 12 of the session's 13 scheduled slots ran.",
+        "known_from": "The MISSED_CYCLE row in data/cycle_completeness/2026-12.jsonl: slot_utc 2026-12-18T20:30:00Z, books_expected all 11, books_with_record [], detected_by eod_sweep at 2026-12-18T23:27:10Z. The row has no cause field, so the cause is given here. data/state/missed_slots.jsonl records late starts only and holds no row for this slot. The slot-missed alert is data/alerts/slot_missed/2026-12-18T1530.json (commit 6ba4b47cc, claimed 20:51:12Z).",
+        "cause": "The self-chain broke. The 15:00 tick committed (995d5908d), and the chain job of its run, 50377275789, then failed at checkout at 20:07:04Z on GitHub network errors, so it dispatched nothing. The */30 backup cron did not start a run within the slot's 10-minute window. Its next run, #4076 (50400670071), was created at 22:21:19Z, at least 111 minutes after its scheduled time; the market was closed and it did nothing. Not calendar_unavailable.",
+        "counting": "Session 10 is a validated session (12 of 13). The slot is a missed decision for every arm, with the denominator at 13, and is booked to no arm's own failure classes. An arm with no failures of its own through session 10 has 129 records over 130 scheduled slots in 10 sessions.",
+        "unprotected_time": {
+          "basis": "No position-stop sweep ran between the 15:00 tick's row and the end-of-day row. Row timestamps, truncated to the second, are the run's and are shared by every book. In market hours: 15:03:31 to 16:00:00 ET.",
+          "books": {
+            "cb_argon": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "cb_astra": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "cb_grok": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "cb_opus": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "cb_sonnet": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "claude": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "claude_opus": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "deepseek": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "gemini": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "gpt": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            },
+            "grok": {
+              "from_et": "15:03:31",
+              "to_et": "18:26:20",
+              "total": "3 h 22 m 48 s",
+              "in_market_hours": "56 m 29 s"
+            }
+          }
+        }
+      },
+      {
+        "id": "session_10_late_end_of_day_pass_2026_12_18",
+        "date": "2026-12-18",
+        "type": "operational_incident",
+        "scope": "the end-of-day pass of 2026-12-18, session 10, all 11 books",
+        "authority": "docs/ops/research_rulings/h_res_112_eod_occurrence_and_h_res_111_correction_2026-12-18.md (sha256 189d2257e13644f7c3151858940b75c93a0ef8505f29e19064f5ee16648651d0) sections 2 and 3; docs/ops/research_rulings/h_res_113_correction_to_h_res_112_2026-12-18.md (sha256 733e36e55424ead69507b415a6fba8d3426dc1ce9aae7337f468c01ea9e1099f) section 3. Hub H-OPS-164 to H-OPS-168.",
+        "scheduled": "The chain dispatches the pass at the close plus 65 minutes (17:05 ET, 22:05Z). The backup is the '0 22 * * 1-5' cron (22:00Z).",
+        "what_happened": "The chain had broken after the 15:00 tick (see session_10_missed_slot_2026_12_18_1530), so nothing dispatched the pass. The backup cron had not fired by 23:23Z. It fired at 00:58:47Z on 2026-12-19 (#4078, run 50421975673) and skipped, because every book already had its row.",
+        "backup_cron_record": "Since 2026-12-07 the 22:00Z cron has fired only hours late. Eight firings are identified by their skipped chain job on a trading date: those for the sessions of 12-07, 12-08, 12-09, 12-10, 12-15, 12-16, 12-17 and 12-18, from 2 h 58 m to 13 h 21 m late. Those for 12-11 and 12-14 cannot be told apart from the */30 cron's runs. The five latest of the eight fired after midnight ET.",
+        "manual_dispatch": "The hub authorized one manual dispatch (H-OPS-164): intraday.yml on main, mode end-of-day, force false. Run 50409894741 was created at 23:23:54Z, its rows are stamped 18:26:20 ET, and it committed eb6e3edbce6383955854555d680047c80fac4142 at 23:27:17Z. It reran the registered pipeline. Any order would have come from the system's own logic; no person placed one, and the pass executed none.",
+        "reconciliation": "Clean (cycle 20261218T232646Z; broker cash minus expected -$0.2242, as at the 15:00 cycle). All 13 of the day's reconciliation rows are clean.",
+        "marks": "Equity, the drawdown check and the end-of-day stop sweep used one price set: the Close of each ticker's last daily bar from yfinance, as on a punctual pass. The run does not record the bar's time. For all 40 held tickers and SPY the stored mark was confirmed as the daily-bar close of 2026-12-18 by a second read of yfinance that evening. yfinance's daily bars come from Yahoo, so this confirms which value the pass read, not the price itself. No mark was a later last trade, so no row is affected.",
+        "drawdown_halt": "The first evaluation under the halt fix: 11 books, no trigger, peaks stored, none set by this pass. See regime_boundaries.drawdown_halt_every_cycle_2026_12_18."
       }
     ]
   }
