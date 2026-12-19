@@ -7,15 +7,22 @@ Specification (docs/ops/research_rulings/):
                                                               126f7ab3713492835bbb30792d90cc8b6a9279cc2e9842dffd335421e6dfb013  section 1
   h_res_116_may_report_and_key_exemption_2026-12-19.md  56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8  (the May report PDF;
     the ALPACA_BASE_URL exemption; a correction to H-RES-108 section 2.3(5))
-Hub: H-OPS-155, 156, 158, 160, 172 to 174, 176.
+  h_res_117_manifest_generator_review_2026-12-19.md     06d782b611c04e8aa3b796a761ceaabc23a1f7844397f06d426c03480a400e7a  (every ruling
+    incorporated or listed; check 7)
+  h_res_120_check_7_first_parent_2026-12-19.md          c5b34bd2d99fcd1c736b852d34b217068c758effd9fd8d2c279ec0563b05eb23  (check 7's form;
+    C must be on main)
+Hub: H-OPS-155, 156, 158, 160, 172 to 174, 176 to 180.
 
 Every byte is read from git objects at C = HEAD, never from the checkout. Every check runs before
 anything is written; on any failure it writes nothing and exits 1. It writes docs/DEPOSIT_MANIFEST.md
 and a new --out folder, in binary mode, and nothing else. The same arguments on the same commit give
 identical files. Secret values are compared in process; only variable names and paths are printed.
 
+It fetches origin/main first and stops unless C is on it. --trial skips only that condition: the manifest
+and the checklist are marked, --out must have TRIAL in its name, and docs/DEPOSIT_MANIFEST.md is not written.
+
 usage: python -I scripts/build_deposit_manifest.py --v1-sha256 HEX --generated-utc 2026-12-20T18:00:00Z
-                                                   --env PATH --out NEW_FOLDER_OUTSIDE_THE_REPOSITORY
+                                                   --env PATH --out NEW_FOLDER_OUTSIDE_THE_REPOSITORY [--trial]
 """
 from __future__ import annotations
 
@@ -42,7 +49,8 @@ V1_BASE = "925a27411a1e4e275524aa54556627d4b8a94be63baf8c09a1127418f2c26520"   #
 SPEC = {RR + "h_res_108_manifest_and_cohort_options_2026-12-17.md": "4e1a1140b1d5684b1939f62c4de39bfa3374e6b5d591de1a14bc9abfc473cae0",
         RR + "h_res_109_upload_set_conditions_2026-12-17.md": "9f607c96616367a318d8aafcfd27bede374611da323eb22e2dc3cdb7c5df169d",
         RR + "h_res_110_assembly_entries_and_barrier_ledger_wording_2026-12-17.md": "126f7ab3713492835bbb30792d90cc8b6a9279cc2e9842dffd335421e6dfb013"}
-AMENDED = RR + "h_res_116_may_report_and_key_exemption_2026-12-19.md"   # its hash is enforced on the not-deposited list
+AMENDED = (RR + "h_res_116_may_report_and_key_exemption_2026-12-19.md", RR + "h_res_117_manifest_generator_review_2026-12-19.md",
+           RR + "h_res_120_check_7_first_parent_2026-12-19.md")   # their hashes are enforced on the not-deposited list
 TEXTS = {PREREG: "4b6f027fa5d8d405ed34224dee0e2728872b8b9ecb7f89b4c750b36d70fb40b5",
          "docs/METHODOLOGY.md": "876473fcb7ccd58f220cb8c63ffd90ebe74e50db284fd2e567768b324defc3f1",
          "docs/RQ5-RQ6-specification.md": "6f43ed0411c25ae03cd6d4150989d0f8fd284ea2d05ac62dfe7a2735133faa2b",
@@ -75,6 +83,9 @@ TARS = ("deposit_registrations_and_rulings.tar", "deposit_evidence.tar")
 
 PRESENTATION = "Public presentation only (PRE section 3.12, last sentence)"
 ASSEMBLY = "Assembly of the deposit"
+SESSION_10 = ("Applies registered rules (H-RES-24 §3.2–3.6; slot-identity guard §3.2) to the session-10 occurrence of 2026-12-18, after the registered texts "
+              "were frozen. Not incorporated; the facts are in the integrity ledger (section 5).")   # H-RES-117 section 2.1, verbatim
+TRIAL = "TRIAL — NOT FOR FILING"
 OPTIONS = ("cohort_options_ruling_2026-11-21.md", "396bc1332d457448a0b244d0b7e8db667691986b9b6c136449df2fccbcfe9baa", 24201)
 # H-RES-108 section 2.4, in its order: (number, {path: expected sha256 or None}, reason); a path ending in "/" is every file in it.
 NOT_DEPOSITED = [
@@ -96,10 +107,17 @@ NOT_DEPOSITED = [
                         "prompts/v2.txt", "reports/monthly/2026-05/data_layer.json",
                         "reports/monthly/2026-05/May_2026_Monthly_Report_rev2.pdf")),
      "Named as the source of a past check or as a living document. Available at the deposit commit"),
-] + [(14 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate({   # H-RES-110 section 1, then H-RES-116 section 4 and H-OPS-176
-    **SPEC, RR + "h_res_115_v1_json_field_check_2026-12-19.md": "3ddea372fafe248b6c8fd18930f41ac836a06fe4f41bf335357cce4946829081",
-    AMENDED: "56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8",
-    RR + "h_res_118_v1_json_sign_off_2026-12-19.md": "03f9663ef653ca6b9f6e0d4c6b6bf78fdcb1bc429b6c338f33ba6b29a45f30ef"}.items())]
+] + [(14 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate(SPEC.items())] + [   # H-RES-110 section 1
+    (17, {RR + "h_res_111_session_10_missed_slot_ruling_2026-12-18.md": "3374fee31a4dc832a8efcb7c01a637e218095e00dd78d2025b31eb90046cb988",
+          RR + "h_res_112_eod_occurrence_and_h_res_111_correction_2026-12-18.md": "189d2257e13644f7c3151858940b75c93a0ef8505f29e19064f5ee16648651d0",
+          RR + "h_res_113_correction_to_h_res_112_2026-12-18.md": "733e36e55424ead69507b415a6fba8d3426dc1ce9aae7337f468c01ea9e1099f"}, SESSION_10),
+] + [(18 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate({   # H-RES-116 section 4, H-RES-117 section 2, H-RES-119 section 2, H-OPS-179
+    RR + "h_res_115_v1_json_field_check_2026-12-19.md": "3ddea372fafe248b6c8fd18930f41ac836a06fe4f41bf335357cce4946829081",
+    RR + "h_res_116_may_report_and_key_exemption_2026-12-19.md": "56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8",
+    RR + "h_res_117_manifest_generator_review_2026-12-19.md": "06d782b611c04e8aa3b796a761ceaabc23a1f7844397f06d426c03480a400e7a",
+    RR + "h_res_118_v1_json_sign_off_2026-12-19.md": "03f9663ef653ca6b9f6e0d4c6b6bf78fdcb1bc429b6c338f33ba6b29a45f30ef",
+    RR + "h_res_119_generator_ac0af1055_note_2026-12-19.md": "7ff0d6c3363a105db554bb681934b3da768011cb63a22535b15b00d7bcdaaee3",
+    RR + "h_res_120_check_7_first_parent_2026-12-19.md": "c5b34bd2d99fcd1c736b852d34b217068c758effd9fd8d2c279ec0563b05eb23"}.items())]
 SPLICE_FILES = 11
 RULES = [(12, "data/trades/, data/performance/", "Append-only logs: pilot data and exploratory. Fixed by the commit, not attached"),
          (13, "src/, tests/, scripts/ except the checker, .github/",
@@ -157,6 +175,39 @@ class Commit:
 
     def under(self, prefix: str) -> list[str]:
         return sorted(p for p in self.oid if p.startswith(prefix))
+
+
+def check_landed(commit: str, trial: bool) -> str:
+    """C must be on origin/main, freshly fetched (H-RES-120 section 2). --trial skips this and nothing else."""
+    if trial:
+        return "skipped (--trial)"
+    git("fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    r = subprocess.run(["git", "merge-base", "--is-ancestor", commit, "origin/main"], capture_output=True)
+    if r.returncode:
+        raise Stop(f"C ({commit[:9]}) is not on origin/main")
+    return "yes"
+
+
+def changed_since_landing(commit: str, paths) -> list[str]:
+    """Commits on the first-parent history that modified, deleted, renamed or retyped a file under the paths (H-RES-120 section 1)."""
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+        raise Stop("check 7 needs the full history, and this clone is shallow")
+    out = git("log", "--first-parent", "--diff-merges=first-parent", "--format=%H", "--diff-filter=MDRT", commit, "--", *paths)
+    # --diff-merges also prints the patches; patch lines never start with a bare commit id
+    ids = re.findall(r"(?m)^[0-9a-f]{40}$", out.decode("utf-8", "replace"))
+    return ids or (["unreadable git log output"] if out.strip() else [])
+
+
+def unclassified(rulings, incorporated, listed) -> list[str]:
+    """Rulings in the tree that are neither a section 3.12 row nor a not-deposited entry (H-RES-117 section 2.3)."""
+    return sorted(set(rulings) - set(incorporated) - set(listed))
+
+
+def check_out(out: Path, root: Path, trial: bool) -> None:
+    if out.is_relative_to(root) or (out.exists() and any(out.iterdir())):
+        raise Stop("--out must be a new or empty folder outside the repository")
+    if ("TRIAL" in out.name) != trial:
+        raise Stop("--out must have TRIAL in its folder name with --trial, and only then")
 
 
 def table(text: str, heading: str) -> dict[str, str]:
@@ -279,13 +330,12 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
         raise Stop("--v1-sha256 must be the 64-character hash Research signed off, not the pre-patch base")
     if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", args.generated_utc):
         raise Stop("--generated-utc must look like 2026-12-20T18:00:00Z")
-    out = Path(args.out).resolve()
-    if out.is_relative_to(root.resolve()) or (out.exists() and any(out.iterdir())):
-        raise Stop("--out must be a new or empty folder outside the repository")
+    check_out(Path(args.out).resolve(), root.resolve(), args.trial)
 
     C = Commit(git("rev-parse", "HEAD").decode().strip())
     if Path(__file__).read_bytes().replace(b"\r\n", b"\n") != C[SELF]:
         raise Stop("this script is not the one committed at C")
+    landed = check_landed(C.id, args.trial)
     pre = C[PREREG].decode("utf-8")
     t311, t312 = table(pre, "### 3.11 Incorporated registrations"), table(pre, "### 3.12 Incorporated rulings and records")
     sections = [sorted(TEXTS), sorted(DERIVED), sorted(t311), sorted(t312), sorted(RELIED), sorted(p for d in EVIDENCE for p in C.under(d))]
@@ -333,6 +383,16 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
     if both:
         raise Stop("both attached and not deposited: " + ", ".join(sorted(both)))
 
+    loose_rulings = unclassified(C.under(RR), t312, (f for _, f, _, _ in not_dep))
+    if loose_rulings:
+        raise Stop("rulings neither incorporated nor listed as not deposited: " + ", ".join(loose_rulings))
+
+    # Check 7: evidence is written once. The incorporated rulings' history is information; their hashes are pinned by PRE.
+    edits = changed_since_landing(C.id, EVIDENCE)
+    if edits:
+        raise Stop("check 7: evidence changed since it landed, for Research to rule on: " + ", ".join(edits))
+    ruling_edits = changed_since_landing(C.id, sorted(t312))
+
     # Checks 4 and 5: every hash and every path the five texts cite
     covered = set(attached) | {f for _, f, _, _ in not_dep} | {OUTPUT}
     ok = lambda p: p in covered or p.startswith(RULE_PREFIXES) or any(x.startswith(p + "/") for x in covered) or p + "/" in RULE_PREFIXES
@@ -359,6 +419,8 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
     changed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=d", PATH_BASE, C.id).decode("utf-8").split("\0")[:-1]
     user_paths = [p for p in changed if p in C.oid and USER_PATH.search(C[p])]
 
+    home = [p for p in attached if USER_PATH.search(C[p])]   # information only (H-OPS-177)
+
     # Archives, from C, with no line-ending conversion
     archive = lambda paths: git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", C.id, "--", *paths)
     tars = []
@@ -370,13 +432,13 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
     # The manifest
     size = lambda ps: sum(len(C[p]) for p in ps)
     singles = [p for s in sections[:2] for p in s]
-    L = ["# Deposit manifest", "",
+    L = ([TRIAL, ""] if args.trial else []) + ["# Deposit manifest", "",
          f"- **Repository:** {REPO_URL}",
          "- **Hashes:** every sha256 is of the file in the tree at the commit that adds this manifest.",
          f"- **Source commit of the archives (C):** `{C.id}`. The commit that adds this manifest is the next one, and it changes only `{OUTPUT}`, so every other file is the same at both.",
          f"- **Generator:** `{SELF}`, sha256 `{sha(C[SELF])}`.",
          "- **Specification:** " + "; ".join(f"`{p}`, sha256 `{h}`" for p, h in SPEC.items())
-         + f"; with the rulings of `{AMENDED}`.",
+         + "; with the rulings of " + ", ".join(f"`{p}`" for p in AMENDED) + ".",
          f"- **Generated:** {args.generated_utc}, with {git('version').decode().strip()}. All bytes are read from git objects at C.",
          f"- **Secret check:** every attached file was compared with the values of this project's credentials file. One variable is exempt, by name: `{EXEMPT[0]}`, "
          f"the venue's public endpoint, which is not a credential. Its value is asserted to be one ({assertion}). Any other match would have stopped the generator.",
@@ -407,7 +469,9 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
     uploads = [(p.rsplit("/", 1)[-1], C[p]) for p in singles] + [(OUTPUT.rsplit("/", 1)[-1], manifest)] + tars
     if len({n for n, _ in uploads}) != 10:
         raise Stop("upload names are not ten distinct names")
-    facts = {"commit": C.id, "files": len(attached), "bytes": size(attached), "hashes cited": len(hashes), "paths cited": len(cited),
+    facts = {"commit": C.id, "C is on origin/main": landed, "files in research_rulings/, each incorporated or listed": len(C.under(RR)),
+             "check 7, evidence changes since landing": "none", "incorporated rulings changed since landing (information)": ", ".join(ruling_edits) or "none",
+             "attached files with a Windows user path (information)": "; ".join(home) or "none", "files": len(attached), "bytes": size(attached), "hashes cited": len(hashes), "paths cited": len(cited),
              "directory-manifest rows": listed, "env names compared": len(values), "pages with key shapes": len(shaped),
              f"exemption {EXEMPT[0]}": assertion, "exempt matches": "; ".join(f"{p} ({n})" for p, n in exempt) or "none",
              f"WARNING, Windows user path in files changed since {PATH_BASE[:9]}" if user_paths else f"Windows user paths in the {len(changed)} files changed since {PATH_BASE[:9]}":
@@ -421,7 +485,9 @@ def main() -> int:
     for a, h in (("--v1-sha256", "v1.json's hash as Research signed it off"), ("--generated-utc", "time stamped in the header"),
                  ("--env", "the .env whose values are searched for"), ("--out", "new folder for the ten upload files")):
         ap.add_argument(a, required=True, help=h)
+    ap.add_argument("--trial", action="store_true", help="C need not be on origin/main; every output is marked")
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         manifest, uploads, facts = build(args)
     except Stop as e:
@@ -432,16 +498,19 @@ def main() -> int:
     for name, data in uploads:
         with open(out / name, "wb") as f:
             f.write(data)
-    with open(OUTPUT, "wb") as f:
-        f.write(manifest)
+    if not args.trial:
+        with open(OUTPUT, "wb") as f:
+            f.write(manifest)
     print("All checks passed.\n  " + "\n  ".join(f"{k}: {v}" for k, v in facts.items()))
-    print("Filer's checklist, re-read from the output folder, in upload order:")
+    print((TRIAL + "\n" if args.trial else "") + "Filer's checklist, re-read from the output folder, in upload order:")
     bad = 0
     for i, (name, data) in enumerate(uploads, 1):
         got = (out / name).read_bytes()
         bad += got != data
         print(f"{i:>2}  {name:<42} {len(got):>10}  {sha(got)}{'' if got == data else '  DIFFERS'}")
-    return 1 if bad or Path(OUTPUT).read_bytes() != manifest else 0
+    if args.trial:
+        print(TRIAL)
+    return 1 if bad or (not args.trial and Path(OUTPUT).read_bytes() != manifest) else 0
 
 
 if __name__ == "__main__":
