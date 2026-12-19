@@ -5,7 +5,9 @@ Specification (docs/ops/research_rulings/):
   h_res_109_upload_set_conditions_2026-12-17.md               9f607c96616367a318d8aafcfd27bede374611da323eb22e2dc3cdb7c5df169d
   h_res_110_assembly_entries_and_barrier_ledger_wording_2026-12-17.md
                                                               126f7ab3713492835bbb30792d90cc8b6a9279cc2e9842dffd335421e6dfb013  section 1
-Hub: H-OPS-155, 156, 158, 160.
+  h_res_116_may_report_and_key_exemption_2026-12-19.md  56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8  (the May report PDF;
+    the ALPACA_BASE_URL exemption; a correction to H-RES-108 section 2.3(5))
+Hub: H-OPS-155, 156, 158, 160, 172 to 174.
 
 Every byte is read from git objects at C = HEAD, never from the checkout. Every check runs before
 anything is written; on any failure it writes nothing and exits 1. It writes docs/DEPOSIT_MANIFEST.md
@@ -40,6 +42,7 @@ V1_BASE = "925a27411a1e4e275524aa54556627d4b8a94be63baf8c09a1127418f2c26520"   #
 SPEC = {RR + "h_res_108_manifest_and_cohort_options_2026-12-17.md": "4e1a1140b1d5684b1939f62c4de39bfa3374e6b5d591de1a14bc9abfc473cae0",
         RR + "h_res_109_upload_set_conditions_2026-12-17.md": "9f607c96616367a318d8aafcfd27bede374611da323eb22e2dc3cdb7c5df169d",
         RR + "h_res_110_assembly_entries_and_barrier_ledger_wording_2026-12-17.md": "126f7ab3713492835bbb30792d90cc8b6a9279cc2e9842dffd335421e6dfb013"}
+AMENDED = RR + "h_res_116_may_report_and_key_exemption_2026-12-19.md"   # its hash is enforced on the not-deposited list
 TEXTS = {PREREG: "4b6f027fa5d8d405ed34224dee0e2728872b8b9ecb7f89b4c750b36d70fb40b5",
          "docs/METHODOLOGY.md": "876473fcb7ccd58f220cb8c63ffd90ebe74e50db284fd2e567768b324defc3f1",
          "docs/RQ5-RQ6-specification.md": "6f43ed0411c25ae03cd6d4150989d0f8fd284ea2d05ac62dfe7a2735133faa2b",
@@ -90,15 +93,21 @@ NOT_DEPOSITED = [
      "Working packages whose content was spliced into the registered texts (H-RES-84 for the first two). The texts name them as history or as a pointer, and the spliced text governs"),
     (11, dict.fromkeys(("CORRECTIONS.md", "README.md", "docs/BACKTEST_HARNESS_SCOPE.md", "docs/RESEARCH_QUESTIONS.md", "docs/MODEL_CHANGELOG.md",
                         "docs/RQ2-paper-leg-contamination.md", "docs/broker/broker_selection_research.md", "docs/v4_landing_checklist.md",
-                        "prompts/v2.txt", "reports/monthly/2026-05/data_layer.json")),
+                        "prompts/v2.txt", "reports/monthly/2026-05/data_layer.json",
+                        "reports/monthly/2026-05/May_2026_Monthly_Report_rev2.pdf")),
      "Named as the source of a past check or as a living document. Available at the deposit commit"),
-] + [(14 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate(SPEC.items())]   # H-RES-110 section 1
+] + [(14 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate({   # H-RES-110 section 1, then H-RES-116 section 4
+    **SPEC, RR + "h_res_115_v1_json_field_check_2026-12-19.md": "3ddea372fafe248b6c8fd18930f41ac836a06fe4f41bf335357cce4946829081",
+    AMENDED: "56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8"}.items())]
 SPLICE_FILES = 11
 RULES = [(12, "data/trades/, data/performance/", "Append-only logs: pilot data and exploratory. Fixed by the commit, not attached"),
          (13, "src/, tests/, scripts/ except the checker, .github/",
           "Code is deposited by the commit, not attached. The two builders in section 5 are the only exceptions, because each regenerates an attached file")]
 RULE_PREFIXES = ("data/trades/", "data/performance/", "src/", "tests/", "scripts/", ".github/")
 KEY_SHAPES = re.compile(rb"AIza[0-9A-Za-z_\-]{35}|sk-[A-Za-z0-9_\-]{20,}|xai-[A-Za-z0-9]{20,}")
+EXEMPT = ("ALPACA_BASE_URL",)   # by name only: the venue's public endpoint, not a credential (H-RES-116 section 2)
+PATH_BASE = "4d580b0ca4c6916c8a9af0a968d71c27cda44d6c"   # files added or changed after it are checked for a Windows user path
+USER_PATH = re.compile(rb"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"']+", re.I)
 IDENTIFYING = re.compile(r"ACCOUNT|PASSWORD|USER|EMAIL")   # compared from 6 characters, not 16
 
 
@@ -206,19 +215,40 @@ def encodings(value: bytes) -> set[bytes]:
     return {f for f in forms if len(f) >= 6}
 
 
-def secret_scan(blobs: dict[str, bytes], values: dict[str, bytes], page_prefixes) -> list[str]:
-    """Stops on any of our values, or a key shape outside a saved page. Returns pages with key shapes of their own."""
+def check_exemption(values: dict[str, bytes]) -> str:
+    """Stops unless the exempt value is what it is exempt for, so a secret stored under its name by mistake is caught.
+    The value is never printed."""
+    name = EXEMPT[0]
+    if name not in values:
+        raise Stop(f"{name} is exempt but has no value to check")
+    try:
+        u = urllib.parse.urlsplit(values[name].decode("utf-8"))
+        host = u.hostname or ""
+        good = (u.scheme == "https" and (host == "alpaca.markets" or host.endswith(".alpaca.markets"))
+                and "@" not in u.netloc and "?" not in values[name].decode("utf-8"))
+    except ValueError:
+        good = False
+    if not good:
+        raise Stop(f"{name} is exempt only as an https URL on alpaca.markets with no userinfo and no query string, and its value is not one")
+    return "https URL, host on alpaca.markets, no userinfo, no query string: passed"
+
+
+def secret_scan(blobs: dict[str, bytes], values: dict[str, bytes], page_prefixes) -> tuple[list[str], list[tuple[str, str]]]:
+    """Stops on any of our values that is not exempt, or a key shape outside a saved page.
+    Returns the pages with key shapes of their own, and each exempt match as (path, variable name)."""
     if not values:
         raise Stop("secret scan: no .env value long enough to compare")
     forms = [(n, f) for n, v in values.items() for f in encodings(v)]
     hits = sorted({(p, n) for p, b in blobs.items() for n, f in forms if f in b})
+    exempt = [h for h in hits if h[1] in EXEMPT]
+    hits = [h for h in hits if h[1] not in EXEMPT]
     if hits:
         raise Stop("secret scan: our own values found: " + "; ".join(f"{p} ({n})" for p, n in hits))
     shaped = sorted(p for p, b in blobs.items() if KEY_SHAPES.search(b))
     ours = [p for p in shaped if not (p.endswith(".html") and p.startswith(tuple(page_prefixes)))]
     if ours:
         raise Stop("secret scan: key-shaped string outside a saved provider page: " + ", ".join(ours))
-    return shaped
+    return shaped, exempt
 
 
 def check_tar(name: str, data: bytes, rows: dict[str, str]) -> None:
@@ -321,7 +351,12 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
 
     # Check 6
     values = env_values(Path(args.env))
-    shaped = secret_scan({p: C[p] for p in attached}, values, EVIDENCE)
+    assertion = check_exemption(values)
+    shaped, exempt = secret_scan({p: C[p] for p in attached}, values, EVIDENCE)
+
+    # A warning, not a stop: a Windows user path in a file added or changed since PATH_BASE
+    changed = git("diff", "--name-only", "-z", "--no-renames", "--diff-filter=d", PATH_BASE, C.id).decode("utf-8").split("\0")[:-1]
+    user_paths = [p for p in changed if p in C.oid and USER_PATH.search(C[p])]
 
     # Archives, from C, with no line-ending conversion
     archive = lambda paths: git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", C.id, "--", *paths)
@@ -339,8 +374,11 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
          "- **Hashes:** every sha256 is of the file in the tree at the commit that adds this manifest.",
          f"- **Source commit of the archives (C):** `{C.id}`. The commit that adds this manifest is the next one, and it changes only `{OUTPUT}`, so every other file is the same at both.",
          f"- **Generator:** `{SELF}`, sha256 `{sha(C[SELF])}`.",
-         "- **Specification:** " + "; ".join(f"`{p}`, sha256 `{h}`" for p, h in SPEC.items()) + ".",
+         "- **Specification:** " + "; ".join(f"`{p}`, sha256 `{h}`" for p, h in SPEC.items())
+         + f"; with the rulings of `{AMENDED}`.",
          f"- **Generated:** {args.generated_utc}, with {git('version').decode().strip()}. All bytes are read from git objects at C.",
+         f"- **Secret check:** every attached file was compared with the values of this project's credentials file. One variable is exempt, by name: `{EXEMPT[0]}`, "
+         f"the venue's public endpoint, which is not a credential. Its value is asserted to be one ({assertion}). Any other match would have stopped the generator.",
          "- This manifest does not list itself. The OSF form names its commit.", "",
          "| Section | Files | Bytes |", "|---|--:|--:|"]
     L += [f"| {i}. {n} | {len(s)} | {size(s):,} |" for i, (n, s) in enumerate(zip(NAMES, sections), 1)]
@@ -370,6 +408,9 @@ def build(args) -> tuple[bytes, list[tuple[str, bytes]], dict]:
         raise Stop("upload names are not ten distinct names")
     facts = {"commit": C.id, "files": len(attached), "bytes": size(attached), "hashes cited": len(hashes), "paths cited": len(cited),
              "directory-manifest rows": listed, "env names compared": len(values), "pages with key shapes": len(shaped),
+             f"exemption {EXEMPT[0]}": assertion, "exempt matches": "; ".join(f"{p} ({n})" for p, n in exempt) or "none",
+             f"WARNING, Windows user path in files changed since {PATH_BASE[:9]}" if user_paths else f"Windows user paths in the {len(changed)} files changed since {PATH_BASE[:9]}":
+                 ", ".join(user_paths) or "none",
              "names cited without a path, neither attached nor listed (not a stop)": ", ".join(sorted(named)) or "none"}
     return manifest, uploads, facts
 
@@ -392,7 +433,7 @@ def main() -> int:
             f.write(data)
     with open(OUTPUT, "wb") as f:
         f.write(manifest)
-    print("All checks passed. " + "; ".join(f"{k} {v}" for k, v in facts.items()))
+    print("All checks passed.\n  " + "\n  ".join(f"{k}: {v}" for k, v in facts.items()))
     print("Filer's checklist, re-read from the output folder, in upload order:")
     bad = 0
     for i, (name, data) in enumerate(uploads, 1):

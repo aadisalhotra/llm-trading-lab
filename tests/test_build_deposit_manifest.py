@@ -30,12 +30,54 @@ def test_secret_scan_stops_on_every_encoding_and_never_prints_the_value(blob):
 
 def test_secret_scan_lists_page_keys_and_stops_on_a_key_shape_elsewhere():
     shape = b"AIza" + b"A" * 35
-    assert m.secret_scan({"docs/ops/pages/p.html": shape, "b": b""}, {"K": VALUE}, PAGES) == ["docs/ops/pages/p.html"]
+    assert m.secret_scan({"docs/ops/pages/p.html": shape, "b": b""}, {"K": VALUE}, PAGES) == (["docs/ops/pages/p.html"], [])
     for path in ("docs/ops/pages/p.json", "docs/p.html"):
         with pytest.raises(m.Stop):
             m.secret_scan({path: shape}, {"K": VALUE}, PAGES)
     with pytest.raises(m.Stop):
         m.secret_scan({"a": b""}, {}, PAGES)
+
+
+def test_only_the_public_endpoint_is_exempt_by_name_and_it_is_reported():
+    url = b"https://endpoint.example/v2"
+    assert m.EXEMPT == ("ALPACA_BASE_URL",)
+    assert m.secret_scan({"led.json": b"x " + url}, {"ALPACA_BASE_URL": url, "K": VALUE}, PAGES) == ([], [("led.json", "ALPACA_BASE_URL")])
+    for values in ({"HEARTBEAT_URL": url}, {"ALPACA_BASE_URL": url, "OTHER": url}):
+        with pytest.raises(m.Stop):
+            m.secret_scan({"led.json": url}, values, PAGES)
+
+
+@pytest.mark.parametrize("value", ["https://paper-api.alpaca.markets", "https://api.alpaca.markets/v2", "https://alpaca.markets"])
+def test_exempt_value_must_be_the_public_endpoint(value):
+    assert m.check_exemption({"ALPACA_BASE_URL": value.encode()}).endswith("passed")
+
+
+@pytest.mark.parametrize("value", ["PKSECRET0123456789ABCD", "https://example.com/alpaca.markets", "https://notalpaca.markets",
+                                   "https://alpaca.markets.example.com", "http://paper-api.alpaca.markets", "https://u:p@paper-api.alpaca.markets",
+                                   "https://paper-api.alpaca.markets/?key=abc", "https://[bad"])
+def test_any_other_value_under_the_exempt_name_stops_and_is_not_printed(value):
+    with pytest.raises(m.Stop) as e:
+        m.check_exemption({"ALPACA_BASE_URL": value.encode()})
+    assert value not in str(e.value)
+    with pytest.raises(m.Stop):
+        m.check_exemption({"OTHER": b"x" * 20})
+
+
+def test_the_may_pdf_and_the_assembly_rulings_are_listed_not_attached():
+    by_path = {p: (n, why) for n, paths, why in m.NOT_DEPOSITED for p in paths}
+    may = "reports/monthly/2026-05/"
+    assert by_path[may + "May_2026_Monthly_Report_rev2.pdf"] == by_path[may + "data_layer.json"]
+    assert by_path[may + "data_layer.json"][0] == 11
+    assembly = [p for p, (n, why) in by_path.items() if n >= 14 and why == m.ASSEMBLY]
+    assert [p.split("/")[-1][:9] for p in assembly] == ["h_res_108", "h_res_109", "h_res_110", "h_res_115", "h_res_116"]
+    attached = {*m.TEXTS, *m.DERIVED, *m.RELIED}
+    assert not attached & set(by_path)
+
+
+@pytest.mark.parametrize("text,hit", [(b"C:" + rb"\Users\someone\x", True), (b'"C:' + rb'\\Users\\someone\\x"', True), (b"c:" + b"/Users/someone", True),
+                                      (b"C:/Windows/System32", False), (b"/home/runner/work", False), (b"AC:Users", False)])
+def test_user_path_pattern(text, hit):
+    assert bool(m.USER_PATH.search(text)) is hit
 
 
 def test_env_values_compare_short_account_numbers_but_not_other_short_values(tmp_path):
