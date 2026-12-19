@@ -69,7 +69,7 @@ def test_the_may_pdf_and_the_assembly_rulings_are_listed_not_attached():
     assert by_path[may + "May_2026_Monthly_Report_rev2.pdf"] == by_path[may + "data_layer.json"]
     assert by_path[may + "data_layer.json"][0] == 11
     assembly = [p for p, (n, why) in by_path.items() if n >= 14 and why == m.ASSEMBLY]
-    assert [p.split("/")[-1][:9] for p in assembly] == ["h_res_108", "h_res_109", "h_res_110", "h_res_115", "h_res_116"]
+    assert [p.split("/")[-1][:9] for p in assembly] == ["h_res_108", "h_res_109", "h_res_110", "h_res_115", "h_res_116", "h_res_118"]
     attached = {*m.TEXTS, *m.DERIVED, *m.RELIED}
     assert not attached & set(by_path)
 

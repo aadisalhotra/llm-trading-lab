@@ -7,7 +7,7 @@ Specification (docs/ops/research_rulings/):
                                                               126f7ab3713492835bbb30792d90cc8b6a9279cc2e9842dffd335421e6dfb013  section 1
   h_res_116_may_report_and_key_exemption_2026-12-19.md  56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8  (the May report PDF;
     the ALPACA_BASE_URL exemption; a correction to H-RES-108 section 2.3(5))
-Hub: H-OPS-155, 156, 158, 160, 172 to 174.
+Hub: H-OPS-155, 156, 158, 160, 172 to 174, 176.
 
 Every byte is read from git objects at C = HEAD, never from the checkout. Every check runs before
 anything is written; on any failure it writes nothing and exits 1. It writes docs/DEPOSIT_MANIFEST.md
@@ -96,9 +96,10 @@ NOT_DEPOSITED = [
                         "prompts/v2.txt", "reports/monthly/2026-05/data_layer.json",
                         "reports/monthly/2026-05/May_2026_Monthly_Report_rev2.pdf")),
      "Named as the source of a past check or as a living document. Available at the deposit commit"),
-] + [(14 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate({   # H-RES-110 section 1, then H-RES-116 section 4
+] + [(14 + i, {p: h}, ASSEMBLY) for i, (p, h) in enumerate({   # H-RES-110 section 1, then H-RES-116 section 4 and H-OPS-176
     **SPEC, RR + "h_res_115_v1_json_field_check_2026-12-19.md": "3ddea372fafe248b6c8fd18930f41ac836a06fe4f41bf335357cce4946829081",
-    AMENDED: "56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8"}.items())]
+    AMENDED: "56e6ece8b6b0bf0dc0a1ebf6e6b59aaf8df0855e381babec930b29e9cb94bce8",
+    RR + "h_res_118_v1_json_sign_off_2026-12-19.md": "03f9663ef653ca6b9f6e0d4c6b6bf78fdcb1bc429b6c338f33ba6b29a45f30ef"}.items())]
 SPLICE_FILES = 11
 RULES = [(12, "data/trades/, data/performance/", "Append-only logs: pilot data and exploratory. Fixed by the commit, not attached"),
          (13, "src/, tests/, scripts/ except the checker, .github/",
