@@ -4,7 +4,7 @@
   "title": "Pre-Registration — Autonomous LLM Trading Lab",
   "author": "Aadi Salhotra",
   "registration_date": "2026-05-19",
-  "status": "locked",
+  "status": "First committed 2026-05-19; frozen for deposit on 2026-12-20",
   "planned_osf_deposit": "before the live phase begins on 2027-01-04",
   "human_readable_document": "docs/PRE_REGISTRATION.md",
   "analysis_software": {
@@ -24,7 +24,7 @@
       {"key": "cb_opus", "display_name": "Claude Opus 5.5", "provider": "anthropic", "identifier": "claude-opus-5-5", "role": "confirmatory arm"},
       {"key": "cb_astra", "display_name": "GPT-6 Astra", "provider": "openai", "identifier": "gpt-6-astra", "role": "confirmatory arm"},
       {"key": "cb_grok", "display_name": "Grok 4.7", "provider": "xai", "identifier": "grok-4.7", "role": "confirmatory arm"},
-      {"key": "cb_argon", "display_name": "Gemini 4 Argon", "provider": "google", "identifier": "gemini-4-argon", "role": "confirmatory arm", "identity_event": "Requests from existing projects have been routed to gemini-4-carbon since 2026-12-15, the shutdown date in Google's table; the arm fails its identity gate (Identity event, below)"},
+      {"key": "cb_argon", "display_name": "Gemini 4 Argon", "provider": "google", "identifier": "gemini-4-argon", "role": "confirmatory arm", "identity_event": "Requests from existing projects have been routed to gemini-4-carbon since 2026-12-15, the shutdown date in Google's table; the arm fails its identity gate (pre-registration §3.10, Identity event)"},
       {"key": "claude", "display_name": "Claude Sonnet 4.6", "provider": "anthropic", "identifier": "claude-sonnet-4-6", "role": "registered fallback", "fallback_for": "cb_sonnet"},
       {"key": "claude_opus", "display_name": "Claude Opus 4.6", "provider": "anthropic", "identifier": "claude-opus-4-6", "role": "registered fallback", "fallback_for": "cb_opus"},
       {"key": "gpt", "display_name": "GPT-5.4", "provider": "openai", "identifier": "gpt-5.4-2026-03-05", "role": "registered fallback", "fallback_for": "cb_astra"},
@@ -59,7 +59,7 @@
   "phases": {
     "paper": {
       "window": "2026-04-09 to 2026-12-31",
-      "capital_usd": 100000,
+      "capital_usd": "$100K simulated per book to 2026-11-05; $2,000 per book from 2026-11-06 on the venue-validation books and in the December validation month; DeepSeek v4-pro $100K throughout",
       "role": "pilot",
       "confirmatory": false
     },
@@ -272,7 +272,8 @@
       "portfolio_drawdown": "EOD portfolio value >= 10% below trailing 60-day peak. Distinct from the SPY drawdown regime (5% off a 60-day peak).",
       "confidence_to_probability": "Predicted win probability p_hat = stated confidence / 10.",
       "decision_unit": "A model's raw_decisions entry per (tick, ticker): {action ∈ BUY/SELL/HOLD, target_weight ∈ [0,1], confidence ∈ 1–10}. For RQ1, a long position carried into the tick with no listed action is additionally a HOLD (RQ1 Operationalization); it states no target weight or confidence.",
-      "identical_information_set": "Decision records sharing one data_inputs_hash (verified identical across all models within a tick). Five models also receive, with each trading call, a chart image drawn from that data; DeepSeek v4-pro, the exploratory arm, does not (docs/registrations/rq6_harness_and_call_input_retention_ruling.md §3)."
+      "identical_information_set": "Decision records sharing one data_inputs_hash (verified identical across all models within a tick). Five models also receive, with each trading call, a chart image drawn from that data; DeepSeek v4-pro, the exploratory arm, does not (docs/registrations/rq6_harness_and_call_input_retention_ruling.md §3).",
+      "reasoning": "Every confirmatory arm runs with reasoning on at its provider's default level (Per-Model API Configuration). No confirmatory analysis conditions on whether, or how much, a given call reasoned; reasoning counts are reported descriptively."
     },
     "data_provenance": {
       "logs": ["data/trades/{model}_{YYYY-MM}.jsonl", "data/performance/{model}.jsonl"],
@@ -372,5 +373,5 @@
       "rationale": "Pre-deposit: the December verification and lifecycle facts, and the rulings made before any confirmatory data exist. Gemini 4 Argon fails its identity gate from 2026-12-15; its gate outcome, and the final cohort, are recorded before the first confirmatory tick. No estimand, test, threshold or family membership changes."
     }
   ],
-  "disclosures_ref": ["docs/PRE_REGISTRATION.md section 3.9 Phase A data integrity (pilot-window scope)", "docs/PRE_REGISTRATION.md section 3.10 Forced-Change / Deprecation Exposure — Confirmatory Model Set", "docs/PRE_REGISTRATION.md section 3.11 Incorporated registrations"]
+  "disclosures_ref": ["docs/PRE_REGISTRATION.md section 3.9 Phase A data integrity (pilot-window scope)", "docs/PRE_REGISTRATION.md section 3.10 Forced-Change / Deprecation Exposure — Confirmatory Model Set", "docs/PRE_REGISTRATION.md section 3.11 Incorporated registrations", "docs/PRE_REGISTRATION.md section 3.12 Incorporated rulings and records"]
 }

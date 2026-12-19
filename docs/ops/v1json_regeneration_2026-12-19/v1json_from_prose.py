@@ -1,6 +1,8 @@
 """Patch data/pre_registration/v1.json from the final docs/PRE_REGISTRATION.md.
 
 Specification: docs/ops/research_rulings/v1_json_values_ruling_2026-12-16.md (e59c1811...).
+H-RES-115 (h_res_115_v1_json_field_check_2026-12-19.md, 3ddea372...) settles status, the paper
+capital, the identity_event pointer, the Reasoning definition and section 3.12's reference.
 Prose values are read from the prose by anchor, never retyped here; the only values written in
 this file are the literals the ruling itself fixes (section 1's table, 1.1's model table, 2(f)).
 Markdown emphasis, code marks, links and list markers are stripped; the wording is unchanged.
@@ -8,7 +10,7 @@ Markdown emphasis, code marks, links and list markers are stripped; the wording 
 Run from the repository root:  python -I <this file> [--write]
 Without --write it checks and prints only. It stops on any hash, anchor or proof failure.
 Outputs with --write: v1.json and field_check.md beside this file. The base is v1.json before this
-patch (925a2741...), so to reproduce it, check out the parent commit's v1.json first.
+patch (925a2741...), so to reproduce it, restore that file first: git show eb6e3edbc:data/pre_registration/v1.json
 """
 import hashlib, json, re, sys
 from json.decoder import scanstring
@@ -106,7 +108,12 @@ assert len(names) == int(re.search(r"The (\d+) names after", cut).group(1)) == 1
 newsblock = {"request_cutoff": int(re.search(r"after the (\d+)th", cut).group(1)), "cutoff": cut, "names_after_cutoff": names, "brk_b": brk,
              "no_news_presentation": plain(one(r"(\*\*A name for which no news was fetched .*?fetched\.\*\*)", news)),
              "source": "docs/PRE_REGISTRATION.md section 1, News coverage"}
-refs = [f"docs/PRE_REGISTRATION.md section {plain(one(rf'(?m)^### ({n} [^\n]*)', flags=re.M))}" for n in (r"3\.9", r"3\.10", r"3\.11")]
+status = plain(one(r"(?m)^\*\*Status:\*\* ([^\n]+)$", pre.split("\n## ", 1)[0], re.M))
+phase = {r[0]: r for r in table(one(r"### Phases\n(.*)", s1))[1]}
+capital = phase["A — Paper"][table(one(r"### Phases\n(.*)", s1))[0].index("Capital")]
+POINTER, RESOLVED = "(Identity event, below)", "(pre-registration §3.10, Identity event)"
+assert expo[3].count(POINTER) == 1 and one(r"\n(\*\*Identity event, `gemini-4-argon`\.\*\*)", s310)
+refs = [f"docs/PRE_REGISTRATION.md section {plain(one(rf'(?m)^### ({n} [^\n]*)', flags=re.M))}" for n in (r"3\.9", r"3\.10", r"3\.11", r"3\.12")]
 
 # --- literals the ruling fixes
 M = [l.split("|")[1:-1] for l in lf(RULING).split("\n") if re.match(r"\| (cb_|claude|gpt|grok|gemini|deepseek)", l)]
@@ -116,7 +123,7 @@ for r in M:
     if (cfg[k]["model"], cfg[k]["provider"]) != (ident, prov_): sys.exit(f"STOP settings.json differs on {k}")
     e = {"key": k, "display_name": disp, "provider": prov_, "identifier": ident, "role": role}
     if fb != "—": e["fallback_for"] = fb
-    if k == "cb_argon": e["identity_event"] = expo[3]
+    if k == "cb_argon": e["identity_event"] = expo[3].replace(POINTER, RESOLVED)
     models.append(e)
 assert len(models) == 11 and set(cfg) >= {m["key"] for m in models}
 T1 = {}
@@ -131,9 +138,11 @@ alt4 = J[R][3]["hypothesis"]["alternative"]; assert alt4.count("quality") == 1
 SET = [  # (path, value, source)
     ((("title",)), "Pre-Registration — Autonomous LLM Trading Lab", "ruling 2(f); prose line 1"),
     (("planned_osf_deposit",), T1["planned_osf_deposit"], "ruling 1; prose header"),
+    (("status",), status, "H-RES-115 2.1; prose header, Status"),
     (("experiment", "models"), models, "ruling 1.1; config/settings.json; identity_event: 3.10 exposure table, gemini-4-argon row"),
     (("experiment", "benchmark"), T1["experiment.benchmark"], "ruling 1"),
     (("phases", "paper", "window"), T1["phases.paper.window"], "ruling 1"),
+    (("phases", "paper", "capital_usd"), capital, "H-RES-115 2.2; section 1, Phases, Phase A's Capital cell"),
     (("phases", "live", "window"), T1["phases.live.window"], "ruling 1"),
     ((R, 0, "operationalization"), op1, "RQ1, Operationalization"),
     ((R, 3, "hypothesis", "alternative"), alt4.replace("quality", "profitability"), "ruling 2(d); RQ4 H1"),
@@ -160,7 +169,8 @@ ADD = [  # (path, insert after sibling, value, source)
     (("experiment", "news_coverage"), "portfolio_rules", newsblock, "ruling 1.4.2; section 1, News coverage"),
     ((R, 5, "parameters", "eligible_pool"), "B", pool, "ruling 1.4.3; RQ6, Parameters"),
     ((R, 5, "per_model_api_configuration_phase_a_as_run"), "per_model_api_configuration", {"columns": headA, "rows": rowsA}, "ruling 1.2.3; 3.9, Phase A configuration, as run"),
-    (("disclosures_ref",), "amendments", refs, "ruling 1.4.4"),
+    ((C, "locked_definitions", "reasoning"), "identical_information_set", defs["Reasoning (all RQs)"], "H-RES-115 3.4; 3.7"),
+    (("disclosures_ref",), "amendments", refs, "ruling 1.4.4; H-RES-115 3.4 (3.12)"),
 ]
 ADD[3] = ((R, 5, "per_model_api_configuration_phase_a_as_run"),) + ADD[3][1:]
 
@@ -231,7 +241,8 @@ cell = lambda v: (v if isinstance(v, str) else D(v)).replace("|", "\\|").replace
 doc = ["# v1.json field check", "", f"- **Patched file:** `{V1.as_posix()}`, sha256 `{sha}`, {len(text.encode('utf-8'))} B (LF).",
        f"- **Base:** sha256 `{EXPECT[V1]}`. **Prose:** `{PRE.as_posix()}`, sha256 `{EXPECT[PRE]}`.",
        f"- **Specification:** `{RULING.as_posix()}`, sha256 `{EXPECT[RULING]}`.",
-       f"- {len(SET)} fields replaced, {len(ADD)} added. Every other field is unchanged (deep-equal).", "", "## Replaced", "",
+       f"- {len(SET)} fields replaced, {len(ADD)} added. Every other field is unchanged (deep-equal).",
+       f"- **Resolved cross-reference, not a change of wording:** in `experiment.models[4].identity_event`, the prose's \"{POINTER}\" reads \"{RESOLVED}\" (H-RES-115, 3.1), as links are stripped elsewhere.", "", "## Replaced", "",
        "| Field | Was | Is | Source |", "|---|---|---|---|"]
 doc += [f"| `{name(p)}` | {cell(get(J, p))} | {cell(v)} | {s} |" for p, v, s in SET]
 doc += ["", "## Added", "", "| Field | Is | Source |", "|---|---|---|"] + [f"| `{name(p)}` | {cell(v)} | {s} |" for p, _a, v, s in ADD]
