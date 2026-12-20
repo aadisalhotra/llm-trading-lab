@@ -215,8 +215,10 @@ it **can submit per-position stop orders**: `run_one_model` runs the stop sweep
 before its `is_eod` branch, and in broker modes a triggered stop goes to the
 venue. Before that sweep the pipeline checks this ledger under the EOD key, the
 spacing guard's fail-closed blocking conditions, and the pre-trade venue check
-(V, in shadow). An unreadable guard file withholds, and an EOD key already
-handled this session suspends: either way **only the stop sweep** is suspended,
+(V; shadow by default, enforcing when `venue_check.enforced` is `true` in
+`config/settings.json`). An unreadable guard file withholds, an enforcing (V)
+withhold suspends the withheld books, and an EOD key already handled this
+session suspends: either way **only the stop sweep** is suspended,
 and the closing snapshot and report still run. An EOD withhold is recorded in
 `data/admission/{YYYY-MM}.jsonl` with `scope: "EOD"`; it is not a G-COMPLETE
 miss and counts toward unprotected time. The EOD key is marked at the end of the

@@ -1,4 +1,4 @@
-"""(V) — the pre-trade venue check, in SHADOW (logging only).
+"""(V) — the pre-trade venue check: SHADOW by default, enforcing by flag.
 
 Governing text: docs/registrations/tick_admission_guards_ruling.md rev. 5, §2
 (P1, the primary and secondary tests, venue unreachable, the withhold scope,
@@ -8,7 +8,12 @@ pre-prompt stop sweep and of the fetch-start stamp — and its only outputs are
 *proceed* and *would withhold*. In shadow it enforces nothing: every book
 proceeds exactly as it would without this module, and the verdicts are only
 recorded. The flip to enforcing is a configuration change recorded in the
-ledger, made on the hub's call once §3 condition 3's criteria hold.
+ledger, made on the hub's call once §3 condition 3's criteria hold: the flag
+`venue_check.enforced` in config/settings.json (H-RES-126 §4.3; `is_enforced`).
+Absent, the check is in shadow. Enforcing, the rows carry `enforced: true` and
+the pipeline acts on `withheld_books(rows)`: it writes the registered withhold
+events (src/logging/tick_admission.py) and leaves the withheld books out of the
+tick, or at end of day suspends their stop sweep. The same flag reverts it.
 
 The tests, per venue book:
 
@@ -86,6 +91,44 @@ PAGE_LIMIT = 500
 
 CYCLE_FORMAT = "%Y%m%dT%H%M%SZ"
 EASTERN = ZoneInfo("America/New_York")
+
+
+def is_enforced(settings: dict[str, Any] | None) -> bool:
+    """The (V) flag (H-RES-126 section 4.3): `settings["venue_check"]["enforced"]`.
+
+    SHADOW BY DEFAULT. Only the JSON literal `true` enforces; an absent block or
+    key is shadow, and so is any other value (a string "true", a 1), which also
+    logs an ERROR: the flip is a deliberate configuration change recorded in the
+    ledger (tick_admission_guards_ruling.md section 3 item 3), so a value that is
+    not plainly `true` is not that change. The revert is the same flag."""
+    block = (settings or {}).get("venue_check")
+    if block is None:
+        return False
+    raw = block.get("enforced", False) if isinstance(block, dict) else block
+    if raw is True:
+        return True
+    if raw is not False:
+        logger.error("venue_check.enforced is %r, not true or false: (V) stays in SHADOW", raw)
+    return False
+
+
+def withheld_books(rows: list[dict[str, Any]]) -> dict[str, str]:
+    """book -> withhold class, from ENFORCED rows only (shadow rows withhold nothing).
+
+    A would-withhold verdict withholds at its own class and scope (decide()).
+    A row whose check could not run (`check_error`) fails CLOSED under
+    enforcement, as Gate A does: the pre-trade query was not completed, so P1
+    cannot be evaluated, which is TICK_WITHHELD_VENUE_UNREACHABLE's registered
+    trigger, and every venue book is withheld."""
+    out: dict[str, str] = {}
+    for r in rows:
+        if not r.get("enforced"):
+            continue
+        if r.get("check_error"):
+            out[r["book"]] = TICK_WITHHELD_VENUE_UNREACHABLE
+        elif r.get("verdict") == WOULD_WITHHOLD and r.get("would_withhold_class"):
+            out[r["book"]] = r["would_withhold_class"]
+    return out
 
 
 def admission_dir() -> Path:
@@ -294,6 +337,7 @@ def run_check(broker: Any, books: list[str], now_utc: datetime, *, scope: str,
               verdict_dir: Path | None = None,
               load_portfolios: Callable[[list[str]], list[Any]] | None = None,
               quantity_test: Callable[[Any, list[str], str], Any] | None = None,
+              enforced: bool = False,
               ) -> list[dict[str, Any]]:
     """Evaluate (V) for every venue book and return one row per book. Pure of
     side effects apart from venue GETs; the caller records and alerts.
@@ -341,7 +385,7 @@ def run_check(broker: Any, books: list[str], now_utc: datetime, *, scope: str,
     for v in verdicts:
         verdict, cls = decisions[v.book]
         row: dict[str, Any] = {
-            "check": "V", "shadow": True, "enforced": False, "scope": scope,
+            "check": "V", "shadow": not enforced, "enforced": enforced, "scope": scope,
             "timestamp": now_utc.isoformat(), "book": v.book,
             "verdict": verdict, "would_withhold_class": cls,
             "orders_examined": v.orders_examined,
@@ -383,7 +427,7 @@ def record_rows(rows: list[dict[str, Any]], *, directory: Path | None = None) ->
         return False
 
 
-def _alert(rows: list[dict[str, Any]], scope: str, day: str) -> None:
+def _alert(rows: list[dict[str, Any]], scope: str, day: str, enforced: bool = False) -> None:
     """Pages for the shadow results. A would-withhold is CRITICAL in shadow too:
     an unaccounted order is a lost decision record whether or not (V) enforces,
     and an unexplained shadow withhold is what blocks the flip. The open-order
@@ -394,14 +438,27 @@ def _alert(rows: list[dict[str, Any]], scope: str, day: str) -> None:
         cls = sorted({r["would_withhold_class"] for r in would})
         books = sorted(r["book"] for r in would)
         unacc = [u["client_order_id"] for r in would for u in r.get("unaccounted") or []]
-        send_alert("CRITICAL", f"(V) shadow would withhold: {', '.join(cls)}",
-                   f"The pre-trade venue check (shadow, {scope}) would withhold "
-                   f"{', '.join(books)}. Nothing was withheld: (V) is logging-only. "
-                   f"Unaccounted order ids: {unacc[:20] or 'none'}. "
-                   f"Venue error: {would[0].get('venue_error') or 'none'}.",
-                   {"scope": scope, "classes": cls, "books": books},
-                   kind="venue_check_shadow",
-                   dedup_key=f"venue_check_shadow:{scope}:{'/'.join(cls)}:{day}")
+        if enforced:
+            effect = ("No model was prompted for them and they placed no order this tick."
+                      if scope == SCOPE_INTRADAY else
+                      "Their end-of-day stop sweep is suspended; the closing snapshot ran.")
+            send_alert("CRITICAL", f"(V) withheld: {', '.join(cls)}",
+                       f"The pre-trade venue check (ENFORCING, {scope}) withheld "
+                       f"{', '.join(books)}. {effect} They stay withheld until repaired. "
+                       f"Unaccounted order ids: {unacc[:20] or 'none'}. "
+                       f"Venue error: {would[0].get('venue_error') or 'none'}.",
+                       {"scope": scope, "classes": cls, "books": books, "enforced": True},
+                       kind="venue_check_enforced",
+                       dedup_key=f"venue_check_enforced:{scope}:{'/'.join(cls)}:{day}")
+        else:
+            send_alert("CRITICAL", f"(V) shadow would withhold: {', '.join(cls)}",
+                       f"The pre-trade venue check (shadow, {scope}) would withhold "
+                       f"{', '.join(books)}. Nothing was withheld: (V) is logging-only. "
+                       f"Unaccounted order ids: {unacc[:20] or 'none'}. "
+                       f"Venue error: {would[0].get('venue_error') or 'none'}.",
+                       {"scope": scope, "classes": cls, "books": books},
+                       kind="venue_check_shadow",
+                       dedup_key=f"venue_check_shadow:{scope}:{'/'.join(cls)}:{day}")
     opens = next((r["open_orders_count"] for r in rows if r.get("open_orders_count")), 0)
     if opens:
         send_alert("CRITICAL", f"Open orders at the venue before the tick: {opens}",
@@ -420,29 +477,45 @@ def run_shadow_check(settings: dict[str, Any], books: list[str], now_utc: dateti
                      broker: Any = None) -> list[dict[str, Any]]:
     """Pipeline entry point. Builds its own read-only BrokerClient (never the
     Executor's: the order path is not touched), runs the check, records one row
-    per venue book, pages, and returns the rows. Never raises; enforces nothing."""
+    per venue book, pages, and returns the rows. Never raises.
+
+    In shadow (the default, `is_enforced`) it enforces nothing. Enforcing, it
+    still only reports: the rows carry `enforced: true`, and the CALLER acts on
+    `withheld_books(rows)`, writing the withhold events and leaving those books
+    out of the tick (or, at end of day, suspending their stop sweep)."""
     now_utc = now_utc.astimezone(timezone.utc)
+    enforced = is_enforced(settings)
+    mode_label = "enforcing" if enforced else "shadow"
     try:
         if not books:
             return []
         if broker is None:
             from ..execution.broker import BrokerClient
             broker = BrokerClient(settings["mode"])
-        rows = run_check(broker, books, now_utc, scope=scope, boundary=boundary)
-    except Exception as e:  # noqa: BLE001 — the shadow must never cost a tick
-        logger.exception("(V) shadow check failed to run: %s", e)
-        rows = [{"check": "V", "shadow": True, "enforced": False, "scope": scope,
+        rows = run_check(broker, books, now_utc, scope=scope, boundary=boundary,
+                         enforced=enforced)
+    except Exception as e:  # noqa: BLE001 — never raises; enforcing, withheld_books fails it closed
+        logger.exception("(V) %s check failed to run: %s", mode_label, e)
+        rows = [{"check": "V", "shadow": not enforced, "enforced": enforced, "scope": scope,
                  "timestamp": now_utc.isoformat(), "book": b, "verdict": None,
                  "would_withhold_class": None, "orders_examined": None,
                  "check_error": f"{type(e).__name__}: {e}"} for b in books]
     record_rows(rows)
     for r in rows:
-        logger.info("(V) shadow [%s] %s: %s%s (%s orders examined)", scope, r["book"],
+        logger.info("(V) %s [%s] %s: %s%s (%s orders examined)", mode_label, scope, r["book"],
                     r.get("verdict"), f" {r['would_withhold_class']}" if r.get(
                         "would_withhold_class") else "", r.get("orders_examined"))
     try:
         if not any(r.get("check_error") for r in rows):
-            _alert(rows, scope, now_utc.astimezone(EASTERN).strftime("%Y-%m-%d"))
+            _alert(rows, scope, now_utc.astimezone(EASTERN).strftime("%Y-%m-%d"), enforced)
+        elif enforced:
+            from ..alerts import send_alert
+            send_alert("CRITICAL", "(V) check did not run: venue books withheld",
+                       f"{rows[0]['check_error']}. (V) is ENFORCING, so it fails closed: "
+                       f"every venue book is withheld this {scope} pass "
+                       f"({TICK_WITHHELD_VENUE_UNREACHABLE}).", {"scope": scope},
+                       kind="venue_check_enforced",
+                       dedup_key=f"venue_check_error_enforced:{scope}:{now_utc.strftime('%Y-%m-%d')}")
         else:
             from ..alerts import send_alert
             send_alert("WARN", "(V) shadow check did not run",
@@ -451,5 +524,5 @@ def run_shadow_check(settings: dict[str, Any], books: list[str], now_utc: dateti
                        kind="venue_check_shadow",
                        dedup_key=f"venue_check_error:{scope}:{now_utc.strftime('%Y-%m-%d')}")
     except Exception as e:  # noqa: BLE001
-        logger.exception("(V) shadow alert failed: %s", e)
+        logger.exception("(V) %s alert failed: %s", mode_label, e)
     return rows
