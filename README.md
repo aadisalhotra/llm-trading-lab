@@ -4,13 +4,15 @@
 </p>
 
 <p align="center">
-  <a href="https://aadisalhotra.github.io/llm-trading-lab"><img src="https://img.shields.io/badge/LIVE_DASHBOARD-000000?style=for-the-badge&logo=github&logoColor=white" alt="Live Dashboard"></a>
-  <a href="docs/PRE_REGISTRATION.md"><img src="https://img.shields.io/badge/study-pre--registration_filing_Dec_2026-7b2ff7?style=for-the-badge" alt="Pre-registration filing Dec 2026"></a>
+  <a href="https://llmtradinglab.ai"><img src="https://img.shields.io/badge/LIVE_DASHBOARD-000000?style=for-the-badge&logo=github&logoColor=white" alt="Live Dashboard"></a>
+  <a href="https://doi.org/10.17605/OSF.IO/KX9N5"><img src="https://img.shields.io/badge/study-pre--registered-7b2ff7?style=for-the-badge" alt="Pre-registered"></a>
   <img src="https://img.shields.io/badge/cohort-5_confirmatory_%2B_1_exploratory-2b8aff?style=for-the-badge" alt="5 confirmatory + 1 exploratory">
   <img src="https://img.shields.io/badge/universe-79_assets-00d488?style=for-the-badge" alt="79 Assets">
   <img src="https://img.shields.io/badge/phase-paper_trading-ffd23f?style=for-the-badge" alt="Paper Trading">
   <img src="https://img.shields.io/github/actions/workflow/status/aadisalhotra/llm-trading-lab/intraday.yml?style=for-the-badge&label=pipeline" alt="Pipeline Status">
 </p>
+<p align="center"><strong>llmtradinglab.ai</strong> · repository <code>aadisalhotra/llm-trading-lab</code> · pre-registration <a href="https://doi.org/10.17605/OSF.IO/KX9N5">doi:10.17605/OSF.IO/KX9N5</a></p>
+<p align="center"><sub>Not affiliated with the similarly named repository <code>LuckyOne7777/LLM-Trading-Lab</code>.</sub></p>
 
 ---
 
@@ -24,9 +26,9 @@ This isn't a backtest or a simulation of past decisions. Every trade executes in
 
 ## Research Paper Track
 
-**This experiment is being pre-registered.** The research design (six research questions, their hypotheses, the exact metric each is operationalized as, the numeric predictions, and the decision rules that will resolve them) was first committed on **2026-05-19** and has been amended since, with every amendment dated and logged. Several amendments were informed by the paper-trading pilot. None was made with confirmatory data, because none exists yet. The design will be frozen and deposited at OSF before the first confirmatory tick on **2027-01-04**, and is append-only from that deposit. A pre-registration written after seeing results is worthless; it lets you fit the hypothesis to the noise. Fixing the design before the confirmatory data exists is what makes the eventual findings credible.
+**This experiment is pre-registered.** The research design (six research questions, their hypotheses, the exact metric each is operationalized as, the numeric predictions, and the decision rules that will resolve them) was first committed on **2026-05-19**, amended with a log through December 2026, and frozen and deposited at OSF on **2026-12-20**, before the first confirmatory tick on **2027-01-04**. Several amendments were informed by the paper-trading pilot; none was made after any confirmatory data existed. Any change after the deposit appears only in the amendment log. A pre-registration written after seeing results is worthless; it lets you fit the hypothesis to the noise. Fixing the design before the confirmatory data exists is what makes the eventual findings credible.
 
-📋 **[Pre-Registration](docs/PRE_REGISTRATION.md)** (amendment log in §5; to be frozen at the OSF deposit) · machine-readable [`v1.json`](data/pre_registration/v1.json) · living [Research Questions tracker](docs/RESEARCH_QUESTIONS.md) · [Backtest Harness Scope](docs/BACKTEST_HARNESS_SCOPE.md)
+📋 **[Pre-Registration](docs/PRE_REGISTRATION.md)** (frozen at the OSF deposit, [doi:10.17605/OSF.IO/KX9N5](https://doi.org/10.17605/OSF.IO/KX9N5); amendment log in §5) · machine-readable [`v1.json`](data/pre_registration/v1.json) · living [Research Questions tracker](docs/RESEARCH_QUESTIONS.md) · [Backtest Harness Scope](docs/BACKTEST_HARNESS_SCOPE.md)
 
 The six pre-registered questions:
 
@@ -39,7 +41,7 @@ The six pre-registered questions:
 | **RQ5** | How does behavior shift in response to **portfolio drawdowns**? | Behavioral |
 | **RQ6** | How **non-deterministic** are decisions at temperature = 0? | Methodological |
 
-One statistical framework is registered for the whole family: every estimate is **regime-stratified** (bull-trending / range-bound / vol-spike / drawdown), multiple comparisons are controlled by **Benjamini-Hochberg FDR at q = 0.10**, risk-adjusted performance is reported as **Deflated Sharpe** alongside raw Sharpe, and all confidence intervals use a **block bootstrap (length 5, 10,000 resamples, BCa)**. **Inference uses live-phase data only**: the paper-trading phase is an explicit pilot. The analysis code lives in [`src/analytics/`](src/analytics/) (`research_metrics.py`, `regime_classifier.py`, `statistical_corrections.py`); regenerate every number with `python -m src.analytics.research_metrics`. A weekly [competitor monitor](scripts/competitor_monitor.py) scans arXiv and SSRN so we know the landscape before publishing. The registration will be frozen and deposited at OSF before the first confirmatory tick.
+One statistical framework is registered for the whole family: every estimate is **regime-stratified** (bull-trending / range-bound / vol-spike / drawdown), multiple comparisons are controlled by **Benjamini-Hochberg FDR at q = 0.10**, risk-adjusted performance is reported as **Deflated Sharpe** alongside raw Sharpe, and all confidence intervals use a **block bootstrap (length 5, 10,000 resamples, BCa)**. **Inference uses live-phase data only**: the paper-trading phase is an explicit pilot. The analysis code lives in [`src/analytics/`](src/analytics/) (`research_metrics.py`, `regime_classifier.py`, `statistical_corrections.py`); regenerate every number with `python -m src.analytics.research_metrics`. A weekly [competitor monitor](scripts/competitor_monitor.py) scans arXiv and SSRN so we know the landscape before publishing. The registration was frozen and deposited at OSF before the first confirmatory tick.
 
 ## The Lineup
 
@@ -114,7 +116,7 @@ An end-of-day pass at 5:30 PM ET writes daily performance snapshots, generates r
 
 ## Features
 
-**[Live Terminal Dashboard](https://aadisalhotra.github.io/llm-trading-lab)**: Bloomberg-style dark terminal UI with real-time equity curves, model mini-cards, full leaderboard, and live ET clock with countdown to next run.
+**[Live Terminal Dashboard](https://llmtradinglab.ai)**: Bloomberg-style dark terminal UI with real-time equity curves, model mini-cards, full leaderboard, and live ET clock with countdown to next run.
 
 **Confidence Calibration**: Tracks whether each model's self-reported confidence scores (1-10) actually predict trade returns. Scatter charts per model with a Pearson correlation calibration score.
 
@@ -131,7 +133,7 @@ An end-of-day pass at 5:30 PM ET writes daily performance snapshots, generates r
 ## Leaderboard
 
 <!-- This section updates as the experiment progresses -->
-> Leaderboard data populates after the first full trading week. See the [live dashboard](https://aadisalhotra.github.io/llm-trading-lab) for real-time standings.
+> Leaderboard data populates after the first full trading week. See the [live dashboard](https://llmtradinglab.ai) for real-time standings.
 
 ## Tech Stack
 
