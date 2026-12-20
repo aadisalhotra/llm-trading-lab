@@ -9,8 +9,9 @@ pre-prompt stop sweep and of the fetch-start stamp — and its only outputs are
 proceeds exactly as it would without this module, and the verdicts are only
 recorded. The flip to enforcing is a configuration change recorded in the
 ledger, made on the hub's call once §3 condition 3's criteria hold: the flag
-`venue_check.enforced` in config/settings.json (H-RES-126 §4.3; `is_enforced`).
-Absent, the check is in shadow. Enforcing, the rows carry `enforced: true` and
+`venue_check.enforced` in config/settings.json, with the start time
+`venue_check.enforced_from` (H-RES-126 §4.3; hub H-OPS-195; `enforcement_state`).
+Absent, or before the start, the check is in shadow. Enforcing, the rows carry `enforced: true` and
 the pipeline acts on `withheld_books(rows)`: it writes the registered withhold
 events (src/logging/tick_admission.py) and leaves the withheld books out of the
 tick, or at end of day suspends their stop sweep. The same flag reverts it.
@@ -93,23 +94,51 @@ CYCLE_FORMAT = "%Y%m%dT%H%M%SZ"
 EASTERN = ZoneInfo("America/New_York")
 
 
-def is_enforced(settings: dict[str, Any] | None) -> bool:
-    """The (V) flag (H-RES-126 section 4.3): `settings["venue_check"]["enforced"]`.
+def enforcement_state(settings: dict[str, Any] | None,
+                      now_utc: datetime) -> tuple[bool, str | None]:
+    """(enforcing?, problem or None) for a tick at `now_utc`.
 
-    SHADOW BY DEFAULT. Only the JSON literal `true` enforces; an absent block or
-    key is shadow, and so is any other value (a string "true", a 1), which also
-    logs an ERROR: the flip is a deliberate configuration change recorded in the
-    ledger (tick_admission_guards_ruling.md section 3 item 3), so a value that is
-    not plainly `true` is not that change. The revert is the same flag."""
+    The flag (H-RES-126 section 4.3; hub H-OPS-195) is two keys of
+    `settings["venue_check"]`:
+
+      enforced       only the JSON literal `true` enforces;
+      enforced_from  an ISO 8601 timestamp WITH an offset; (V) enforces only for
+                     a tick at or after it. The registration says the first
+                     enforcing crossing is the first live tick, and the flip
+                     must land by the order-path cutoff, days before that tick,
+                     so the start is part of the flag.
+
+    SHADOW BY DEFAULT: no block, `enforced` absent or false, or a tick before
+    `enforced_from`. When `enforced` is anything but a boolean, or is true with
+    `enforced_from` missing, unparseable or without an offset, (V) also stays
+    in shadow and the second value names the problem, for the caller to record.
+    The flip is a deliberate configuration change recorded in the ledger, so a
+    value that is not plainly that change is not it. The revert is the same flag."""
     block = (settings or {}).get("venue_check")
     if block is None:
-        return False
-    raw = block.get("enforced", False) if isinstance(block, dict) else block
-    if raw is True:
-        return True
-    if raw is not False:
-        logger.error("venue_check.enforced is %r, not true or false: (V) stays in SHADOW", raw)
-    return False
+        return False, None
+    if not isinstance(block, dict):
+        return False, f"venue_check is {block!r}, not an object"
+    raw = block.get("enforced", False)
+    if raw is False:
+        return False, None
+    if raw is not True:
+        return False, f"venue_check.enforced is {raw!r}, not true or false"
+    start_raw = block.get("enforced_from")
+    if not isinstance(start_raw, str) or not start_raw.strip():
+        return False, f"venue_check.enforced is true but enforced_from is {start_raw!r}"
+    try:
+        start = datetime.fromisoformat(start_raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return False, f"venue_check.enforced_from {start_raw!r} is not an ISO 8601 timestamp"
+    if start.tzinfo is None or start.utcoffset() is None:
+        return False, f"venue_check.enforced_from {start_raw!r} has no UTC offset"
+    return now_utc.astimezone(timezone.utc) >= start.astimezone(timezone.utc), None
+
+
+def is_enforced(settings: dict[str, Any] | None, now_utc: datetime) -> bool:
+    """True only when the flag enforces for a tick at `now_utc` (enforcement_state)."""
+    return enforcement_state(settings, now_utc)[0]
 
 
 def withheld_books(rows: list[dict[str, Any]]) -> dict[str, str]:
@@ -484,8 +513,20 @@ def run_shadow_check(settings: dict[str, Any], books: list[str], now_utc: dateti
     `withheld_books(rows)`, writing the withhold events and leaving those books
     out of the tick (or, at end of day, suspending their stop sweep)."""
     now_utc = now_utc.astimezone(timezone.utc)
-    enforced = is_enforced(settings)
+    enforced, flag_problem = enforcement_state(settings, now_utc)
     mode_label = "enforcing" if enforced else "shadow"
+    if flag_problem:
+        # Recorded once: an ERROR in this run's log, and one WARN a day.
+        logger.error("(V) flag not applied, staying in SHADOW: %s", flag_problem)
+        try:
+            from ..alerts import send_alert
+            send_alert("WARN", "(V) flag not applied: staying in shadow",
+                       f"{flag_problem}. (V) runs in shadow until config/settings.json "
+                       "carries venue_check.enforced true with a valid enforced_from.",
+                       {"problem": flag_problem}, kind="venue_check_flag",
+                       dedup_key=f"venue_check_flag:{now_utc.strftime('%Y-%m-%d')}")
+        except Exception as e:  # noqa: BLE001
+            logger.exception("(V) flag alert failed: %s", e)
     try:
         if not books:
             return []

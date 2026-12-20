@@ -19,7 +19,7 @@ recorded in the ledger". Until now `shadow` and `enforced` were hard-coded
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -35,27 +35,81 @@ from src.portfolio.portfolio import IntradayState, Portfolio
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 19, 15, 0, 5, tzinfo=timezone.utc)
 C1, C2 = "20261119T143005Z", "20261119T150005Z"
-ENFORCED = {"mode": "broker_paper", "venue_check": {"enforced": True}}
+START = "2026-11-01T09:30:00-05:00"            # before every tick these tests run
+ENFORCED = {"mode": "broker_paper", "venue_check": {"enforced": True, "enforced_from": START}}
 
 
 # ================================================================== the flag
 
-@pytest.mark.parametrize("settings,expected", [
-    ({}, False),
-    ({"venue_check": {}}, False),
-    ({"venue_check": {"enforced": False}}, False),
-    ({"venue_check": {"enforced": True}}, True),
-    ({"venue_check": {"enforced": "true"}}, False),     # not the literal: shadow, logged
-    ({"venue_check": {"enforced": 1}}, False),
-    (None, False),
+@pytest.mark.parametrize("settings,expected,problem", [
+    ({}, False, False),
+    (None, False, False),
+    ({"venue_check": {}}, False, False),
+    ({"venue_check": {"enforced": False}}, False, False),
+    ({"venue_check": {"enforced": True, "enforced_from": START}}, True, False),
+    ({"venue_check": {"enforced": "true", "enforced_from": START}}, False, True),  # not the literal
+    ({"venue_check": {"enforced": 1, "enforced_from": START}}, False, True),
 ])
-def test_only_the_literal_true_enforces(settings, expected):
-    assert vc.is_enforced(settings) is expected
+def test_only_the_literal_true_enforces(settings, expected, problem):
+    on, why = vc.enforcement_state(settings, NOW)
+    assert on is expected and (why is not None) is problem
+    assert vc.is_enforced(settings, NOW) is expected
+
+
+# The start time (hub H-OPS-195): the 01-04 open as the switch-on would set it.
+OPEN_0104 = "2027-01-04T09:30:00-05:00"
+OPEN_UTC = datetime(2027, 1, 4, 14, 30, tzinfo=timezone.utc)
+
+
+def _flag(enforced=True, start=OPEN_0104):
+    vcb = {"enforced": enforced}
+    if start is not None:
+        vcb["enforced_from"] = start
+    return {"venue_check": vcb}
+
+
+def test_before_the_start_time_is_shadow():
+    assert vc.enforcement_state(_flag(), OPEN_UTC - timedelta(seconds=1)) == (False, None)
+    assert vc.enforcement_state(_flag(), datetime(2026, 12, 29, 21, 0, tzinfo=timezone.utc)) == (False, None)
+
+
+def test_at_or_after_the_start_time_is_enforced():
+    assert vc.enforcement_state(_flag(), OPEN_UTC) == (True, None)
+    assert vc.enforcement_state(_flag(), OPEN_UTC + timedelta(days=30)) == (True, None)
+    # the same instant written in UTC enforces at the same moment
+    assert vc.enforcement_state(_flag(start="2027-01-04T14:30:00Z"), OPEN_UTC) == (True, None)
+
+
+@pytest.mark.parametrize("start", [None, "", "   ", "next monday", "2027-13-04T09:30:00-05:00",
+                                   "2027-01-04T09:30:00", 1735999800, ["2027-01-04"]])
+def test_start_time_missing_or_malformed_is_shadow_and_names_the_problem(start):
+    on, why = vc.enforcement_state(_flag(start=start), OPEN_UTC + timedelta(days=1))
+    assert on is False and why and "enforced_from" in why
+
+
+def test_enforced_false_with_a_valid_start_time_is_shadow():
+    assert vc.enforcement_state(_flag(enforced=False), OPEN_UTC + timedelta(days=1)) == (False, None)
+
+
+def test_a_flag_problem_is_recorded_once_a_day_and_the_check_stays_shadow(monkeypatch):
+    sent = []
+    monkeypatch.setattr(vc, "record_rows", lambda rows, **k: True)
+    monkeypatch.setattr(vc, "run_check", lambda *a, **k: [
+        {"book": "gpt", "verdict": vc.PROCEED, "enforced": k["enforced"],
+         "would_withhold_class": None, "open_orders_count": 0, "orders_examined": 0}])
+    import src.alerts as alerts_mod
+    monkeypatch.setattr(alerts_mod, "send_alert",
+                        lambda sev, title, *a, **k: sent.append((sev, title, k.get("dedup_key"))))
+    rows = vc.run_shadow_check({"mode": "broker_paper", **_flag(start="2027-01-04T09:30:00")},
+                               ["gpt"], OPEN_UTC + timedelta(days=1), scope=vc.SCOPE_INTRADAY,
+                               broker=object())
+    assert rows[0]["enforced"] is False
+    assert sent == [("WARN", "(V) flag not applied: staying in shadow", "venue_check_flag:2027-01-05")]
 
 
 def test_the_committed_configuration_is_shadow():
     settings = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
-    assert vc.is_enforced(settings) is False
+    assert vc.enforcement_state(settings, OPEN_UTC + timedelta(days=1)) == (False, None)
 
 
 # ============================================================ the check rows
@@ -204,7 +258,7 @@ def tick(monkeypatch):
             "portfolio_rules": {"max_trades_per_day": 150},
         }
         if flag is not None:
-            settings["venue_check"] = {"enforced": flag}
+            settings["venue_check"] = {"enforced": flag, "enforced_from": START}
         books = {k: Portfolio(model_key=k, cash=2000.0, inception_value=2000.0,
                               inception_date="2026-11-06") for k in BOOKS}
         for p in books.values():

@@ -216,7 +216,7 @@ before its `is_eod` branch, and in broker modes a triggered stop goes to the
 venue. Before that sweep the pipeline checks this ledger under the EOD key, the
 spacing guard's fail-closed blocking conditions, and the pre-trade venue check
 (V; shadow by default, enforcing when `venue_check.enforced` is `true` in
-`config/settings.json`). An unreadable guard file withholds, an enforcing (V)
+`config/settings.json` and the tick is at or after `venue_check.enforced_from`). An unreadable guard file withholds, an enforcing (V)
 withhold suspends the withheld books, and an EOD key already handled this
 session suspends: either way **only the stop sweep** is suspended,
 and the closing snapshot and report still run. An EOD withhold is recorded in

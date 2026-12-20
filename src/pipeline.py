@@ -1359,7 +1359,8 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # the venue in broker modes) BEFORE its is_eod branch. EOD admission (rev. 5
     # section 2): this ledger under the EOD key (day, "EOD"), the spacing
     # guard's fail-closed blocking conditions, and (V) (shadow by default,
-    # enforcing by the venue_check.enforced flag) all run before that sweep; a withhold, or an EOD key already handled this session,
+    # enforcing by the venue_check.enforced flag) all run before that sweep;
+    # a withhold, or an EOD key already handled this session,
     # suspends the stop sweep only. _eod_skip_reason above still skips a whole
     # pass whose day's rows already exist.
     #
@@ -1497,15 +1498,16 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # so the registered latency stages are unaffected. It builds its own
     # read-only venue client; the Executor and the order path are untouched.
     #
-    # SHADOW unless the flag venue_check.enforced is true (H-RES-126 section
-    # 4.3): it records one verdict per venue book and pages, and changes nothing
+    # SHADOW unless the flag venue_check.enforced is true and the tick is at
+    # or after venue_check.enforced_from (H-RES-126 section 4.3; H-OPS-195):
+    # it records one verdict per venue book and pages, and changes nothing
     # about this tick. ENFORCING, its withholds are admission-class (ruling
     # section 2): a withheld book takes no part in this intraday tick (no stop
     # sweep, no prompt, no order), and at end of day its stop sweep alone is
     # suspended. Each class is written once as a registered withhold event.
     v_withheld: dict[str, str] = {}
     if settings.get("mode") in _VENUE_MODES:
-        _v_enforced = venue_check_enforced(settings)
+        _v_enforced = venue_check_enforced(settings, datetime.now(timezone.utc))
         try:
             _vbooks = venue_book_keys(active_model_keys(settings, run_date), settings)
             _v_scope = SCOPE_EOD if is_eod else SCOPE_INTRADAY
@@ -1814,7 +1816,8 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # see the fourth route (the run succeeds); there, post-cycle reconciliation
     # covers only the pre-save half, by halting every venue book. The post-save
     # half is visible only to the pre-trade venue check (V), which runs in
-    # SHADOW unless the flag venue_check.enforced is true (src/logging/
+    # SHADOW unless the flag venue_check.enforced is true and the tick is at or
+    # after venue_check.enforced_from (src/logging/
     # venue_check.py; H-RES-126 section 4.3): in shadow verdicts are recorded
     # and nothing is withheld. Gate B is met by (V) enforcing; on the fail-stop alone, go-live also
     # requires the nightly offline order-id set difference (ruling section 3).
