@@ -100,6 +100,7 @@ from .logging import (
 from .logging.tick_admission import (
     GUARD_BOUNDARY_LEDGER,
     GUARD_SPACING,
+    GUARD_VENUE_CHECK,
     SCOPE_EOD,
     SCOPE_INTRADAY,
     TICK_WITHHELD_GUARD_UNREADABLE,
@@ -107,10 +108,12 @@ from .logging.tick_admission import (
     build_withhold_event,
     record_withhold,
 )
-from .logging.venue_check import run_shadow_check
+from .logging.venue_check import is_enforced as venue_check_enforced
+from .logging.venue_check import run_shadow_check, withheld_books
+from .logging.venue_check import slot_identifier as venue_slot_identifier
 from .logging.call_inputs import CallInput, alert_if_flagged, retain_call_inputs
-from .logging.decision_log import (ADMIN_HALT_SENTENCE, log_administrative_row,
-                                   serialize_execution)
+from .logging.decision_log import (ADMIN_HALT_SENTENCE, log_admission_withhold_row,
+                                   log_administrative_row, serialize_execution)
 from .record_class import (ADMIN_CLASS_DRAWDOWN_HALT, ADMIN_CLASS_EOD_POSITION_STOP,
                            EOD_STOP_NOT_EXECUTABLE)
 
@@ -1356,8 +1359,9 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # runs the stop sweep (_position_stop_sweep -> executor.force_liquidate ->
     # the venue in broker modes) BEFORE its is_eod branch. EOD admission (rev. 5
     # section 2): this ledger under the EOD key (day, "EOD"), the spacing
-    # guard's fail-closed blocking conditions, and (V) in shadow all run before
-    # that sweep; a withhold, or an EOD key already handled this session,
+    # guard's fail-closed blocking conditions, and (V) (shadow by default,
+    # enforcing by the venue_check.enforced flag) all run before that sweep;
+    # a withhold, or an EOD key already handled this session,
     # suspends the stop sweep only. _eod_skip_reason above still skips a whole
     # pass whose day's rows already exist.
     #
@@ -1490,22 +1494,73 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
         eod_stops_suspended, eod_ledger_readable = _eod_admission(
             settings, run_date, force_trade, logger)
 
-    # --- (V) pre-trade venue check, SHADOW (rev. 5 section 2; condition 3) --
+    # --- (V) pre-trade venue check (rev. 5 section 2; condition 3) ----------
     # Broker modes only, ahead of the stop sweep and of the fetch-start stamp,
-    # so the registered latency stages are unaffected. Logging-only: it records
-    # one verdict per venue book and pages, and changes nothing about this tick.
-    # It builds its own read-only venue client; the Executor and the order
-    # path are untouched.
+    # so the registered latency stages are unaffected. It builds its own
+    # read-only venue client; the Executor and the order path are untouched.
+    #
+    # SHADOW unless the flag venue_check.enforced is true and this pass's slot
+    # is at or after the slot venue_check.enforced_from names (H-RES-126
+    # section 4.3; H-RES-133 section 1.4; H-OPS-197): it records one verdict
+    # per venue book and pages, and changes nothing about this tick.
+    # ENFORCING, its withholds are admission-class (ruling section 2): a
+    # withheld book takes no part in this intraday tick (no stop sweep, no
+    # prompt, no order), and at end of day its stop sweep alone is suspended.
+    # Each class is written once as a registered withhold event, and each
+    # withheld book gets its own row for the slot in its decision log
+    # (H-RES-133 section 1.3; H-OPS-198).
+    #
+    # FIRST POSSIBLE ORDER. This block runs before the Executor is built and
+    # before any book's thread starts; a book's first possible order is its
+    # pre-prompt stop sweep (run_one_model -> _position_stop_sweep ->
+    # executor.force_liquidate), reached only through the model loop below.
+    # So a check that cannot start, re-raised here under enforcement, fails
+    # the tick before any order (H-RES-133 section 1.2 item 2).
+    v_withheld: dict[str, str] = {}
     if settings.get("mode") in _VENUE_MODES:
+        _v_scope = SCOPE_EOD if is_eod else SCOPE_INTRADAY
+        _v_boundary = ((run_date.strftime("%Y-%m-%d"), EOD_SLOT) if is_eod
+                       else boundary_parts(run_date))
+        _v_slot = venue_slot_identifier(_v_boundary)
+        _v_enforced = venue_check_enforced(settings, _v_slot)
         try:
             _vbooks = venue_book_keys(active_model_keys(settings, run_date), settings)
-            run_shadow_check(
+            _v_rows = run_shadow_check(
                 settings, _vbooks, datetime.now(timezone.utc),
-                scope=SCOPE_EOD if is_eod else SCOPE_INTRADAY,
-                boundary=((run_date.strftime("%Y-%m-%d"), EOD_SLOT) if is_eod
-                          else boundary_parts(run_date)))
-        except Exception as e:  # noqa: BLE001 — the shadow must never cost a tick
+                scope=_v_scope, boundary=_v_boundary)
+        except Exception as e:  # noqa: BLE001
+            if _v_enforced:
+                # Enforcing, a check that cannot even start cannot say which
+                # books are safe. Fail the tick (fail-stop and notify-failure
+                # run as for any failed tick) rather than trade unguarded.
+                logger.exception("(V) ENFORCING check could not start: %s — failing the tick", e)
+                raise
             logger.exception("(V) shadow check could not start: %s", e)
+            _v_rows = []
+        v_withheld = withheld_books(_v_rows)
+        for _cls in sorted(set(v_withheld.values())):
+            _cls_books = sorted(b for b, c in v_withheld.items() if c == _cls)
+            logger.error("(V) ENFORCING: %s withheld (%s)", ", ".join(_cls_books), _cls)
+            try:
+                record_withhold(build_withhold_event(
+                    _cls, guard=GUARD_VENUE_CHECK, now_utc=run_date.astimezone(timezone.utc),
+                    books=_cls_books, files=[], reason=_cls.lower(),
+                    detail=("stop sweep suspended" if is_eod else "book left out of the tick"),
+                    boundary=_v_boundary, scope=_v_scope))
+            except Exception as e:  # noqa: BLE001 — the withhold stands regardless
+                logger.error("(V) withhold event could not be written: %s", e)
+        for _b in sorted(v_withheld):
+            # The book's own record for the slot: the slot watcher counts it,
+            # so it writes no completeness row for a withheld book.
+            try:
+                log_admission_withhold_row(
+                    _b, run_date, withhold_class=v_withheld[_b], slot_id=_v_slot,
+                    scope=_v_scope, guard=GUARD_VENUE_CHECK,
+                    prompt_version=settings.get("prompt_version", ""),
+                    execution_mode=effective_mode(_b, settings),
+                    inception_date=settings["experiment_start_date"])
+            except Exception as e:  # noqa: BLE001 — the withhold stands regardless
+                logger.error("[%s] (V) withhold row could not be written: %s", _b, e)
 
     # Pull market data — intraday 30m bars by default, daily fallback at EOD
     # so the closing prices match what the daily analytics expect.
@@ -1630,8 +1685,16 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # Active books (config_loader.active_model_keys): enabled, and on or after
     # the book's first session. The refreshed arms join on their active_from.
     _active = set(active_model_keys(settings, run_date))
+    # (V) enforcing: an intraday withhold leaves the book out of the tick
+    # entirely, and so out of the barrier's expected set below. At end of day
+    # the book still runs its closing snapshot; only its stop sweep is
+    # suspended (eod_stops_suspended, per book, in the thread below).
+    _v_out = set() if is_eod else set(v_withheld)
+    for mk in sorted(_v_out & _active):
+        logger.error("[%s] WITHHELD by (V) (%s): not run this tick", mk, v_withheld[mk])
     enabled_models = [
-        (mk, cfg) for mk, cfg in settings["models"].items() if mk in _active
+        (mk, cfg) for mk, cfg in settings["models"].items()
+        if mk in _active and mk not in _v_out
     ]
     for mk, cfg in settings["models"].items():
         if mk not in _active:
@@ -1670,7 +1733,8 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                 eod_valuation_ok=not eod_bad_closes,
                 ingestion=ingestion,
                 marks_by_book=marks_by_book,
-                eod_stops_suspended=eod_stops_suspended,
+                eod_stops_suspended=(eod_stops_suspended or (
+                    f"venue_check:{v_withheld[model_key]}" if model_key in v_withheld else None)),
                 prompt_frame=prompt_frame,
                 tick_deadline_at=tick_deadline_at,
                 tick_deadline_s=tick_deadline_s,
@@ -1776,8 +1840,10 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # see the fourth route (the run succeeds); there, post-cycle reconciliation
     # covers only the pre-save half, by halting every venue book. The post-save
     # half is visible only to the pre-trade venue check (V), which runs in
-    # SHADOW (src/logging/venue_check.py: verdicts recorded, nothing withheld).
-    # Gate B is met by (V) enforcing; on the fail-stop alone, go-live also
+    # SHADOW unless the flag venue_check.enforced is true and the pass's slot is
+    # at or after the slot venue_check.enforced_from names (src/logging/
+    # venue_check.py; H-RES-126 section 4.3): in shadow verdicts are recorded
+    # and nothing is withheld. Gate B is met by (V) enforcing; on the fail-stop alone, go-live also
     # requires the nightly offline order-id set difference (ruling section 3).
     if not is_eod:
         mark_boundary_handled(*boundary_parts(run_date))

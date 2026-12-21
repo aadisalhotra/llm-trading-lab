@@ -5,21 +5,37 @@ decides whether a tick occurs; when it says *withhold*, no model is prompted
 and no order is possible, so the tick is a missing observation for G-COMPLETE,
 never a G-EXEC event (section 2, property 3). This module writes that event.
 
-Only one class exists in code so far, because only Gate A has landed:
+Gate A's class, and since the (V) flag (H-RES-126 section 4.3) the four (V)
+classes, which are written here only when (V) ENFORCES:
 
     TICK_WITHHELD_GUARD_UNREADABLE   a duplicate guard's file is present and
                                      unreadable; all books; one event,
                                      correlated across the cohort by construction.
 
-The other four section 4 classes (TICK_WITHHELD_VENUE_UNREACHABLE,
-BOOK_WITHHELD_UNACCOUNTED_ORDERS, TICK_WITHHELD_BOOKS_DIVERGED,
-DECISION_RECORD_LOST) belong to the pre-trade venue check (V) and the offline
-replay. They are deliberately NOT withhold classes here: (V) runs in shadow
-(src/logging/venue_check.py), where the first three appear only as a
-`would_withhold_class` on a verdict row in data/admission/venue_check/, never
-as an event in this file. A class becomes a withhold event when the code that
-enforces it lands, and the closed set is checked by
+    TICK_WITHHELD_VENUE_UNREACHABLE  the pre-trade venue query could not be
+                                     completed; every venue book.
+    TICK_WITHHELD_VENUE_CHECK_ERROR  the check raised on our side, for any cause
+                                     other than a venue query that could not be
+                                     completed; every venue book. Not counted in
+                                     the venue-availability descriptor
+                                     (H-RES-133 section 1.2; registered by its
+                                     amendment row only if (V) enforces).
+    BOOK_WITHHELD_UNACCOUNTED_ORDERS the id test failed for one book and the
+                                     quantity test is clean; that book alone.
+    TICK_WITHHELD_BOOKS_DIVERGED     the quantity test failed; every venue book.
+
+In shadow (the default) the (V) classes appear only on a verdict row, as a
+`would_withhold_class` or a `check_error`, in data/admission/venue_check/, never
+as an event in this file. DECISION_RECORD_LOST belongs to the offline replay
+and is not a withhold class. The closed set is checked by
 `REGISTERED_WITHHOLD_CLASSES`.
+
+A (V) withhold names only venue books, so a paper book still runs. Each
+withheld venue book also gets one administrative row in its own decision log
+for the slot, carrying the class and the slot identifier (H-RES-133 section
+1.3; hub H-OPS-198; src/logging/decision_log.log_admission_withhold_row), so the
+slot watcher counts the book as having its record and writes no completeness
+row for it.
 
 Scope (rev. 5). The guards also run at end of day, under an EOD boundary key,
 before the EOD stop sweep. An EOD withhold suspends only that sweep; the
@@ -51,16 +67,31 @@ logger = logging.getLogger("llmlab.tick_admission")
 ADMISSION_DIRNAME = "admission"
 
 TICK_WITHHELD_GUARD_UNREADABLE = "TICK_WITHHELD_GUARD_UNREADABLE"
+# The three (V) classes (section 4), withhold events once (V) enforces
+# (H-RES-126 section 4.3; flag venue_check.enforced). In shadow they still
+# appear only as `would_withhold_class` on verdict rows, never here. The strings
+# equal src/logging/venue_check.py's; a test pins that.
+TICK_WITHHELD_VENUE_UNREACHABLE = "TICK_WITHHELD_VENUE_UNREACHABLE"
+BOOK_WITHHELD_UNACCOUNTED_ORDERS = "BOOK_WITHHELD_UNACCOUNTED_ORDERS"
+TICK_WITHHELD_BOOKS_DIVERGED = "TICK_WITHHELD_BOOKS_DIVERGED"
+TICK_WITHHELD_VENUE_CHECK_ERROR = "TICK_WITHHELD_VENUE_CHECK_ERROR"
 
 # The closed set of withhold classes that exist in code. Extends only by
 # registration (ruling section 4) and only when the emitting code lands.
-REGISTERED_WITHHOLD_CLASSES = frozenset({TICK_WITHHELD_GUARD_UNREADABLE})
+REGISTERED_WITHHOLD_CLASSES = frozenset({
+    TICK_WITHHELD_GUARD_UNREADABLE,
+    TICK_WITHHELD_VENUE_UNREACHABLE,
+    BOOK_WITHHELD_UNACCOUNTED_ORDERS,
+    TICK_WITHHELD_BOOKS_DIVERGED,
+    TICK_WITHHELD_VENUE_CHECK_ERROR,
+})
 
 # Which guard withheld. Recorded so a person repairing the tick knows which
 # file to open, and so the two guards' firing rates stay separable.
 GUARD_BOUNDARY_LEDGER = "boundary_ledger"
 GUARD_SPACING = "tick_spacing"
-_GUARDS = frozenset({GUARD_BOUNDARY_LEDGER, GUARD_SPACING})
+GUARD_VENUE_CHECK = "venue_check"     # (V), enforcing only
+_GUARDS = frozenset({GUARD_BOUNDARY_LEDGER, GUARD_SPACING, GUARD_VENUE_CHECK})
 
 SCOPE_INTRADAY = "intraday"
 SCOPE_EOD = "EOD"

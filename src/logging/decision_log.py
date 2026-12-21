@@ -603,9 +603,9 @@ def log_administrative_row(
     run_date: datetime,
     *,
     admin_class: str,
-    cycle_id: str,
+    cycle_id: str | None,
     executions: list[dict[str, Any]],
-    portfolio_snapshot_after: dict[str, Any],
+    portfolio_snapshot_after: dict[str, Any] | None,
     prompt_version: str,
     execution_mode: str,
     inception_date: str,
@@ -667,3 +667,46 @@ def log_administrative_row(
     with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
     return record
+
+
+def log_admission_withhold_row(
+    model_key: str,
+    run_date: datetime,
+    *,
+    withhold_class: str,
+    slot_id: str,
+    scope: str,
+    guard: str,
+    prompt_version: str,
+    execution_mode: str,
+    inception_date: str,
+) -> dict[str, Any]:
+    """Append the book's record for a slot an admission guard withheld it from
+    (H-RES-133 section 1.3; hub H-OPS-198) and return it.
+
+    One row per withheld book per slot, intraday or at end of day, carrying the
+    registered withhold class and the slot identifier. The slot watcher counts
+    it as the book's record for the slot (src/cycle_watch.py), so it writes no
+    completeness row for the book; the withhold is scored by G-COMPLETE as a
+    missed decision from the withhold event, not from here.
+
+    It is an ADMINISTRATIVE row (src/record_class.py), so every model-call
+    reader excludes it. Its admin_class is the withhold class, one of
+    src/logging/tick_admission.REGISTERED_WITHHOLD_CLASSES, registered under
+    tick_admission_guards_ruling.md section 4, not the administrative set.
+    It carries no cycle_id (it must never account for a venue order in the
+    (V) id test), no executions, no stop evaluation (the book took no part in
+    the tick, or its stop sweep was suspended) and no portfolio snapshot (none
+    was taken; the book's state is the one its last row recorded)."""
+    effect = ("No model was called and no order was submitted for this book in this slot."
+              if scope == "intraday" else
+              "Its end-of-day stop sweep was suspended; its closing snapshot is recorded "
+              "as usual.")
+    return log_administrative_row(
+        model_key, run_date, admin_class=withhold_class, cycle_id=None,
+        executions=[], portfolio_snapshot_after=None, prompt_version=prompt_version,
+        execution_mode=execution_mode, inception_date=inception_date, stop_evaluation=[],
+        overall_reasoning=(f"Administrative row ({withhold_class}): the admission guard "
+                           f"{guard} withheld this book for slot {slot_id}. {effect}"),
+        extra={"withhold_class": withhold_class, "slot_id": slot_id, "scope": scope,
+               "guard": guard})

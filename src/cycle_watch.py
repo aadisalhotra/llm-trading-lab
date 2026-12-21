@@ -20,6 +20,13 @@ written after the model call and drifts by each model's latency. Records without
 `fetch_started_at` are not pipeline ticks; they are skipped here and never
 counted.
 
+A book withheld from the slot by an admission guard has a record too: the
+administrative row its withhold writes, which carries the withhold class and
+the slot identifier (H-RES-133 section 1.3; hub H-OPS-198). It counts as that
+book's record for the slot, matched by slot identifier, so the watcher writes no
+completeness row for a withheld book. The withhold itself is scored from the
+admission event.
+
 A record carries a failed model call too (api_success false), so a slot whose
 every call failed still counts as a cycle. That is completeness, which the
 existing per-model completeness alert covers. This module answers the earlier
@@ -158,8 +165,22 @@ def expected_slots(session_date: date, close_et: time) -> list[datetime]:
     return slots
 
 
+def slot_identifier(slot_utc: datetime) -> str:
+    """'YYYY-MM-DDTHH:MM' in ET: the slot_id the pipeline writes on its rows
+    (src/logging/tick_spacing.slot_identity)."""
+    return slot_utc.astimezone(ET).strftime("%Y-%m-%dT%H:%M")
+
+
+def is_withhold_row_for(rec: dict, slot_utc: datetime) -> bool:
+    """True for a withheld book's administrative row for this intraday slot."""
+    return (is_administrative_row(rec) and bool(rec.get("withhold_class"))
+            and rec.get("scope") == "intraday"
+            and rec.get("slot_id") == slot_identifier(slot_utc))
+
+
 def books_in_slot(lines_by_book: Mapping[str, Iterable[str]], slot_utc: datetime) -> dict[str, int]:
-    """Per book, how many decision records fall inside the slot.
+    """Per book, how many decision records fall inside the slot. A withheld
+    book's withhold row for the slot counts as its record.
 
     `lines_by_book` maps a book key to the raw JSONL lines of its month log. A
     malformed line is logged and skipped, never fatal: one corrupt line must
@@ -176,8 +197,12 @@ def books_in_slot(lines_by_book: Mapping[str, Iterable[str]], slot_utc: datetime
             except json.JSONDecodeError:
                 logger.warning("cycle_watch: %s line %d is not JSON; skipped", book, i + 1)
                 continue
-            # An administrative row (an EOD stop, a boundary force-cover)
-            # records no model call, so it is never a cycle for this book.
+            # A withheld book's row for this slot is its record for the slot.
+            if is_withhold_row_for(rec, slot_utc):
+                n += 1
+                continue
+            # Any other administrative row (an EOD stop, a boundary
+            # force-cover) records no model call, so it is never a cycle.
             if is_administrative_row(rec):
                 continue
             fetched = rec.get("fetch_started_at")
