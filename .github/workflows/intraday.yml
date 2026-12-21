@@ -42,8 +42,25 @@ on:
   # often delays the first tick of the day by 10-20 minutes; an
   # external trigger lands on time, then our self-chain job handles
   # every subsequent tick until close.
+  #
+  # Per-slot and EOD backups from cron-job.org (hub H-OPS-188; H-RES-111: a
+  # single network failure at checkout must not cost a slot). On 2026-12-18 the
+  # chain broke at checkout after the 15:00 tick, the `*/30` backup ran 111+
+  # minutes late, and only a manual dispatch produced that day's EOD rows.
+  #   slot-kick  at :01 and :31 past each slot, 09:31-15:31 ET  -> intraday
+  #   eod-kick   at about 16:20 and 17:30 ET                     -> end-of-day
+  # Neither is a second primary. The concurrency group below keeps at most ONE
+  # pending run, and a newer pending run cancels the older: on a healthy day the
+  # previous run holds the group (its chain sleeps to the slot), so a kick waits
+  # and is cancelled by the chain's own dispatch, or cancels it, and exactly one
+  # run takes the slot. A kick that does run in a slot already taken is a no-op:
+  # the boundary ledger and the slot guard in src/pipeline.py stop it before any
+  # model call or order. A second EOD pass is a no-op too: _eod_skip_reason skips
+  # it before any book loads once the day's rows exist, and the EOD boundary key
+  # suspends the stop sweep. Only when the chain is dead does a kick find the
+  # group free and run at once, and its own chain then resumes the day.
   repository_dispatch:
-    types: [market-open-kick]
+    types: [market-open-kick, slot-kick, eod-kick]
 
 permissions:
   contents: write
@@ -61,7 +78,17 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
+      # Checkout with retry (hub H-OPS-188; H-RES-111). On 2026-12-18 GitHub's
+      # network failed at checkout and one failure cost the 15:30 slot. Four
+      # attempts, waiting 20, 40 and 80 s between them: at most about 2.5
+      # minutes, well inside the slot guard's 10-minute start window
+      # (src/logging/tick_spacing.py start_window_minutes), so a retried run
+      # still decides its own slot. Every attempt pins the same ref and depth.
+      # The last attempt is not continue-on-error: four failures red the run,
+      # and fail-stop and notify-failure fire as before.
       - name: Checkout
+        id: checkout1
+        continue-on-error: true
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -82,6 +109,38 @@ jobs:
           # what this ref does. Worked example: 2026-08-17 14:34Z was created
           # 2s before the tick ahead of it pushed, ran 27 minutes later against
           # the pre-tick book, and lost the run to a conflict on every file.
+          ref: main
+      - name: Checkout retry wait 1
+        if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - name: Checkout (attempt 2)
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Checkout retry wait 2
+        if: steps.checkout2.outcome == 'failure'
+        run: sleep 40
+      - name: Checkout (attempt 3)
+        id: checkout3
+        if: steps.checkout2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - name: Checkout retry wait 3
+        if: steps.checkout3.outcome == 'failure'
+        run: sleep 80
+      - name: Checkout (attempt 4)
+        id: checkout4
+        if: steps.checkout3.outcome == 'failure'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
           ref: main
 
       - name: Set up Python
@@ -113,9 +172,14 @@ jobs:
           # GitHub-controlled and likewise not attacker-settable. `force` was the
           # only free-text sink in this workflow.
           INPUT_FORCE: ${{ github.event.inputs.force }}
+          # The repository_dispatch event type. The `types:` list above limits
+          # which values start a run, but it is bound to env like `force`, so it
+          # is never parsed as script.
+          DISPATCH_TYPE: ${{ github.event.action }}
         run: |
-          # The 22:00 UTC cron is the EOD wrap-up; everything else is intraday.
-          # workflow_dispatch overrides via the `mode` input.
+          # The 22:00 UTC cron and the external eod-kick are the EOD wrap-up;
+          # everything else (slot-kick, market-open-kick, the */30 cron) is
+          # intraday. workflow_dispatch overrides via the `mode` input.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             # Normalized to a strict boolean rather than passed through: only the
             # literal "true" enables force, anything else is false. This also
@@ -125,6 +189,9 @@ jobs:
             echo "mode=${{ github.event.inputs.mode }}" >> $GITHUB_OUTPUT
             echo "force=$FORCE" >> $GITHUB_OUTPUT
           elif [ "${{ github.event.schedule }}" = "0 22 * * 1-5" ]; then
+            echo "mode=end-of-day" >> $GITHUB_OUTPUT
+            echo "force=false" >> $GITHUB_OUTPUT
+          elif [ "${{ github.event_name }}" = "repository_dispatch" ] && [ "$DISPATCH_TYPE" = "eod-kick" ]; then
             echo "mode=end-of-day" >> $GITHUB_OUTPUT
             echo "force=false" >> $GITHUB_OUTPUT
           else
@@ -251,7 +318,37 @@ jobs:
       calendar: ${{ steps.check.outputs.calendar || steps.close.outputs.calendar }}
       calendar_detail: ${{ steps.check.outputs.calendar_detail || steps.close.outputs.calendar_detail }}
     steps:
-      - uses: actions/checkout@v4
+      # Checkout with retry, as in `run` (hub H-OPS-188). The gate fails open,
+      # but a gate lost to one network failure leaves the chain without the
+      # day's close: on an early-close day it would time the EOD dispatch from
+      # 16:00 instead of 13:00.
+      - name: Checkout
+        id: checkout1
+        continue-on-error: true
+        uses: actions/checkout@v4
+      - name: Checkout retry wait 1
+        if: steps.checkout1.outcome == 'failure'
+        run: sleep 20
+      - name: Checkout (attempt 2)
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@v4
+      - name: Checkout retry wait 2
+        if: steps.checkout2.outcome == 'failure'
+        run: sleep 40
+      - name: Checkout (attempt 3)
+        id: checkout3
+        if: steps.checkout2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@v4
+      - name: Checkout retry wait 3
+        if: steps.checkout3.outcome == 'failure'
+        run: sleep 80
+      - name: Checkout (attempt 4)
+        id: checkout4
+        if: steps.checkout3.outcome == 'failure'
+        uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -324,6 +421,7 @@ jobs:
     runs-on: ubuntu-latest
     if: >-
       success() && github.event.schedule != '0 22 * * 1-5' && github.event.inputs.mode != 'end-of-day'
+      && github.event.action != 'eod-kick'
       && needs.gate.outputs.trading != 'false'
     steps:
       - name: Checkout
@@ -413,7 +511,10 @@ jobs:
   # EOD wrap-up. The `0 22 * * 1-5` cron on the workflow is retained as a
   # belt-and-suspenders backup for the rare case where this chain job
   # itself fails — log_daily_snapshot is idempotent on date so a
-  # double-fire writes exactly one row per day.
+  # double-fire writes exactly one row per day. That cron has fired 3 to 13
+  # hours late since 2026-12-07, five times after midnight ET, when
+  # _eod_skip_reason skips the pass; the external eod-kick (see `on:`) is the
+  # backup that does not depend on GitHub's cron.
   chain:
     needs: [run, gate]
     runs-on: ubuntu-latest
@@ -423,9 +524,42 @@ jobs:
     # pipeline's own market-open check.
     if: >-
       success() && github.event.schedule != '0 22 * * 1-5' && github.event.inputs.mode != 'end-of-day'
+      && github.event.action != 'eod-kick'
       && (needs.gate.outputs.trading != 'false' || github.event.inputs.force == 'true')
     steps:
+      # Checkout with retry (hub H-OPS-188; H-RES-111). This is the step that
+      # failed on 2026-12-18 after the 15:00 tick: the chain died, the 15:30
+      # slot ran for no arm, and the day's EOD came only from a manual dispatch.
+      # The chain starts when the slot's `run` job ends, about 5-10 minutes into
+      # a 30-minute slot, so it can afford longer waits than `run`: 60, 120 and
+      # 240 s, about 7 minutes in all, and it still wakes for the next slot. The
+      # external slot-kick is the second line if all four attempts fail.
       - name: Checkout
+        id: checkout1
+        continue-on-error: true
+        uses: actions/checkout@v4
+      - name: Checkout retry wait 1
+        if: steps.checkout1.outcome == 'failure'
+        run: sleep 60
+      - name: Checkout (attempt 2)
+        id: checkout2
+        if: steps.checkout1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@v4
+      - name: Checkout retry wait 2
+        if: steps.checkout2.outcome == 'failure'
+        run: sleep 120
+      - name: Checkout (attempt 3)
+        id: checkout3
+        if: steps.checkout2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@v4
+      - name: Checkout retry wait 3
+        if: steps.checkout3.outcome == 'failure'
+        run: sleep 240
+      - name: Checkout (attempt 4)
+        id: checkout4
+        if: steps.checkout3.outcome == 'failure'
         uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
