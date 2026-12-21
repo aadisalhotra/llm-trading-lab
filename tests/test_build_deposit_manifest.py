@@ -1,7 +1,9 @@
 """scripts/build_deposit_manifest.py: the checks that must fail closed (H-RES-108 section 2.3, H-RES-109)."""
 import base64
+import hashlib
 import importlib.util
 import io
+import re
 import subprocess
 import sys
 import tarfile
@@ -132,12 +134,100 @@ def test_session_10_rulings_are_one_item_with_the_rulings_own_words():
     assert why in (ROOT / m.RR / "h_res_117_manifest_generator_review_2026-12-19.md").read_text(encoding="utf-8")
 
 
+# The rulings folder as deposited: `git ls-tree --name-only 0533e72ad docs/ops/research_rulings/`
+# at C, the deposit's source commit (65 files). Taken once and fixed here (hub H-OPS-190):
+# files added after the deposit are not part of it and fall outside these tests.
+DEPOSITED_RULINGS = (
+    "calibration_bound_amendment_2026-11-21.md",
+    "calibration_contingencies_ruling_2026-11-21.md",
+    "calibration_increments_ruling_2026-11-23.md",
+    "calibration_outcomes_record_2026-11-26.md",
+    "calibration_outcomes_rulings_2026-11-26.md",
+    "dashboard_lane_scope_ruling_2026-12-09.md",
+    "deadline_overhead_ruling_2026-11-22.md",
+    "deposit_base_and_seed_rulings_2026-12-14.md",
+    "drawdown_halt_defect_ruling_2026-12-15.md",
+    "epoch_label_wording_2026-12-10.md",
+    "epoch_label_wording_amendment_2026-12-10.md",
+    "fee_modelling_principles_2026-12-10.md",
+    "fingerprint_rotation_ruling_2026-11-22.md",
+    "google_arm_identity_event_rulings_2026-12-15.md",
+    "grok_cap_and_argon_reasoning_ruling_2026-11-27.md",
+    "h_res_108_manifest_and_cohort_options_2026-12-17.md",
+    "h_res_109_upload_set_conditions_2026-12-17.md",
+    "h_res_110_assembly_entries_and_barrier_ledger_wording_2026-12-17.md",
+    "h_res_111_session_10_missed_slot_ruling_2026-12-18.md",
+    "h_res_112_eod_occurrence_and_h_res_111_correction_2026-12-18.md",
+    "h_res_113_correction_to_h_res_112_2026-12-18.md",
+    "h_res_115_v1_json_field_check_2026-12-19.md",
+    "h_res_116_may_report_and_key_exemption_2026-12-19.md",
+    "h_res_117_manifest_generator_review_2026-12-19.md",
+    "h_res_118_v1_json_sign_off_2026-12-19.md",
+    "h_res_119_generator_ac0af1055_note_2026-12-19.md",
+    "h_res_120_check_7_first_parent_2026-12-19.md",
+    "h_res_24_rulings_2026-11-30.md",
+    "h_res_26_rulings_2026-12-01.md",
+    "h_res_28_rulings_2026-12-02.md",
+    "h_res_35_rulings_2026-12-04.md",
+    "h_res_38_overhead_ruling_2026-12-04.md",
+    "h_res_40_argon_and_comparison_ruling_2026-12-05.md",
+    "h_res_45_rulings_2026-12-07.md",
+    "h_res_47_overhead_exceedance_ruling_2026-12-08.md",
+    "h_res_53_rulings_2026-12-10.md",
+    "h_res_57_rulings_2026-12-11.md",
+    "h_res_59_60_64_rulings_2026-12-12.md",
+    "h_res_61_monthly_builder_rulings_2026-12-12.md",
+    "h_res_62_conservation_audit_rulings_2026-12-12.md",
+    "h_res_65_claude_anchors_correction_2026-12-12.md",
+    "h_res_76_78_rulings_2026-12-14.md",
+    "h_res_88_rulings_2026-12-15.md",
+    "h_res_90_rulings_2026-12-15.md",
+    "h_res_93_rulings_2026-12-15.md",
+    "lifecycle_and_identity_ruling_2026-11-22.md",
+    "news_coverage_disclosure_correction_2026-12-15.md",
+    "pilot_timeout_classification_ruling_2026-11-23.md",
+    "pilot_timeout_count_record_2026-12-09.md",
+    "pilot_timeout_groups_record_2026-12-09.md",
+    "probe_documentation_reading_ruling_2026-12-13.md",
+    "probe_outcome_rulings_2026-12-13.md",
+    "probe_recomputation_record_2026-12-13.md",
+    "reasoning_allowance_limit_ruling_2026-11-21.md",
+    "replay_environment_ruling_2026-12-03.md",
+    "replay_environment_ruling_2026-12-03_correction.md",
+    "replay_outcome_record_2026-12-03.md",
+    "selection_bias_and_v1_json_bases_2026-12-14.md",
+    "send_omit_measure_and_finish_reason_ruling_2026-11-21.md",
+    "slot_identity_guard_ruling_2026-11-21.md",
+    "streaming_and_send_omit_ruling_2026-11-21.md",
+    "temperature_honoured_or_ignored_method_2026-12-04.md",
+    "tick_deadline_and_calibration_rulings_2026-11-21.md",
+    "v1_json_values_ruling_2026-12-16.md",
+    "xai_probe_followup_ruling_2026-11-22.md",
+)
+
+
 def test_every_ruling_in_the_tree_is_incorporated_or_listed():
+    """Every ruling deposited at C is incorporated (PRE section 3.12) or listed as not deposited."""
     t312 = m.table((ROOT / m.PREREG).read_text(encoding="utf-8"), "### 3.12 Incorporated rulings and records")
     listed = [p for _, paths, _ in m.NOT_DEPOSITED for p in paths]
-    files = [m.RR + f.name for f in (ROOT / m.RR).iterdir()]
+    files = [m.RR + name for name in DEPOSITED_RULINGS]
+    assert len(files) == 65
     assert m.unclassified(files, t312, listed) == []
     assert m.unclassified([*files, m.RR + "new.md"], t312, listed) == [m.RR + "new.md"]
+
+
+MANIFEST_ROW = re.compile(r"^\| `(docs/ops/research_rulings/[^`]+)` \| (\d+) \| `([0-9a-f]{64})` \|", re.M)
+
+
+def test_deposited_rulings_are_never_edited():
+    """Every rulings file with a row in docs/DEPOSIT_MANIFEST.md still has that row's
+    sha256 and byte count. Hashed as git stores it (LF), so a Windows checkout's
+    CRLF copy reads the same as CI's."""
+    rows = MANIFEST_ROW.findall((ROOT / "docs/DEPOSIT_MANIFEST.md").read_text(encoding="utf-8"))
+    assert len(rows) == 47
+    for path, size, digest in rows:
+        data = (ROOT / path).read_bytes().replace(b"\r\n", b"\n")
+        assert (len(data), hashlib.sha256(data).hexdigest()) == (int(size), digest), path
 
 
 EV = m.EVIDENCE[0] + "page.html"

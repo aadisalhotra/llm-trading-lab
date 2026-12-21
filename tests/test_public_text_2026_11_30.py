@@ -131,7 +131,13 @@ def test_the_retired_copy_is_gone():
     for pat in (r"6 frontier", r"6-MODEL", r"6 MODELS", r"1\.5-year", r"~7 months",
                 r"Dec 1, 202[67]", r"Nov 30, 2026", r"always runs on its latest flagship"):
         assert not re.search(pat, HTML) and not re.search(pat, README), pat
-    assert not re.search(r"\(locked\)|is locked|was locked on|pre--registered", README)
+    assert not re.search(r"\(locked\)|is locked|was locked on", README)
+    # The badge became true at the filing on 2026-12-20 (H-OPS-196): it is allowed
+    # only on a line that links the filing's DOI, and at least one such line exists.
+    badge_lines = [ln for ln in README.splitlines() if "pre--registered" in ln]
+    assert badge_lines
+    for ln in badge_lines:
+        assert "https://doi.org/10.17605/OSF.IO/KX9N5" in ln, ln
     assert "⟨" not in README and "⟨" not in HTML
     assert "hub" not in HTML.lower().replace("github", "")
 
