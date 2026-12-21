@@ -5,7 +5,7 @@ decides whether a tick occurs; when it says *withhold*, no model is prompted
 and no order is possible, so the tick is a missing observation for G-COMPLETE,
 never a G-EXEC event (section 2, property 3). This module writes that event.
 
-Gate A's class, and since the (V) flag (H-RES-126 section 4.3) the three (V)
+Gate A's class, and since the (V) flag (H-RES-126 section 4.3) the four (V)
 classes, which are written here only when (V) ENFORCES:
 
     TICK_WITHHELD_GUARD_UNREADABLE   a duplicate guard's file is present and
@@ -14,19 +14,28 @@ classes, which are written here only when (V) ENFORCES:
 
     TICK_WITHHELD_VENUE_UNREACHABLE  the pre-trade venue query could not be
                                      completed; every venue book.
+    TICK_WITHHELD_VENUE_CHECK_ERROR  the check raised on our side, for any cause
+                                     other than a venue query that could not be
+                                     completed; every venue book. Not counted in
+                                     the venue-availability descriptor
+                                     (H-RES-133 section 1.2; registered by its
+                                     amendment row only if (V) enforces).
     BOOK_WITHHELD_UNACCOUNTED_ORDERS the id test failed for one book and the
                                      quantity test is clean; that book alone.
     TICK_WITHHELD_BOOKS_DIVERGED     the quantity test failed; every venue book.
 
-In shadow (the default) the three (V) classes appear only as a
-`would_withhold_class` on a verdict row in data/admission/venue_check/, never
+In shadow (the default) the (V) classes appear only on a verdict row, as a
+`would_withhold_class` or a `check_error`, in data/admission/venue_check/, never
 as an event in this file. DECISION_RECORD_LOST belongs to the offline replay
 and is not a withhold class. The closed set is checked by
 `REGISTERED_WITHHOLD_CLASSES`.
 
-A (V) withhold names only venue books, so a paper book still runs and its
-slot is a PARTIAL_CYCLE for the slot watcher, not a MISSED_CYCLE explained by
-this file; the cause field (H-RES-126 section 2) is where that is linked.
+A (V) withhold names only venue books, so a paper book still runs. Each
+withheld venue book also gets one administrative row in its own decision log
+for the slot, carrying the class and the slot identifier (H-RES-133 section
+1.3; hub H-OPS-198; src/logging/decision_log.log_admission_withhold_row), so the
+slot watcher counts the book as having its record and writes no completeness
+row for it.
 
 Scope (rev. 5). The guards also run at end of day, under an EOD boundary key,
 before the EOD stop sweep. An EOD withhold suspends only that sweep; the
@@ -65,6 +74,7 @@ TICK_WITHHELD_GUARD_UNREADABLE = "TICK_WITHHELD_GUARD_UNREADABLE"
 TICK_WITHHELD_VENUE_UNREACHABLE = "TICK_WITHHELD_VENUE_UNREACHABLE"
 BOOK_WITHHELD_UNACCOUNTED_ORDERS = "BOOK_WITHHELD_UNACCOUNTED_ORDERS"
 TICK_WITHHELD_BOOKS_DIVERGED = "TICK_WITHHELD_BOOKS_DIVERGED"
+TICK_WITHHELD_VENUE_CHECK_ERROR = "TICK_WITHHELD_VENUE_CHECK_ERROR"
 
 # The closed set of withhold classes that exist in code. Extends only by
 # registration (ruling section 4) and only when the emitting code lands.
@@ -73,6 +83,7 @@ REGISTERED_WITHHOLD_CLASSES = frozenset({
     TICK_WITHHELD_VENUE_UNREACHABLE,
     BOOK_WITHHELD_UNACCOUNTED_ORDERS,
     TICK_WITHHELD_BOOKS_DIVERGED,
+    TICK_WITHHELD_VENUE_CHECK_ERROR,
 })
 
 # Which guard withheld. Recorded so a person repairing the tick knows which

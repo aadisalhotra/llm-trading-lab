@@ -110,9 +110,10 @@ from .logging.tick_admission import (
 )
 from .logging.venue_check import is_enforced as venue_check_enforced
 from .logging.venue_check import run_shadow_check, withheld_books
+from .logging.venue_check import slot_identifier as venue_slot_identifier
 from .logging.call_inputs import CallInput, alert_if_flagged, retain_call_inputs
-from .logging.decision_log import (ADMIN_HALT_SENTENCE, log_administrative_row,
-                                   serialize_execution)
+from .logging.decision_log import (ADMIN_HALT_SENTENCE, log_admission_withhold_row,
+                                   log_administrative_row, serialize_execution)
 from .record_class import (ADMIN_CLASS_DRAWDOWN_HALT, ADMIN_CLASS_EOD_POSITION_STOP,
                            EOD_STOP_NOT_EXECUTABLE)
 
@@ -1498,21 +1499,32 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # so the registered latency stages are unaffected. It builds its own
     # read-only venue client; the Executor and the order path are untouched.
     #
-    # SHADOW unless the flag venue_check.enforced is true and the tick is at
-    # or after venue_check.enforced_from (H-RES-126 section 4.3; H-OPS-195):
-    # it records one verdict per venue book and pages, and changes nothing
-    # about this tick. ENFORCING, its withholds are admission-class (ruling
-    # section 2): a withheld book takes no part in this intraday tick (no stop
-    # sweep, no prompt, no order), and at end of day its stop sweep alone is
-    # suspended. Each class is written once as a registered withhold event.
+    # SHADOW unless the flag venue_check.enforced is true and this pass's slot
+    # is at or after the slot venue_check.enforced_from names (H-RES-126
+    # section 4.3; H-RES-133 section 1.4; H-OPS-197): it records one verdict
+    # per venue book and pages, and changes nothing about this tick.
+    # ENFORCING, its withholds are admission-class (ruling section 2): a
+    # withheld book takes no part in this intraday tick (no stop sweep, no
+    # prompt, no order), and at end of day its stop sweep alone is suspended.
+    # Each class is written once as a registered withhold event, and each
+    # withheld book gets its own row for the slot in its decision log
+    # (H-RES-133 section 1.3; H-OPS-198).
+    #
+    # FIRST POSSIBLE ORDER. This block runs before the Executor is built and
+    # before any book's thread starts; a book's first possible order is its
+    # pre-prompt stop sweep (run_one_model -> _position_stop_sweep ->
+    # executor.force_liquidate), reached only through the model loop below.
+    # So a check that cannot start, re-raised here under enforcement, fails
+    # the tick before any order (H-RES-133 section 1.2 item 2).
     v_withheld: dict[str, str] = {}
     if settings.get("mode") in _VENUE_MODES:
-        _v_enforced = venue_check_enforced(settings, datetime.now(timezone.utc))
+        _v_scope = SCOPE_EOD if is_eod else SCOPE_INTRADAY
+        _v_boundary = ((run_date.strftime("%Y-%m-%d"), EOD_SLOT) if is_eod
+                       else boundary_parts(run_date))
+        _v_slot = venue_slot_identifier(_v_boundary)
+        _v_enforced = venue_check_enforced(settings, _v_slot)
         try:
             _vbooks = venue_book_keys(active_model_keys(settings, run_date), settings)
-            _v_scope = SCOPE_EOD if is_eod else SCOPE_INTRADAY
-            _v_boundary = ((run_date.strftime("%Y-%m-%d"), EOD_SLOT) if is_eod
-                           else boundary_parts(run_date))
             _v_rows = run_shadow_check(
                 settings, _vbooks, datetime.now(timezone.utc),
                 scope=_v_scope, boundary=_v_boundary)
@@ -1537,6 +1549,18 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                     boundary=_v_boundary, scope=_v_scope))
             except Exception as e:  # noqa: BLE001 — the withhold stands regardless
                 logger.error("(V) withhold event could not be written: %s", e)
+        for _b in sorted(v_withheld):
+            # The book's own record for the slot: the slot watcher counts it,
+            # so it writes no completeness row for a withheld book.
+            try:
+                log_admission_withhold_row(
+                    _b, run_date, withhold_class=v_withheld[_b], slot_id=_v_slot,
+                    scope=_v_scope, guard=GUARD_VENUE_CHECK,
+                    prompt_version=settings.get("prompt_version", ""),
+                    execution_mode=effective_mode(_b, settings),
+                    inception_date=settings["experiment_start_date"])
+            except Exception as e:  # noqa: BLE001 — the withhold stands regardless
+                logger.error("[%s] (V) withhold row could not be written: %s", _b, e)
 
     # Pull market data — intraday 30m bars by default, daily fallback at EOD
     # so the closing prices match what the daily analytics expect.
@@ -1816,8 +1840,8 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # see the fourth route (the run succeeds); there, post-cycle reconciliation
     # covers only the pre-save half, by halting every venue book. The post-save
     # half is visible only to the pre-trade venue check (V), which runs in
-    # SHADOW unless the flag venue_check.enforced is true and the tick is at or
-    # after venue_check.enforced_from (src/logging/
+    # SHADOW unless the flag venue_check.enforced is true and the pass's slot is
+    # at or after the slot venue_check.enforced_from names (src/logging/
     # venue_check.py; H-RES-126 section 4.3): in shadow verdicts are recorded
     # and nothing is withheld. Gate B is met by (V) enforcing; on the fail-stop alone, go-live also
     # requires the nightly offline order-id set difference (ruling section 3).

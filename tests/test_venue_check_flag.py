@@ -12,9 +12,16 @@ recorded in the ledger". Until now `shadow` and `enforced` were hard-coded
     the book out of the tick (no model call, so no stop sweep and no order);
     at end of day only that book's stop sweep is suspended; each class is
     written once as a registered withhold event under guard `venue_check`.
-  * Enforcing, the check fails closed: a check that ran but errored withholds
-    every venue book (TICK_WITHHELD_VENUE_UNREACHABLE); a check that cannot
-    start fails the tick.
+  * Enforcing, the check fails closed: a venue query that cannot be completed
+    withholds every venue book as TICK_WITHHELD_VENUE_UNREACHABLE; any other
+    error in the check withholds every venue book as
+    TICK_WITHHELD_VENUE_CHECK_ERROR (H-RES-133 section 1.2); a check that
+    cannot start fails the tick, before any book's first possible order.
+  * The start is a slot identifier (H-RES-133 section 1.4; hub H-OPS-197): the
+    12-31 last slot and EOD pass are shadow, 01-04's first slot enforces.
+  * A withheld book gets one row in its own decision log for the slot, intraday
+    and at end of day, and the slot watcher writes no completeness row for it
+    (H-RES-133 section 1.3; hub H-OPS-198).
 """
 from __future__ import annotations
 
@@ -35,8 +42,10 @@ from src.portfolio.portfolio import IntradayState, Portfolio
 ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 11, 19, 15, 0, 5, tzinfo=timezone.utc)
 C1, C2 = "20261119T143005Z", "20261119T150005Z"
-START = "2026-11-01T09:30:00-05:00"            # before every tick these tests run
+START = "2026-11-02T09:30"                       # a slot before every tick these tests run
 ENFORCED = {"mode": "broker_paper", "venue_check": {"enforced": True, "enforced_from": START}}
+NOW_SLOT = "2026-11-19T10:00"                    # NOW's slot
+NOW_BOUNDARY = ("2026-11-19", "10:00")
 
 
 # ================================================================== the flag
@@ -51,44 +60,83 @@ ENFORCED = {"mode": "broker_paper", "venue_check": {"enforced": True, "enforced_
     ({"venue_check": {"enforced": 1, "enforced_from": START}}, False, True),
 ])
 def test_only_the_literal_true_enforces(settings, expected, problem):
-    on, why = vc.enforcement_state(settings, NOW)
+    on, why = vc.enforcement_state(settings, NOW_SLOT)
     assert on is expected and (why is not None) is problem
-    assert vc.is_enforced(settings, NOW) is expected
+    assert vc.is_enforced(settings, NOW_SLOT) is expected
 
 
-# The start time (hub H-OPS-195): the 01-04 open as the switch-on would set it.
-OPEN_0104 = "2027-01-04T09:30:00-05:00"
-OPEN_UTC = datetime(2027, 1, 4, 14, 30, tzinfo=timezone.utc)
+# The start (hub H-OPS-197): the first slot of 2027-01-04, as the switch-on sets it.
+FIRST_0104 = "2027-01-04T09:30"
 
 
-def _flag(enforced=True, start=OPEN_0104):
+def _flag(enforced=True, start=FIRST_0104):
     vcb = {"enforced": enforced}
     if start is not None:
         vcb["enforced_from"] = start
     return {"venue_check": vcb}
 
 
-def test_before_the_start_time_is_shadow():
-    assert vc.enforcement_state(_flag(), OPEN_UTC - timedelta(seconds=1)) == (False, None)
-    assert vc.enforcement_state(_flag(), datetime(2026, 12, 29, 21, 0, tzinfo=timezone.utc)) == (False, None)
+def test_the_slot_identifier_of_a_pass():
+    assert vc.slot_identifier(("2027-01-04", "09:30")) == FIRST_0104
+    assert vc.slot_identifier(("2026-12-31", "EOD")) == "2026-12-31TEOD"
+    assert vc.slot_identifier(None) is None
+    # the intraday form is the slot_id the pipeline writes on its rows
+    from src.logging.tick_spacing import slot_identity
+    when = datetime(2027, 1, 4, 9, 31, 12, tzinfo=ZoneInfo("America/New_York"))
+    assert slot_identity(when)[0] == FIRST_0104
 
 
-def test_at_or_after_the_start_time_is_enforced():
-    assert vc.enforcement_state(_flag(), OPEN_UTC) == (True, None)
-    assert vc.enforcement_state(_flag(), OPEN_UTC + timedelta(days=30)) == (True, None)
-    # the same instant written in UTC enforces at the same moment
-    assert vc.enforcement_state(_flag(start="2027-01-04T14:30:00Z"), OPEN_UTC) == (True, None)
+@pytest.mark.parametrize("slot", ["2026-12-29T15:30", "2026-12-31T09:30", "2026-12-31T15:30",
+                                  "2026-12-31TEOD"])
+def test_every_pass_before_the_first_slot_of_0104_is_shadow(slot):
+    # 12-31's last intraday slot and its EOD pass included
+    assert vc.enforcement_state(_flag(), slot) == (False, None)
 
 
-@pytest.mark.parametrize("start", [None, "", "   ", "next monday", "2027-13-04T09:30:00-05:00",
-                                   "2027-01-04T09:30:00", 1735999800, ["2027-01-04"]])
-def test_start_time_missing_or_malformed_is_shadow_and_names_the_problem(start):
-    on, why = vc.enforcement_state(_flag(start=start), OPEN_UTC + timedelta(days=1))
+@pytest.mark.parametrize("slot", [FIRST_0104, "2027-01-04T10:00", "2027-01-04T15:30",
+                                  "2027-01-04TEOD", "2027-01-05T09:30", "2027-02-01TEOD"])
+def test_the_first_slot_of_0104_and_every_later_pass_enforces(slot):
+    assert vc.enforcement_state(_flag(), slot) == (True, None)
+
+
+def test_both_sides_of_the_start_through_the_entry_point(monkeypatch):
+    """12-31's EOD pass returns shadow rows and 01-04's first slot enforcing
+    rows, from the one configuration the switch-on commit would carry."""
+    monkeypatch.setattr(vc, "record_rows", lambda rows, **k: True)
+    monkeypatch.setattr(vc, "run_check", lambda *a, **k: [
+        {"book": "gpt", "verdict": vc.PROCEED, "enforced": k["enforced"], "shadow": not k["enforced"],
+         "would_withhold_class": None, "open_orders_count": 0, "orders_examined": 0}])
+    import src.alerts as alerts_mod
+    monkeypatch.setattr(alerts_mod, "send_alert", lambda *a, **k: None)
+    settings = {"mode": "broker_paper", **_flag()}
+    before = vc.run_shadow_check(settings, ["gpt"], datetime(2026, 12, 31, 22, 20, tzinfo=timezone.utc),
+                                 scope=vc.SCOPE_EOD, boundary=("2026-12-31", "EOD"), broker=object())
+    first = vc.run_shadow_check(settings, ["gpt"], datetime(2027, 1, 4, 14, 31, tzinfo=timezone.utc),
+                                scope=vc.SCOPE_INTRADAY, boundary=("2027-01-04", "09:30"),
+                                broker=object())
+    assert (before[0]["shadow"], before[0]["enforced"]) == (True, False)
+    assert (first[0]["shadow"], first[0]["enforced"]) == (False, True)
+
+
+@pytest.mark.parametrize("start", [None, "", "   ", "next monday",
+                                   "2027-01-04T09:30:00-05:00",   # the superseded timestamp form
+                                   "2027-01-04T14:30:00Z", "2027-01-04 09:30", "2027-01-04T9:30",
+                                   "2027-01-04T09:15", "2027-01-04T09:00", "2027-01-04T16:00",
+                                   "2027-01-04TEOD", "2027-13-04T09:30", "2027-01-04t09:30",
+                                   1735999800, ["2027-01-04T09:30"]])
+def test_start_missing_or_not_a_slot_identifier_is_shadow_and_names_the_problem(start):
+    on, why = vc.enforcement_state(_flag(start=start), "2027-01-05T10:00")
     assert on is False and why and "enforced_from" in why
 
 
-def test_enforced_false_with_a_valid_start_time_is_shadow():
-    assert vc.enforcement_state(_flag(enforced=False), OPEN_UTC + timedelta(days=1)) == (False, None)
+@pytest.mark.parametrize("slot", [None, "", "2027-01-05", "2027-01-05T10:15", "2027-01-05T16:00"])
+def test_a_pass_without_a_valid_slot_identifier_is_shadow_and_names_the_problem(slot):
+    on, why = vc.enforcement_state(_flag(), slot)
+    assert on is False and why and "slot identifier" in why
+
+
+def test_enforced_false_with_a_valid_start_is_shadow():
+    assert vc.enforcement_state(_flag(enforced=False), "2027-01-05T10:00") == (False, None)
 
 
 def test_a_flag_problem_is_recorded_once_a_day_and_the_check_stays_shadow(monkeypatch):
@@ -100,8 +148,9 @@ def test_a_flag_problem_is_recorded_once_a_day_and_the_check_stays_shadow(monkey
     import src.alerts as alerts_mod
     monkeypatch.setattr(alerts_mod, "send_alert",
                         lambda sev, title, *a, **k: sent.append((sev, title, k.get("dedup_key"))))
-    rows = vc.run_shadow_check({"mode": "broker_paper", **_flag(start="2027-01-04T09:30:00")},
-                               ["gpt"], OPEN_UTC + timedelta(days=1), scope=vc.SCOPE_INTRADAY,
+    rows = vc.run_shadow_check({"mode": "broker_paper", **_flag(start="2027-01-04T09:30:00-05:00")},
+                               ["gpt"], datetime(2027, 1, 5, 15, 0, 5, tzinfo=timezone.utc),
+                               scope=vc.SCOPE_INTRADAY, boundary=("2027-01-05", "10:00"),
                                broker=object())
     assert rows[0]["enforced"] is False
     assert sent == [("WARN", "(V) flag not applied: staying in shadow", "venue_check_flag:2027-01-05")]
@@ -109,7 +158,7 @@ def test_a_flag_problem_is_recorded_once_a_day_and_the_check_stays_shadow(monkey
 
 def test_the_committed_configuration_is_shadow():
     settings = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
-    assert vc.enforcement_state(settings, OPEN_UTC + timedelta(days=1)) == (False, None)
+    assert vc.enforcement_state(settings, "2027-01-05T10:00") == (False, None)
 
 
 # ============================================================ the check rows
@@ -178,7 +227,7 @@ def _entry(monkeypatch, settings, run_check):
     import src.alerts as alerts_mod
     monkeypatch.setattr(alerts_mod, "send_alert", lambda sev, title, *a, **k: sent.append((sev, title)))
     rows = vc.run_shadow_check(settings, ["gpt", "grok"], NOW, scope=vc.SCOPE_INTRADAY,
-                               broker=object())
+                               boundary=NOW_BOUNDARY, broker=object())
     return rows, recorded, sent
 
 
@@ -188,12 +237,79 @@ def test_shadow_check_error_still_withholds_nothing(monkeypatch):
     assert sent == [("WARN", "(V) shadow check did not run")]
 
 
-def test_enforced_check_error_fails_closed_and_pages_critical(monkeypatch):
+def test_enforced_check_error_fails_closed_as_check_error_and_pages_critical(monkeypatch):
     rows, recorded, sent = _entry(monkeypatch, ENFORCED, lambda *a, **k: 1 / 0)
     assert recorded == rows and all(r["enforced"] and r["check_error"] for r in rows)
+    assert vc.withheld_books(rows) == {"gpt": vc.TICK_WITHHELD_VENUE_CHECK_ERROR,
+                                       "grok": vc.TICK_WITHHELD_VENUE_CHECK_ERROR}
+    assert sent == [("CRITICAL", "(V) check did not run: venue books withheld")]
+
+
+def _real_entry(tmp_path, monkeypatch, broker, quantity_test, settings=ENFORCED):
+    """run_shadow_check over the REAL run_check, with only the venue and the
+    quantity test stood in for."""
+    d = tmp_path / "trades"
+    d.mkdir(exist_ok=True)
+    for book in ("gpt", "grok"):
+        (d / f"{book}_2026-11.jsonl").write_text(json.dumps({"cycle_id": C1}) + "\n",
+                                                encoding="utf-8")
+    real = vc.run_check
+    monkeypatch.setattr(vc, "run_check", lambda b, books, now, **k: real(
+        b, books, now, trades_dir=d, repairs_path=tmp_path / "repairs.jsonl",
+        verdict_dir=tmp_path / "vc", quantity_test=quantity_test, **k))
+    monkeypatch.setattr(vc, "record_rows", lambda rows, **k: True)
+    import src.alerts as alerts_mod
+    monkeypatch.setattr(alerts_mod, "send_alert", lambda *a, **k: None)
+    return vc.run_shadow_check(settings, ["gpt", "grok"], NOW, scope=vc.SCOPE_INTRADAY,
+                               boundary=NOW_BOUNDARY, broker=broker)
+
+
+class _AccountDown:
+    """Order queries answer; the account query (reconcile's) cannot be completed."""
+    def _request(self, method, path, params=None, body=None):
+        return []
+
+    def get_account(self):
+        raise TimeoutError("account query timed out")
+
+
+def test_a_venue_query_that_cannot_be_completed_is_unreachable(tmp_path, monkeypatch):
+    # the order query itself
+    rows = _real_entry(tmp_path, monkeypatch, _Broker([], down=True),
+                       lambda b, books, cyc: SimpleNamespace(clean=True, events=[]))
     assert vc.withheld_books(rows) == {"gpt": vc.TICK_WITHHELD_VENUE_UNREACHABLE,
                                        "grok": vc.TICK_WITHHELD_VENUE_UNREACHABLE}
-    assert sent == [("CRITICAL", "(V) check did not run: venue books withheld")]
+    assert all(not r.get("check_error") and r["venue_reachable"] is False for r in rows)
+
+
+def test_a_venue_query_inside_the_quantity_test_is_unreachable(tmp_path, monkeypatch):
+    rows = _real_entry(tmp_path, monkeypatch, _AccountDown(),
+                       lambda b, books, cyc: b.get_account())
+    assert vc.withheld_books(rows) == {"gpt": vc.TICK_WITHHELD_VENUE_UNREACHABLE,
+                                       "grok": vc.TICK_WITHHELD_VENUE_UNREACHABLE}
+    assert "account query timed out" in rows[0]["venue_error"]
+
+
+def test_an_error_on_our_side_inside_the_check_is_a_check_error(tmp_path, monkeypatch):
+    def quantity_test(b, books, cyc):
+        raise ValueError("portfolio file unreadable")      # ours, not the venue's
+    rows = _real_entry(tmp_path, monkeypatch, _Broker([]), quantity_test)
+    assert all("portfolio file unreadable" in r["check_error"] for r in rows)
+    assert vc.withheld_books(rows) == {"gpt": vc.TICK_WITHHELD_VENUE_CHECK_ERROR,
+                                       "grok": vc.TICK_WITHHELD_VENUE_CHECK_ERROR}
+
+
+def test_in_shadow_neither_error_withholds(tmp_path, monkeypatch):
+    shadow = {"mode": "broker_paper"}
+    down = _real_entry(tmp_path, monkeypatch, _Broker([], down=True),
+                       lambda b, books, cyc: SimpleNamespace(clean=True, events=[]), shadow)
+    assert {r["would_withhold_class"] for r in down} == {vc.TICK_WITHHELD_VENUE_UNREACHABLE}
+    assert vc.withheld_books(down) == {}
+
+    def ours(b, books, cyc):
+        raise ValueError("ours")
+    err = _real_entry(tmp_path, monkeypatch, _Broker([]), ours, shadow)
+    assert all(r["check_error"] for r in err) and vc.withheld_books(err) == {}
 
 
 def test_enforced_withhold_pages_as_a_withhold_not_a_would_withhold(monkeypatch):
@@ -208,21 +324,22 @@ def test_enforced_withhold_pages_as_a_withhold_not_a_would_withhold(monkeypatch)
 
 # ====================================================== the withhold classes
 
-def test_the_three_v_classes_are_registered_withhold_events_under_their_own_guard():
+def test_the_four_v_classes_are_registered_withhold_events_under_their_own_guard():
     for cls in (vc.TICK_WITHHELD_VENUE_UNREACHABLE, vc.BOOK_WITHHELD_UNACCOUNTED_ORDERS,
-                vc.TICK_WITHHELD_BOOKS_DIVERGED):
+                vc.TICK_WITHHELD_BOOKS_DIVERGED, vc.TICK_WITHHELD_VENUE_CHECK_ERROR):
         assert cls in ta.REGISTERED_WITHHOLD_CLASSES
         row = ta.build_withhold_event(cls, guard=ta.GUARD_VENUE_CHECK, now_utc=NOW,
                                       books=["grok"], files=[], reason=cls.lower())
         assert (row["event"], row["guard"], row["models_prompted"], row["orders_submitted"]) == (
             cls, "venue_check", 0, 0)
     assert (ta.TICK_WITHHELD_VENUE_UNREACHABLE, ta.BOOK_WITHHELD_UNACCOUNTED_ORDERS,
-            ta.TICK_WITHHELD_BOOKS_DIVERGED) == (
+            ta.TICK_WITHHELD_BOOKS_DIVERGED, ta.TICK_WITHHELD_VENUE_CHECK_ERROR) == (
         vc.TICK_WITHHELD_VENUE_UNREACHABLE, vc.BOOK_WITHHELD_UNACCOUNTED_ORDERS,
-        vc.TICK_WITHHELD_BOOKS_DIVERGED)
+        vc.TICK_WITHHELD_BOOKS_DIVERGED, vc.TICK_WITHHELD_VENUE_CHECK_ERROR)
     assert ta.REGISTERED_WITHHOLD_CLASSES == {
         ta.TICK_WITHHELD_GUARD_UNREADABLE, ta.TICK_WITHHELD_VENUE_UNREACHABLE,
-        ta.BOOK_WITHHELD_UNACCOUNTED_ORDERS, ta.TICK_WITHHELD_BOOKS_DIVERGED}
+        ta.BOOK_WITHHELD_UNACCOUNTED_ORDERS, ta.TICK_WITHHELD_BOOKS_DIVERGED,
+        ta.TICK_WITHHELD_VENUE_CHECK_ERROR}
 
 
 # ================================================================ the pipeline
@@ -240,11 +357,18 @@ def _frame(close=100.0):
 
 
 @pytest.fixture
-def tick(monkeypatch):
+def tick(monkeypatch, tmp_path):
     """Run the real run_pipeline to and through the model loop, with (V)'s
-    rows given and every model call recorded instead of made."""
+    rows given and every model call recorded instead of made. Decision-log
+    rows go to tmp_path/trades; `calls["order"]` records, in order, the check,
+    the Executor's construction and each book's run."""
+    import src.logging.decision_log as decision_log
+    trades = tmp_path / "trades"
+    monkeypatch.setattr(decision_log, "TRADES_DIR", trades)
+
     def run(when, mode, v_rows, flag, overrides=None):
-        calls = {k: [] for k in ("models", "withholds", "alerts", "barrier")}
+        calls = {k: [] for k in ("models", "withholds", "alerts", "barrier", "order")}
+        calls["trades_dir"] = trades
 
         class Frozen(datetime):
             @classmethod
@@ -253,7 +377,7 @@ def tick(monkeypatch):
 
         settings = {
             "mode": "broker_paper", "phase": "test", "benchmark_ticker": "SPY",
-            "prompt_version": "v4",
+            "prompt_version": "v4", "experiment_start_date": "2026-04-08",
             "models": {k: {"provider": "fake", "model": f"fake-{k}", "enabled": True} for k in BOOKS},
             "portfolio_rules": {"max_trades_per_day": 150},
         }
@@ -278,11 +402,12 @@ def tick(monkeypatch):
             "load_universe": lambda: {"tickers": ["KO"]},
             "load_portfolio": lambda k: books[k], "save_portfolio": lambda p: None,
             "get_adapter": lambda *a: SimpleNamespace(), "hash_inputs": lambda *_: "h",
-            "Executor": lambda: SimpleNamespace(broker_enabled=True, broker="fake", cycle_id="cyc",
-                                                settings=settings),
+            "Executor": lambda: calls["order"].append("executor") or SimpleNamespace(
+                broker_enabled=True, broker="fake", cycle_id="cyc", settings=settings),
             "CycleBarrier": lambda **k: calls["barrier"].append(sorted(k["expected_books"])),
             "rotation_tick": lambda *_: 0,
             "venue_book_keys": lambda keys, s: [k for k in keys if k in VENUE],
+            "effective_mode": lambda mk, s=None: "broker_paper" if mk in VENUE else "paper",
             "run_post_cycle_reconciliation": lambda *a: None,
             "write_session_descriptor": lambda *a: None,
             "record_data_availability": lambda **k: None,
@@ -298,9 +423,10 @@ def tick(monkeypatch):
                 withhold=False, unreadable=[], reason="ok", skip=False, missed=False),
             "record_withhold": lambda row, **k: calls["withholds"].append(row) or True,
             "mark_boundary_handled": lambda *a, **k: True,
-            "run_shadow_check": lambda *a, **k: v_rows,
-            "run_one_model": lambda mk, *a, **k: calls["models"].append(
-                (mk, k.get("eod_stops_suspended"))) or {"model_key": mk, "status": "OK"},
+            "run_shadow_check": lambda *a, **k: calls["order"].append("check") or v_rows,
+            "run_one_model": lambda mk, *a, **k: calls["order"].append(f"run:{mk}") or calls[
+                "models"].append((mk, k.get("eod_stops_suspended"))) or {"model_key": mk,
+                                                                          "status": "OK"},
             **(overrides or {}),
         }.items():
             if hasattr(pipeline, name):
@@ -385,3 +511,133 @@ def test_shadow_check_that_cannot_start_costs_nothing(tick):
                      overrides={"venue_book_keys": _first_call_fails()})
     assert rc == 0 and sorted(mk for mk, _ in calls["models"]) == list(BOOKS)
     assert calls["withholds"] == []
+
+
+def test_a_check_that_cannot_start_fails_before_any_possible_order(tick):
+    """H-RES-133 section 1.2 item 2: the failure comes before the book's first
+    possible order, the pre-prompt stop sweep inside run_one_model. Under
+    enforcement nothing after the check runs: no Executor is built and no
+    book's run starts. The control shows the same instruments do see the
+    Executor and every book's run when the check starts."""
+    seen = []
+
+    def fail_first(keys, s):
+        seen.append("venue_book_keys")
+        raise RuntimeError("cannot list books")
+
+    def executor():
+        seen.append("executor")
+        return SimpleNamespace(broker_enabled=True, broker="fake", cycle_id="cyc", settings={})
+
+    def one_model(mk, *a, **k):
+        seen.append(f"run:{mk}")
+        return {"model_key": mk, "status": "OK"}
+
+    with pytest.raises(RuntimeError, match="cannot list books"):
+        tick(INTRADAY, "intraday", [], True, overrides={
+            "venue_book_keys": fail_first, "Executor": executor, "run_one_model": one_model})
+    assert seen == ["venue_book_keys"]                   # no Executor, no book run, no stop sweep
+
+    seen.clear()
+    rc, calls = tick(INTRADAY, "intraday", [], True)     # control: the same tick, check starts
+    assert rc == 0
+    assert calls["order"][:2] == ["check", "executor"]
+    assert sorted(o for o in calls["order"] if o.startswith("run:")) == [f"run:{b}" for b in BOOKS]
+
+
+def test_the_check_precedes_the_stop_sweep_in_the_source():
+    """By file and line: in src/pipeline.py, run_pipeline calls the check before
+    it builds the Executor and before the model loop that calls run_one_model;
+    run_one_model's first possible order is _position_stop_sweep."""
+    import inspect
+    src = inspect.getsource(pipeline.run_pipeline)
+    check = src.index("_vbooks = venue_book_keys(")
+    reraise = src.index("raise", src.index("if _v_enforced:"))
+    assert check < reraise < src.index("executor = Executor()") < src.index("run_one_model(")
+    one = inspect.getsource(pipeline.run_one_model)
+    first_order = one.index("_position_stop_sweep(")
+    for order_path in ("force_liquidate", "executor.execute", "submit_order", ".execute("):
+        assert order_path not in one[:first_order], order_path
+
+
+def _withhold_rows(trades, book, month="2026-11"):
+    p = trades / f"{book}_{month}.jsonl"
+    if not p.exists():
+        return []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def test_an_intraday_withhold_writes_one_row_per_withheld_book_for_the_slot(tick):
+    rows = _rows({b: vc.TICK_WITHHELD_BOOKS_DIVERGED for b in VENUE}, enforced=True)
+    rc, calls = tick(INTRADAY, "intraday", rows, True)
+    assert rc == 0
+    for b in VENUE:
+        (r,) = _withhold_rows(calls["trades_dir"], b)
+        assert (r["record_class"], r["admin_class"], r["withhold_class"], r["slot_id"],
+                r["scope"], r["guard"]) == ("ADMINISTRATIVE", vc.TICK_WITHHELD_BOOKS_DIVERGED,
+                                            vc.TICK_WITHHELD_BOOKS_DIVERGED, "2026-11-12T11:00",
+                                            "intraday", "venue_check")
+        assert r["cycle_id"] is None and r["executions"] == [] and r["api_success"] is None
+    assert _withhold_rows(calls["trades_dir"], "paper_c") == []   # a paper book is never withheld
+
+
+def test_an_eod_withhold_writes_the_row_too(tick):
+    rows = _rows({"book_b": vc.BOOK_WITHHELD_UNACCOUNTED_ORDERS}, enforced=True)
+    rc, calls = tick(EOD, "end-of-day", rows, True)
+    (r,) = _withhold_rows(calls["trades_dir"], "book_b")
+    assert (r["withhold_class"], r["slot_id"], r["scope"]) == (
+        vc.BOOK_WITHHELD_UNACCOUNTED_ORDERS, "2026-11-12TEOD", "EOD")
+    assert _withhold_rows(calls["trades_dir"], "book_a") == []
+
+
+def test_shadow_writes_no_withhold_row(tick):
+    rows = _rows({"book_a": vc.BOOK_WITHHELD_UNACCOUNTED_ORDERS}, enforced=False)
+    rc, calls = tick(INTRADAY, "intraday", rows, None)
+    assert all(_withhold_rows(calls["trades_dir"], b) == [] for b in BOOKS)
+
+
+# ======================================================== the slot watcher
+
+def _watch(tmp_path, withhold_slot=None, withhold_scope="intraday"):
+    """One 11:00 slot on 2026-11-12: book_b and paper_c decided, book_a was
+    withheld by (V) and has only its withhold row (or none)."""
+    from datetime import date, time
+    import src.cycle_watch as cw
+    import src.logging.decision_log as decision_log
+    trades = tmp_path / "watch_trades"
+    trades.mkdir()
+    fetched = "2026-11-12T16:00:03+00:00"                # 11:00 ET
+    for b in ("book_b", "paper_c"):
+        (trades / f"{b}_2026-11.jsonl").write_text(
+            json.dumps({"fetch_started_at": fetched, "provider": "fake", "slot_id": "2026-11-12T11:00"})
+            + "\n", encoding="utf-8")
+    if withhold_slot is not None:
+        old = decision_log.TRADES_DIR
+        decision_log.TRADES_DIR = trades
+        try:
+            decision_log.log_admission_withhold_row(
+                "book_a", datetime(2026, 11, 12, 11, 1, tzinfo=ET),
+                withhold_class=vc.BOOK_WITHHELD_UNACCOUNTED_ORDERS, slot_id=withhold_slot,
+                scope=withhold_scope, guard="venue_check", prompt_version="v4",
+                execution_mode="broker_paper", inception_date="2026-04-08")
+        finally:
+            decision_log.TRADES_DIR = old
+    events = cw.day_events(trades, list(BOOKS), date(2026, 11, 12), time(11, 30),
+                           detected_by="test", admission_dir=tmp_path / "adm")
+    return [e for e in events if e["slot_et"] == "11:00"]
+
+
+def test_slot_watch_writes_no_completeness_row_for_a_withheld_book(tmp_path):
+    assert _watch(tmp_path, withhold_slot="2026-11-12T11:00") == []
+
+
+def test_slot_watch_control_without_the_row_the_book_is_missing(tmp_path):
+    (ev,) = _watch(tmp_path)
+    assert ev["kind"] == "PARTIAL_CYCLE" and "book_a" not in ev["books_with_record"]
+
+
+@pytest.mark.parametrize("slot,scope", [("2026-11-12T10:30", "intraday"),   # another slot
+                                        ("2026-11-12TEOD", "EOD")])          # the EOD pass
+def test_a_withhold_row_counts_only_for_its_own_intraday_slot(tmp_path, slot, scope):
+    (ev,) = _watch(tmp_path, withhold_slot=slot, withhold_scope=scope)
+    assert ev["kind"] == "PARTIAL_CYCLE" and "book_a" not in ev["books_with_record"]
