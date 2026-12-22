@@ -26,8 +26,12 @@ counts as finished from 20:30 ET.
 
 captures_<YYYY-MM>.jsonl has one row per run: counts, the account's cash after
 the postings, and for the session the inputs of the by-hand reconciliation
-(docs/ops/nightly_reconciliation_template.md): fees by type, and by book the sell
-proceeds, executed fills and executed shares. It allocates nothing.
+(docs/ops/nightly_reconciliation_template.md): fees by type, and by book the bases of
+h_res_135_fee_allocation_conflict_ruling_2026-12-22.md: sell proceeds (REG),
+executed fills (CAT), shares sold or sell fills (TAF). An executed fill is one FILL
+activity, partial fills counted singly, which is what the venue bills: its CAT
+"trades" equal that count on all 33 days posted from 2026-11-04 to 2026-12-21.
+It allocates nothing.
 
 The repo is public. The account number and id are removed from every row (the
 venue writes the number into fee descriptions), and nothing is written if one,
@@ -170,11 +174,13 @@ def session_inputs(rows: list[dict], day: str) -> dict[str, Any]:
             untagged.append(a["id"])
             continue
         b = by_book.setdefault(r["book"], {"sell_proceeds": Decimal(0), "shares_sold": Decimal(0),
-                                           "executed_shares": Decimal(0), "executed_fills": 0})
+                                           "executed_shares": Decimal(0), "executed_fills": 0,
+                                           "sell_fills": 0})
         qty = Decimal(str(a["qty"]))
         b["executed_fills"] += 1
         b["executed_shares"] += qty
         if str(a["side"]).startswith("sell"):
+            b["sell_fills"] += 1
             b["shares_sold"] += qty
             b["sell_proceeds"] += qty * Decimal(str(a["price"]))
     return {"postings": {k: str(v) for k, v in sorted(postings.items())},

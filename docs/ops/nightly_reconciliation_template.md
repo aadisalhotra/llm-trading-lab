@@ -30,20 +30,28 @@ Other cash postings for the session (dividends, interest, journals): ________
 
 ## 2. Allocation under the registered rule
 
-An order-attached fee goes whole to the book that placed the order. Fees the barrier probe caused go to the probe's administrative cash.
+The rule (`h_res_135_fee_allocation_conflict_ruling_2026-12-22.md`):
 
-| Book | Sell proceeds | REG | Executed fills | CAT | Shares sold | TAF | Total |
+- **A fee posted against an identifiable order** goes whole to the book that placed it.
+- **REG:** by each book's sell proceeds (`sell_proceeds`).
+- **CAT:** by each book's count of executed fills (`executed_fills`). Billed on a day with no execution in any book, it goes to the reserve.
+- **TAF:** by shares sold (`shares_sold`). If the venue's postings show it billed per execution at its cent minimum, by each book's count of sell fills (`sell_fills`). Say which case applies; the first live postings are reported to the hub.
+- **Rounding:** each book's allocation is rounded half-up to the cent. The residue, of either sign, goes to the reserve. No residue goes to a book.
+
+| Book | Sell proceeds | REG | Executed fills | CAT | TAF base | TAF | Total |
 |---|---|---|---|---|---|---|---|
 | cb_sonnet | | | | | | | |
 | cb_opus | | | | | | | |
 | cb_astra | | | | | | | |
 | cb_grok | | | | | | | |
-| cb_argon | | | | | | | |
-| probe (administrative) | | | | | | | |
-| Left-over cent | n/a | | n/a | | n/a | | |
-| **Total (must equal §1)** | | | | | | | |
+| gemini (if in the Go record) | | | | | | | |
+| **Books, total** | | | | | | | |
+| Reserve (residue, + or −) | n/a | | n/a | | n/a | | |
+| **Books + reserve (must equal §1 exactly)** | | | | | | | |
 
-CAT basis used: ________. Left-over cent to: ________. (Rule: ________)
+TAF base used: shares sold / sell fills. Evidence: ________
+
+Cumulative residue in the reserve since 2027-01-04: ________
 
 ## 3. Level-2 drift
 

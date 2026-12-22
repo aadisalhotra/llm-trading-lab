@@ -87,10 +87,17 @@ def test_every_activity_type_is_kept_and_fills_carry_their_book(tmp_path):
     assert rows["f1"]["activity"] == v.activities[0]                 # raw
     assert row["postings"] == {"DIV": "0.11", "FEE/CAT": "-0.01", "FEE/REG": "-0.03"}
     assert row["fills_by_book"]["cb_opus"] == {"sell_proceeds": "21.0", "shares_sold": "2",
-                                               "executed_shares": "2", "executed_fills": 1}
+                                               "executed_shares": "2", "executed_fills": 1, "sell_fills": 1}
     assert row["fills_by_book"]["FORCED_PROBE_X"]["sell_proceeds"] == "0"
+    assert row["fills_by_book"]["FORCED_PROBE_X"]["sell_fills"] == 0
     assert row["clean"] and not row["fee_posting_absent"]
     assert {m for m, _ in v.calls} == {"GET"}
+
+
+def test_partial_fills_of_one_order_count_singly(tmp_path):
+    v = Venue([order("o1", f"cb_opus-{CYC}-00-a0")], [fill("f1", "o1", qty="1"), fill("f2", "o1", qty="1")])
+    book = run_capture(v, tmp_path)["fills_by_book"]["cb_opus"]
+    assert (book["executed_fills"], book["sell_fills"], book["shares_sold"]) == (2, 2, "2")
 
 
 def test_a_second_run_adds_nothing_and_a_late_fee_is_picked_up(tmp_path):
