@@ -40,227 +40,31 @@
     ]
   },
   "daily": {
-    "date": "2026-12-21",
-    "sent_count": 10,
+    "date": "2026-12-22",
+    "sent_count": 2,
     "dedup_keys": [
-      "identity_mismatch:cb_argon:2026-12-21",
-      "api_failure:cb_argon",
-      "macro_event:Geopolitical shock",
-      "completeness:cb_argon:2026-12-21",
-      "ath:claude",
-      "ath:gpt",
-      "ath:gemini",
-      "ath:grok",
-      "ath:claude_opus",
-      "ath:cb_sonnet",
-      "ath:cb_opus",
-      "ath:cb_grok",
-      "ath:cb_argon",
-      "news:RTX:7ec86a2aaa"
+      "identity_mismatch:cb_argon:2026-12-22",
+      "api_failure:cb_argon"
     ],
-    "overflow": [
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Opus 5.5 hit a new all-time high",
-        "body": "Claude Opus 5.5 closed at a new all-time high of <b>$2,025.96</b>, above its prior peak of $2,012.80 (after 11 trading days).",
-        "context": {
-          "model": "cb_opus",
-          "models": [
-            "Claude Opus 5.5"
-          ],
-          "numbers": {
-            "New high": "$2,025.96",
-            "Prior peak": "$2,012.80",
-            "Cumulative return": "+1.30%"
-          }
-        },
-        "fired_at_et": "2026-12-21 17:08 ET",
-        "timestamp": "2026-12-21T22:08:41.271237+00:00"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Grok 4.7 hit a new all-time high",
-        "body": "Grok 4.7 closed at a new all-time high of <b>$2,019.83</b>, above its prior peak of $2,016.20 (after 11 trading days).",
-        "context": {
-          "model": "cb_grok",
-          "models": [
-            "Grok 4.7"
-          ],
-          "numbers": {
-            "New high": "$2,019.83",
-            "Prior peak": "$2,016.20",
-            "Cumulative return": "+0.99%"
-          }
-        },
-        "fired_at_et": "2026-12-21 17:08 ET",
-        "timestamp": "2026-12-21T22:08:41.272277+00:00"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Gemini 4 Argon hit a new all-time high",
-        "body": "Gemini 4 Argon closed at a new all-time high of <b>$2,060.96</b>, above its prior peak of $2,044.43 (after 11 trading days).",
-        "context": {
-          "model": "cb_argon",
-          "models": [
-            "Gemini 4 Argon"
-          ],
-          "numbers": {
-            "New high": "$2,060.96",
-            "Prior peak": "$2,044.43",
-            "Cumulative return": "+3.05%"
-          }
-        },
-        "fired_at_et": "2026-12-21 17:08 ET",
-        "timestamp": "2026-12-21T22:08:41.273833+00:00"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on RTX (held by 8)",
-        "body": "A <b>very positive</b> headline (sentiment +0.74) is affecting <b>RTX</b>, held by 8 models (Claude Opus 4.6, Claude Opus 5.5, Claude Sonnet 4.6, Claude Sonnet 5.5, DeepSeek V4 Pro, GPT-5.4, Grok 4.20 (Reasoning), Grok 4.7):<br><i>&ldquo;Can Rising Demand for Assured Navigation Systems Boost RTX's Growth?&rdquo;</i> \u2014 Yahoo.",
-        "context": {
-          "models": [
-            "Claude Opus 4.6",
-            "Claude Opus 5.5",
-            "Claude Sonnet 4.6",
-            "Claude Sonnet 5.5",
-            "DeepSeek V4 Pro",
-            "GPT-5.4",
-            "Grok 4.20 (Reasoning)",
-            "Grok 4.7"
-          ],
-          "numbers": {
-            "Ticker": "RTX",
-            "Sentiment": "+0.74 (very positive)",
-            "Models holding": "8",
-            "Source": "Yahoo"
-          }
-        },
-        "fired_at_et": "2026-12-21 17:08 ET",
-        "timestamp": "2026-12-21T22:08:41.329787+00:00"
-      }
-    ],
+    "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
         "kind": "identity_mismatch",
         "severity": "WARN",
         "title": "Candidate identity event: cb_argon",
-        "timestamp": "2026-12-21T14:33:50.062958+00:00",
+        "timestamp": "2026-12-22T14:34:39.990241+00:00",
         "disposition": "sent",
-        "dispatch_id": "624d08a43377"
+        "dispatch_id": "30eef313302c"
       },
       {
         "kind": "api_failure",
         "severity": "WARN",
         "title": "Model cb_argon failed",
-        "timestamp": "2026-12-21T14:33:50.187277+00:00",
+        "timestamp": "2026-12-22T14:34:40.144660+00:00",
         "disposition": "sent",
-        "dispatch_id": "4accb7ae12c7"
-      },
-      {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-21T22:08:06.707669+00:00",
-        "trigger": {
-          "headline": "Congress passes bill to ban prediction market event contracts on terrorism, death, war & military operations",
-          "source": "CNBC",
-          "headline_time": "2026-12-21T21:13:10+00:00",
-          "category": "Geopolitical shock",
-          "matched_term": "war",
-          "score": -0.9633
-        },
-        "disposition": "sent",
-        "dispatch_id": "63719e0432af"
-      },
-      {
-        "kind": "completeness",
-        "severity": "CRITICAL",
-        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
-        "timestamp": "2026-12-21T22:08:40.878532+00:00",
-        "disposition": "sent",
-        "dispatch_id": "ca9dd738da60"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Sonnet 4.6 hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.259471+00:00",
-        "disposition": "sent",
-        "dispatch_id": "8c4702dfcccc"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "GPT-5.4 hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.261256+00:00",
-        "disposition": "sent",
-        "dispatch_id": "45d18cb01b5c"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Gemini 3.1 Pro hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.263191+00:00",
-        "disposition": "sent",
-        "dispatch_id": "a36f47487ab8"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Grok 4.20 (Reasoning) hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.264439+00:00",
-        "disposition": "sent",
-        "dispatch_id": "44af475fc9dc"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Opus 4.6 hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.266960+00:00",
-        "disposition": "sent",
-        "dispatch_id": "5d4646bbdb74"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Sonnet 5.5 hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.268956+00:00",
-        "disposition": "sent",
-        "dispatch_id": "ee88fc9d21ff"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Opus 5.5 hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.271237+00:00",
-        "disposition": "overflow"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Grok 4.7 hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.272277+00:00",
-        "disposition": "overflow"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Gemini 4 Argon hit a new all-time high",
-        "timestamp": "2026-12-21T22:08:41.273833+00:00",
-        "disposition": "overflow"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on RTX (held by 8)",
-        "timestamp": "2026-12-21T22:08:41.329787+00:00",
-        "disposition": "overflow"
+        "dispatch_id": "2c092e64957a"
       }
     ]
   },
