@@ -14,7 +14,11 @@ the demonstration's: a throwaway checkout of the commit under test, whose data/
 holds two demo books and whose config/settings.json names them, with this
 account's own unallocated cash. The checkout's code is proven unmodified
 (`git diff -- src` is empty) and every src file the process loaded is recorded
-with the sha256 of its committed blob.
+with the sha256 of its committed blob, as is admission_demos.py, whose account
+gate, flatness check and fake venue this harness imports. The reruns do not run
+the pipeline, so the record also shows that src/pipeline.py at the commit under
+test still calls `run_shadow_check` and `withheld_books`; if either call is
+missing, nothing is placed and the run fails (H-OPS-212).
 
 Venues: `fake` (rehearsal, in memory, places nothing) and `test` (the separate
 TEST paper account; what counts). The safety order is admission_demos.py's: the
@@ -35,6 +39,7 @@ Usage (repo root):
 from __future__ import annotations
 
 import argparse
+import ast
 import copy
 import hashlib
 import json
@@ -53,6 +58,9 @@ HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2]
 MARKER = ".venue_check_rerun_checkout"
 CHECK_PATH = "src/logging/venue_check.py"
+PIPELINE_PATH = "src/pipeline.py"
+DEMOS_PATH = "scripts/demos/admission_demos.py"          # account gate, flatness check, fake venue
+PIPELINE_CALLS = ("run_shadow_check", "withheld_books")  # what makes the pipeline use the check
 BOOKS = ("DEMOA", "DEMOB")
 BOOK_CASH = 100.0
 MAIL_VARS = ("GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "ALERT_RECIPIENTS", "COMPETITOR_ALERT_TO")
@@ -245,6 +253,23 @@ def demo_iv(w: World) -> list:
     return log
 
 
+def blob_sha256(commit: str, path: str) -> str:
+    return hashlib.sha256(git("cat-file", "blob", f"{commit}:{path}", cwd=ROOT,
+                              binary=True)).hexdigest()
+
+
+def pipeline_calls(source: str) -> dict[str, list[int]]:
+    """Line numbers of each real call to PIPELINE_CALLS in `source`. Parsed, not
+    searched as text: a comment, a string or an unused import is not a call."""
+    out: dict[str, list[int]] = {name: [] for name in PIPELINE_CALLS}
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if name in out:
+                out[name].append(node.lineno)
+    return {k: sorted(v) for k, v in out.items()}
+
+
 def code_record(commit: str) -> dict:
     """Every src file this process loaded, with its committed blob's sha256."""
     files = {}
@@ -252,8 +277,7 @@ def code_record(commit: str) -> dict:
         f = getattr(m, "__file__", None)
         if f and Path(f).resolve().is_relative_to(ROOT / "src"):
             rel = Path(f).resolve().relative_to(ROOT).as_posix()
-            files[rel] = hashlib.sha256(git("cat-file", "blob", f"{commit}:{rel}", cwd=ROOT,
-                                            binary=True)).hexdigest()
+            files[rel] = blob_sha256(commit, rel)
     return dict(sorted(files.items()))
 
 
@@ -263,8 +287,13 @@ def inner(a: argparse.Namespace) -> int:
     sys.path.insert(0, str(ROOT))
     logging.basicConfig(level=logging.INFO, stream=sys.stdout,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    if git("diff", "--name-only", "HEAD", "--", "src", cwd=ROOT):
-        sys.exit("the checkout's src/ is modified. Nothing placed.")
+    if git("diff", "--name-only", "HEAD", "--", "src", DEMOS_PATH, cwd=ROOT):
+        sys.exit(f"the checkout's src/ or {DEMOS_PATH} is modified. Nothing placed.")
+    calls = pipeline_calls(git("cat-file", "blob", f"{a.commit}:{PIPELINE_PATH}", cwd=ROOT,
+                               binary=True).decode("utf-8"))
+    missing = [name for name, lines in calls.items() if not lines]
+    if missing:
+        sys.exit(f"{PIPELINE_PATH} at {a.commit} no longer calls {missing}. Nothing placed.")
     from scripts.demos import admission_demos as ad
     from src.config_loader import load_settings
     fake = a.venue == "fake"
@@ -293,8 +322,10 @@ def inner(a: argparse.Namespace) -> int:
     out: dict[str, Any] = {
         "record": "demonstrations (iii) and (iv), rerun (H-RES-132/133 section 1)",
         "venue": a.venue, "account": f"...{tail}", "symbol": a.symbol, "commit_under_test": a.commit,
-        "venue_check_sha256": hashlib.sha256(git("cat-file", "blob", f"{a.commit}:{CHECK_PATH}",
-                                                 cwd=ROOT, binary=True)).hexdigest(),
+        "venue_check_sha256": blob_sha256(a.commit, CHECK_PATH),
+        "pipeline": {"sha256": blob_sha256(a.commit, PIPELINE_PATH), "call_lines": calls},
+        "admission_demos": {"path": DEMOS_PATH, "sha256": blob_sha256(a.commit, DEMOS_PATH),
+                            "git_blob": git("rev-parse", f"{a.commit}:{DEMOS_PATH}", cwd=ROOT)},
         "harness_sha256_lf": hashlib.sha256(HERE.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
         "entry_point": "src.logging.venue_check.run_shadow_check",
         "substituted_test_functions": [], "started_utc": datetime.now(timezone.utc).isoformat(),
@@ -314,7 +345,7 @@ def inner(a: argparse.Namespace) -> int:
         out["demos"][name] = {"passed": all(c["pass"] for c in log), "checks": log,
                               "slot": "T".join(w.slot) if w else None}
     out["finished_utc"] = datetime.now(timezone.utc).isoformat()
-    out["src_unmodified"] = not git("diff", "--name-only", "HEAD", "--", "src", cwd=ROOT)
+    out["src_unmodified"] = not git("diff", "--name-only", "HEAD", "--", "src", DEMOS_PATH, cwd=ROOT)
     out["src_files_loaded"] = code_record(a.commit)
     out["account_flat_after"] = True                    # assert_flat exits otherwise
     out["all_passed"] = out["src_unmodified"] and all(d["passed"] for d in out["demos"].values())
