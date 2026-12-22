@@ -278,6 +278,14 @@ only to the pre-trade venue check (V), which has not landed. Gate B is met by (V
 enforcing. On the fail-stop alone, go-live also requires the nightly offline
 order-id set difference.
 
+**The nightly set difference and capture** (`nightly_venue.yml`, 21:45 ET after
+every session, with a backup at 03:15 ET; `scripts/nightly_venue_record.py`,
+read-only at the venue). It runs the set difference and records every account
+activity (fees of every type, fills with book tags), append-only, under
+`data/venue_nightly/<mode>/`. A finding, or a venue it could not read, reds the
+run and sends one CRITICAL email. The night's reconciliation is written by hand
+from `docs/ops/nightly_reconciliation_template.md`.
+
 **Re-enabling after a fail-stop:** reconcile every venue book to the venue by
 order id, ledger the repair and the re-enable, then
 `gh workflow enable intraday.yml` (or the Actions tab → *Enable workflow*).
