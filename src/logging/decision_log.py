@@ -81,6 +81,7 @@ def log_decision_run(
     call_inputs: dict[str, Any] | None = None,
     prompt_frame: str | None = None,
     prompt_frame_fallback_reason: str | None = None,
+    prompt_frame_filled_sessions: list[dict[str, str]] | None = None,
     execution_frame_hash: str | None = None,
     barrier_registration_timeout: dict[str, Any] | None = None,
     abstained: bool | None = None,
@@ -134,6 +135,11 @@ def log_decision_run(
         "data_inputs_hash": data_inputs_hash,
         "prompt_frame": prompt_frame,
         "prompt_frame_fallback_reason": prompt_frame_fallback_reason,
+        # H-RES-142 section 3.2 rule 8: the completed sessions of the daily
+        # frame that came from the second source, [{"session", "source"}];
+        # [] = none; null = no daily frame this tick. Absent key = an older row
+        # (the 2026-12-24 fill, made before this field, is in the ledger).
+        "prompt_frame_filled_sessions": prompt_frame_filled_sessions,
         "execution_frame_hash": execution_frame_hash,
         # Hub H-OPS-88: null unless this book was held until the cycle barrier
         # built its plan at barrier_registration_timeout_seconds; then

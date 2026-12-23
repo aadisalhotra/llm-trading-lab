@@ -39,7 +39,10 @@ keeps receiving them. data_inputs_hash becomes the sha256 of THIS frame
 Daily bars come from one batched fetch per session, cached and committed at
 data/market/daily/{YYYY-MM-DD}.json (ruling 4). A cache is written only after
 it passes the validity check, so a failed or invalid fetch leaves no cache and
-the next tick fetches again. Any failure anywhere -- fetch, cache, validity,
+the next tick fetches again. If the vendor lacks a completed session it is asked
+once more, and then the session is taken for every symbol from the venue's SIP
+daily bars (src/data/daily_backfill.py; H-RES-142 section 3). The cache and every
+row name each filled session. Any failure anywhere -- fetch, cache, validity,
 assembly -- makes the WHOLE tick fall back to the intraday frame: the prompt
 is what it was before this change, rows carry prompt_frame
 "intraday_fallback", and one WARN is sent (ruling 5). Never raises.
@@ -59,6 +62,7 @@ from typing import Any, Callable, Iterable
 import pandas as pd
 
 from ..config_loader import DATA_DIR
+from . import daily_backfill
 
 logger = logging.getLogger("llmlab.prompt_frame")
 
@@ -88,11 +92,15 @@ class PromptFrame:
     execution_frame_hash: str              # sha256 of the guard's intraday frames
     fallback_reason: str | None = None
     cache: str | None = None               # CACHE_HIT / CACHE_FETCHED on success
+    # [{"session", "source"}] taken from the second source; [] = none were;
+    # None on a fallback tick, whose prompts saw no daily bars at all.
+    filled_sessions: list[dict[str, str]] | None = None
 
     def row_fields(self) -> dict[str, Any]:
         """The decision-row fields."""
         return {"prompt_frame": self.prompt_frame,
                 "prompt_frame_fallback_reason": self.fallback_reason,
+                "prompt_frame_filled_sessions": self.filled_sessions,
                 "execution_frame_hash": self.execution_frame_hash}
 
 
@@ -207,11 +215,15 @@ def cache_path(session_date: date, cache_dir: Path | None = None) -> Path:
 
 
 def write_cache(path: Path, session_date: date, sessions: list[str],
-                bars: dict[str, pd.DataFrame], symbols: list[str]) -> None:
-    """One symbol per line, so a day's file diffs readably. Atomic replace."""
+                bars: dict[str, pd.DataFrame], symbols: list[str],
+                filled: list[dict[str, str]] | None = None) -> None:
+    """One symbol per line, so a day's file diffs readably. Atomic replace.
+    `filled_sessions` is written only when a session was filled."""
     head = {"session_date": session_date.isoformat(),
             "fetched_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "source": SOURCE, "sessions": sessions}
+    if filled:
+        head["filled_sessions"] = filled
     lines = ["{", *(f"  {json.dumps(k)}: {json.dumps(v)}," for k, v in head.items()),
              '  "bars": {']
     body = []
@@ -245,15 +257,30 @@ def read_cache(path: Path, session_date: date) -> tuple[list[str], dict[str, pd.
     return sessions, bars
 
 
+def cached_fills(path: Path) -> list[dict[str, str]]:
+    """The filled sessions a day's cache names; [] when it names none."""
+    try:
+        return list(json.loads(path.read_text(encoding="utf-8")).get("filled_sessions") or [])
+    except (OSError, ValueError, AttributeError) as e:
+        raise DailyFrameError(f"cache unreadable: {e}") from e
+
+
 def daily_bars_for_session(symbols: list[str], session_date: date,
                            cache_dir: Path | None = None,
                            fetch: Callable[[list[str], date], dict[str, pd.DataFrame]] | None = None,
+                           sip_fetch: daily_backfill.SipFetch | None = None,
                            ) -> tuple[dict[str, pd.DataFrame], str]:
     """The session's validated daily bars and whether they came from the cache.
 
     A cache that is missing, unreadable, for another day or invalid for this
     tick's symbols is a miss: fetch, validate, and write it only if valid.
+    When the vendor lacks a completed session it is asked once more, and only
+    then is the session filled (src/data/daily_backfill.py).
     Raises DailyFrameError when no valid bars can be had this tick.
+
+    This is the one entry point for building a day's cache. The tick calls it,
+    and a job before the open can call it with the same symbols and date: the
+    first tick then reads the cache.
     """
     sessions = expected_sessions(session_date)
     path = cache_path(session_date, cache_dir)
@@ -265,13 +292,26 @@ def daily_bars_for_session(symbols: list[str], session_date: date,
             logger.warning("Daily cache %s does not cover this tick; fetching again", path.name)
         except DailyFrameError as e:
             logger.warning("Daily cache %s rejected (%s); fetching again", path.name, e)
-    bars = (fetch or fetch_daily_bars)(symbols, session_date)
+    do_fetch = fetch or fetch_daily_bars
+    bars = do_fetch(symbols, session_date)
+    filled: list[dict[str, str]] = []
+    if daily_backfill.unusable_sessions(bars, symbols, sessions):
+        try:
+            bars = do_fetch(symbols, session_date)
+        except Exception as e:  # noqa: BLE001 -- the first answer still stands
+            logger.warning("Daily-bar retry failed (%s); using the first answer", type(e).__name__)
+        try:
+            bars, filled = daily_backfill.fill_missing_sessions(bars, symbols, sessions, sip_fetch)
+        except daily_backfill.FillLimitExceeded:
+            raise
+        except daily_backfill.BackfillError as e:
+            raise DailyFrameError(f"completed session missing and not filled: {e}") from e
     bars = {s: (bars.get(s, pd.DataFrame()).tail(COMPLETED_SESSIONS)
                 if bars.get(s) is not None else pd.DataFrame()) for s in symbols}
     problems = validate_daily_bars(bars, symbols, sessions)
     if problems:
         raise DailyFrameError(f"{len(problems)} daily-bar problem(s): " + "; ".join(problems[:5]))
-    write_cache(path, session_date, sessions, bars, symbols)
+    write_cache(path, session_date, sessions, bars, symbols, filled)
     # Return what a later tick will read back, so a hit and a fetch give the
     # same frame bit for bit.
     _, bars = read_cache(path, session_date)
@@ -312,10 +352,21 @@ def assemble(intraday_frames: dict[str, pd.DataFrame], prices: dict[str, float],
     return out
 
 
+def _alert(send_alert: Callable[..., Any] | None, *args: Any, **kwargs: Any) -> None:
+    """Send one alert; an alert that fails never costs a tick."""
+    if send_alert is None:
+        return
+    try:
+        send_alert(*args, **kwargs)
+    except Exception:  # noqa: BLE001
+        logger.exception("daily-bar alert failed")
+
+
 def build_prompt_frame(intraday_frames: dict[str, pd.DataFrame], prices: dict[str, float],
                        run_date: datetime, send_alert: Callable[..., Any] | None = None,
                        cache_dir: Path | None = None,
                        fetch: Callable[[list[str], date], dict[str, pd.DataFrame]] | None = None,
+                       sip_fetch: daily_backfill.SipFetch | None = None,
                        ) -> PromptFrame:
     """This tick's prompt frame. Never raises: on any failure the whole tick
     falls back to the intraday frame, flagged, with one WARN."""
@@ -324,11 +375,22 @@ def build_prompt_frame(intraday_frames: dict[str, pd.DataFrame], prices: dict[st
     try:
         symbols = list(intraday_frames.keys())
         bars, cache = daily_bars_for_session(symbols, session_date, cache_dir,
-                                             fetch or fetch_daily_bars)
+                                             fetch or fetch_daily_bars, sip_fetch)
+        filled = cached_fills(cache_path(session_date, cache_dir))
         frames = assemble(intraday_frames, prices, bars, session_date)
-        pf = PromptFrame(frames, FRAME_DAILY, frame_sha256(frames), execution_hash, None, cache)
+        pf = PromptFrame(frames, FRAME_DAILY, frame_sha256(frames), execution_hash, None, cache,
+                         filled)
         logger.info("Prompt frame: daily (%s cache, %d sessions + today, %d priced tickers)",
                     cache, COMPLETED_SESSIONS, sum(1 for f in frames.values() if not f.empty))
+        if filled and cache == CACHE_FETCHED:
+            _alert(send_alert, "WARN", "Daily bars: a missing session was filled from SIP",
+                   "The daily-bar vendor lacks a completed session, so it was taken from the "
+                   "venue's SIP daily bars for every symbol. Prompts are on the daily frame. "
+                   "Each fill needs a ledger entry.",
+                   {"session": session_date.isoformat(),
+                    "filled": ", ".join(f"{f['session']} ({f['source']})" for f in filled)},
+                   kind="daily_bar_fill",
+                   dedup_key=f"daily_bar_fill:{session_date.isoformat()}")
         return pf
     except Exception as e:  # noqa: BLE001 -- the prompt frame must never cost a tick
         reason = f"{type(e).__name__}: {e}"[:500]
@@ -346,5 +408,12 @@ def build_prompt_frame(intraday_frames: dict[str, pd.DataFrame], prices: dict[st
                            dedup_key=f"prompt_frame_fallback:{run_date.isoformat(timespec='minutes')}")
             except Exception:  # noqa: BLE001
                 logger.exception("prompt-frame fallback alert failed")
+        if isinstance(e, daily_backfill.FillLimitExceeded):
+            _alert(send_alert, "CRITICAL", "Daily bars: too many missing sessions to fill",
+                   "More completed sessions are missing than the ruling allows from the second "
+                   "source, so ticks stay on the intraday fallback. An incident for the hub.",
+                   {"session": session_date.isoformat(), "reason": reason},
+                   kind="daily_bar_fill_limit",
+                   dedup_key=f"daily_bar_fill_limit:{session_date.isoformat()}")
         return PromptFrame(intraday_frames, FRAME_FALLBACK, execution_hash, execution_hash,
                            reason, None)
