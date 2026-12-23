@@ -55,6 +55,8 @@ One statistical framework is registered for the whole family: every estimate is 
 | **DeepSeek** | DeepSeek | `deepseek-v4-pro`, exploratory, paper only, never confirmatory | - |
 | **SPY** | - | Benchmark (buy & hold) | |
 
+On December 15 Google began routing requests for Gemini 4 Argon to another model. The arm failed its identity check, and no response from the other model has been traded on. The Google arm's place in Phase B is decided at the Go/No-Go.
+
 **How the cohort is chosen.** The registered rule pins each confirmatory arm to its provider's newest generally available own-tier flagship as of 2026-10-26, the date the rule registered. Models released after that date are outside the rule. The pilot ran on the earlier models listed as fallbacks. Each target must pass the validation gates in December (decision completeness of at least 0.80, an uncorrupted book, stable identity, execution integrity, and 15 validated sessions). An arm that fails enters Phase B on its fallback. The final cohort is recorded before the first confirmatory session.
 
 **Pinned, not upgraded.** Model identifiers are pinned for the whole confirmatory window. There are no automatic upgrades and no server-side fallbacks. If a provider forces a model change during the window, that arm's series is truncated, not migrated, and the event is recorded in the integrity ledger.

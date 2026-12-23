@@ -104,8 +104,11 @@ def test_the_banner_is_gated_to_december_by_the_eastern_date():
     assert 'const DECEMBER_BANNER_LAST_ET = "2026-12-31";' in APP
     assert 'timeZone: "America/New_York"' in APP[APP.index("function etDateString"):][:400]
     assert re.search(r'<div class="december-banner" id="december-banner"[^>]*\shidden>', HTML)
-    copy = ("Five refreshed confirmatory models validate on the broker&rsquo;s paper venue from "
-            "December 7; each needs 15 validated sessions by the go/no-go. The five pilot models "
+    copy = ("Five refreshed confirmatory models began validating on the broker&rsquo;s paper venue on "
+            "December 7; each needs 15 validated sessions by the go/no-go. On December 15 Google "
+            "began routing requests for Gemini 4 Argon to another model. The arm failed its identity "
+            "check, and no response from the other model has been traded on. The Google arm&rsquo;s "
+            "place in Phase B is decided at the Go/No-Go. The five pilot models "
             "keep running on paper through December 31 as registered fallbacks. DeepSeek stays "
             "exploratory. All December figures are pilot data, reported per cohort.")
     assert copy in HTML
