@@ -1,0 +1,108 @@
+name: Nightly Venue Record
+
+# After every NYSE session: the order-id set difference (sweep B5; a Go/No-Go
+# condition when (V) is in shadow, H-RES-133 section 2) and the capture of the
+# account's fees and fills (H-RES-126 section 1, condition 1).
+# scripts/nightly_venue_record.py says what each does and writes.
+#
+# WHEN. 02:45 UTC, Tuesday to Saturday, is 21:45 ET (22:45 in summer) on Monday
+# to Friday. The venue posts the day's fees at 20:06-20:16 ET, and the end-of-day
+# commit has landed by then. 08:15 UTC is the backup: GitHub drops scheduled runs
+# at times. Both runs always execute; the capture appends only what is not yet
+# recorded, and the set difference appends one row per run. A run on a night with
+# no session repeats the last session.
+#
+# READ-ONLY at the venue: GET requests only. It commits data/venue_nightly/ and
+# nothing else; no tick touches that path, so its rebase cannot conflict.
+#
+# The mode is the committed one, so both credential pairs are passed. An unset
+# secret is an empty string, and the mode that needs it then fails and alerts.
+on:
+  schedule:
+    - cron: "45 2 * * 2-6"
+    - cron: "15 8 * * 2-6"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+# Never two at once. Not the intraday-pipeline group: a pending run there could
+# displace a pending tick.
+concurrency:
+  group: nightly-venue
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          # The production lock, exactly as intraday.yml installs it.
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+
+      - name: Set difference and capture
+        id: record
+        continue-on-error: true
+        env:
+          ALPACA_PAPER_KEY: ${{ secrets.ALPACA_PAPER_KEY }}
+          ALPACA_PAPER_SECRET: ${{ secrets.ALPACA_PAPER_SECRET }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          ALPACA_LIVE_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
+          ALPACA_LIVE_SECRET: ${{ secrets.ALPACA_LIVE_SECRET }}
+          VENUE_ACCOUNT_BROKER_PAPER: ${{ secrets.VENUE_ACCOUNT_BROKER_PAPER }}
+          VENUE_ACCOUNT_LIVE: ${{ secrets.VENUE_ACCOUNT_LIVE }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
+        run: python scripts/nightly_venue_record.py
+
+      - name: Commit the record
+        if: always()
+        run: |
+          git config user.name "llm-trading-lab-bot"
+          git config user.email "actions@github.com"
+          git add data/venue_nightly/ || true
+          if git diff --cached --quiet; then
+            echo "::error::The run wrote no record."
+            exit 1
+          fi
+          git commit -m "nightly venue record $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # An alert email writes tracked log files. Set them aside, or the
+          # rebase refuses and the record is lost (2026-11-18, run 44337543855).
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::warning::Left uncommitted: $(git status --porcelain | tr '\n' ' ')"
+            git stash push --include-untracked -m "nightly run ${GITHUB_RUN_ID}: stray changes"
+          fi
+          for attempt in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push; then
+              echo "Pushed the record [attempt ${attempt}]"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "::error::Could not push the record after 5 attempts."
+          exit 1
+
+      - name: Fail the run if it was not clean
+        if: steps.record.outcome == 'failure'
+        run: |
+          echo "::error::Not clean, or the venue could not be read. Read data/venue_nightly/."
+          exit 1

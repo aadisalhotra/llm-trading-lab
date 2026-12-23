@@ -278,6 +278,14 @@ only to the pre-trade venue check (V), which has not landed. Gate B is met by (V
 enforcing. On the fail-stop alone, go-live also requires the nightly offline
 order-id set difference.
 
+**The nightly set difference and capture** (`nightly_venue.yml`, 21:45 ET after
+every session, with a backup at 03:15 ET; `scripts/nightly_venue_record.py`,
+read-only at the venue). It runs the set difference and records every account
+activity (fees of every type, fills with book tags), append-only, under
+`data/venue_nightly/<mode>/`. A finding, or a venue it could not read, reds the
+run and sends one CRITICAL email. The night's reconciliation is written by hand
+from `docs/ops/nightly_reconciliation_template.md`.
+
 **The next session's daily cache** (`daily_cache.yml`, 20:45 ET after every
 session; `scripts/build_daily_cache.py`). It builds `data/market/daily/<session>.json`
 the evening before, so the first tick only reads it, and checks every symbol's
