@@ -82,6 +82,10 @@ def log_decision_run(
     prompt_frame: str | None = None,
     prompt_frame_fallback_reason: str | None = None,
     prompt_frame_filled_sessions: list[dict[str, str]] | None = None,
+    prompt_frame_bar_interval: str | None = None,
+    prompt_frame_bar_count: int | None = None,
+    prompt_frame_first_bar: str | None = None,
+    prompt_frame_last_bar: str | None = None,
     execution_frame_hash: str | None = None,
     barrier_registration_timeout: dict[str, Any] | None = None,
     abstained: bool | None = None,
@@ -140,6 +144,13 @@ def log_decision_run(
         # [] = none; null = no daily frame this tick. Absent key = an older row
         # (the 2026-12-24 fill, made before this field, is in the ledger).
         "prompt_frame_filled_sessions": prompt_frame_filled_sessions,
+        # The window the prompts were built from (market_data_window_ruling.md
+        # section 6 item 4; H-RES-143 reading 3): 1d / 31 bars / dates on a daily
+        # tick. Absent key = an older row, whose window the day's cache proves.
+        "prompt_frame_bar_interval": prompt_frame_bar_interval,
+        "prompt_frame_bar_count": prompt_frame_bar_count,
+        "prompt_frame_first_bar": prompt_frame_first_bar,
+        "prompt_frame_last_bar": prompt_frame_last_bar,
         "execution_frame_hash": execution_frame_hash,
         # Hub H-OPS-88: null unless this book was held until the cycle barrier
         # built its plan at barrier_registration_timeout_seconds; then

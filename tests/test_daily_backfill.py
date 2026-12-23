@@ -1,7 +1,8 @@
-"""Filling a completed session the daily-bar vendor lacks (H-RES-142 section 3, H-OPS-220/221)."""
+"""Filling a completed session the daily-bar vendor lacks (H-RES-142 section 3, H-RES-144, H-OPS-220/221/222)."""
 from __future__ import annotations
 
 import json
+import time
 from datetime import date, datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -27,8 +28,9 @@ COLS = list(pf.FIELDS)
 
 
 def _bar(sym: str, day: str) -> list[float]:
-    c = BASE[sym] + 0.25 * OLDER.index(day)
-    return [c - 0.25, c + 0.75, c - 0.75, c, 1000.0 + OLDER.index(day)]
+    i = OLDER.index(day) if day in OLDER else len(OLDER) - 1         # later days repeat the last bar
+    c = BASE[sym] + 0.25 * i
+    return [c - 0.25, c + 0.75, c - 0.75, c, 1000.0 + i]
 
 
 def _vendor(drop=(), days=None):
@@ -152,6 +154,126 @@ def test_the_entry_point_works_outside_a_tick(tmp_path):
     assert [f["session"] for f in frame.filled_sessions] == [GAP]
 
 
+# ------------------------------- a filled session keeps its SIP bars
+NEXT = date(2026, 12, 28)                       # the session after 2026-12-24
+NEXT_SESSIONS = pf.expected_sessions(NEXT)
+
+
+def _day(tmp_path, day, vendor, sip, alerts=None):
+    """Build `day`'s frame for a tick on that day."""
+    idx = pd.date_range(f"{day} 09:30", periods=1, freq="30min", tz=ET)
+    ing = ingest_market_data({s: pd.DataFrame(
+        {"Open": [BASE[s]], "High": [BASE[s] + 1], "Low": [BASE[s] - 1], "Close": [BASE[s]],
+         "Volume": [10]}, index=idx) for s in SYMS})
+    run = datetime(day.year, day.month, day.day, 9, 33, tzinfo=ET)
+    return pf.build_prompt_frame(ing.market_data, ing.prices, run, cache_dir=tmp_path,
+                                 send_alert=(lambda *a, **k: alerts.append((a, k))) if alerts is not None else None,
+                                 fetch=vendor, sip_fetch=sip)
+
+
+def _next_vendor(scale=1.0, gap_row=None, drop=()):
+    """The vendor on 2026-12-28; `gap_row(sym)` is what it now says for GAP."""
+    days = [*OLDER, "2026-12-24"]
+    out = {}
+    for s in SYMS:
+        rows = {d: [v * scale for v in _bar(s, d)] for d in days if d != GAP and d not in drop}
+        if gap_row is not None:
+            rows[GAP] = gap_row(s)
+        keep = sorted(rows)
+        out[s] = pd.DataFrame([rows[d] for d in keep], columns=COLS,
+                              index=pd.DatetimeIndex([pd.Timestamp(d) for d in keep], name="Date"))
+    return out
+
+
+def _wrong(s):
+    return [BASE[s] * 1.5, BASE[s] * 1.6, BASE[s] * 1.4, BASE[s] * 1.5, 5.0]     # valid, and wrong
+
+
+def _gap_bar(frame, s):
+    return frame.frames[s][COLS].loc[pd.Timestamp(GAP)].tolist()
+
+
+def test_the_vendors_row_reappears_with_wrong_values_and_is_not_used(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+    never, alerts = Calls(AssertionError("asked")), []
+    vendor = Calls(_next_vendor(gap_row=_wrong))
+    frame = _day(tmp_path, NEXT, vendor, never, alerts)
+    assert frame.prompt_frame == "daily"
+    assert frame.filled_sessions == [{"session": GAP, "source": bf.SOURCE_SIP}]
+    for s in SYMS:
+        assert _gap_bar(frame, s) == _sip([s], [GAP])[s][GAP]
+    assert (vendor.n, never.n, alerts) == (1, 0, [])                # no retry, no request, no new fill
+    assert pf.cached_fills(tmp_path / "2026-12-28.json") == frame.filled_sessions
+
+
+def test_the_fill_is_carried_when_the_vendor_still_lacks_it(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+    frame = _day(tmp_path, NEXT, Calls(_next_vendor()), Calls(AssertionError("asked")))
+    assert _gap_bar(frame, "AAPL") == _sip(["AAPL"], [GAP])["AAPL"][GAP]
+
+
+def test_a_carried_fill_survives_a_day_with_no_cache(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+    lost = _day(tmp_path, NEXT, Calls(RuntimeError("down")), Calls(_sip))
+    assert lost.prompt_frame == pf.FRAME_FALLBACK
+    later = _day(tmp_path, date(2026, 12, 29), Calls(
+        {s: pd.concat([df, df.iloc[[-1]].set_axis(pd.DatetimeIndex([pd.Timestamp("2026-12-28")]), axis=0)])
+         for s, df in _next_vendor(gap_row=_wrong).items()}), Calls(AssertionError("asked")))
+    assert later.prompt_frame == "daily" and _gap_bar(later, "SPY") == _sip(["SPY"], [GAP])["SPY"][GAP]
+
+
+def test_a_split_since_the_fill_asks_sip_again_on_the_new_basis(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+
+    def half(symbols, sessions):
+        return {s: {d: [v / 2 for v in _bar(s, d)] for d in sessions} for s in symbols}
+    sip = Calls(half)
+    frame = _day(tmp_path, NEXT, Calls(_next_vendor(scale=0.5, gap_row=_wrong)), sip)
+    assert sip.n == 1 and _gap_bar(frame, "AAPL") == [v / 2 for v in _bar("AAPL", GAP)]
+
+
+def test_a_new_gap_joins_the_carried_one_and_counts_toward_the_limit(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+    alerts: list = []
+    frame = _day(tmp_path, NEXT, Calls(_next_vendor(drop=("2026-12-23",))), Calls(_sip), alerts)
+    assert [f["session"] for f in frame.filled_sessions] == [GAP, "2026-12-23"]
+    assert [k["kind"] for _, k in alerts] == ["daily_bar_fill"]
+    assert GAP not in alerts[0][0][3]["filled"]                     # only the new one is news
+    (tmp_path / "2026-12-28.json").unlink()
+    over = _day(tmp_path, NEXT, Calls(_next_vendor(drop=("2026-12-23", "2026-12-21", "2026-12-18"))), Calls(_sip))
+    assert over.prompt_frame == pf.FRAME_FALLBACK and "FillLimitExceeded" in over.fallback_reason
+
+
+def test_the_vendor_check_never_uses_a_filled_session(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+    sip = Calls(_sip)
+    frame = _day(tmp_path, NEXT, Calls(_next_vendor(gap_row=_wrong, drop=("2026-12-23", "2026-12-24"))), sip)
+    # 2026-12-22 is nearer, but it is a filled session, so 2026-12-21 is the reference.
+    assert sip.asked[1] == ["2026-12-21", "2026-12-23", "2026-12-24"]
+    assert frame.prompt_frame == "daily" and len(frame.filled_sessions) == 3
+
+
+def test_a_fill_leaves_with_its_session(tmp_path):
+    _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip))
+    assert pf.earlier_fills(date(2027, 2, 5), pf.expected_sessions(date(2027, 2, 5)), tmp_path).sessions == [GAP]
+    assert pf.earlier_fills(date(2027, 2, 8), pf.expected_sessions(date(2027, 2, 8)), tmp_path).sessions == []
+
+
+def test_an_unreadable_earlier_cache_falls_back_rather_than_lose_a_fill(tmp_path):
+    (tmp_path / "2026-12-24.json").write_text("{broken", encoding="utf-8")
+    frame = _day(tmp_path, NEXT, Calls(_next_vendor(gap_row=_wrong)), Calls(_sip))
+    assert frame.prompt_frame == pf.FRAME_FALLBACK
+
+
+def test_window_fields_on_a_daily_and_on_a_fallback_tick(tmp_path):
+    keys = [f"prompt_frame_{k}" for k in ("bar_interval", "bar_count", "first_bar", "last_bar")]
+    good = _day(tmp_path, SESSION, Calls(_vendor(_all(GAP))), Calls(_sip)).row_fields()
+    assert [good[k] for k in keys] == ["1d", 31, SESSIONS[0], "2026-12-24"]
+    (tmp_path / "2026-12-24.json").unlink()
+    bad = _day(tmp_path, SESSION, Calls(RuntimeError("down")), Calls(_sip)).row_fields()
+    assert [bad[k] for k in keys] == ["30m", 1, "2026-12-24", "2026-12-24"]
+
+
 # ------------------------------------------------- a failed fill falls back
 def _sip_with(change):
     def fetch(symbols, sessions):
@@ -183,6 +305,45 @@ def test_a_failed_fill_still_falls_back(tmp_path, case):
     assert frame.frames is ing.market_data and frame.filled_sessions is None
     assert not (tmp_path / "2026-12-24.json").exists()              # the next tick tries again
     assert [(a[0], k["kind"]) for a, k in alerts] == [("WARN", "prompt_frame_fallback")]
+
+
+def test_the_time_limit_expires_and_the_tick_falls_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(bf, "SIP_LIMIT_S", 0.2)
+
+    def slow(symbols, sessions):
+        time.sleep(1.5)
+        return _sip(symbols, sessions)
+    began = time.monotonic()
+    _, frame = _build(tmp_path, Calls(_vendor(_all(GAP))), slow)
+    assert time.monotonic() - began < 1.2
+    assert frame.prompt_frame == pf.FRAME_FALLBACK and "limit" in frame.fallback_reason
+    time.sleep(1.5)                                                 # the late answer changes nothing
+    assert not (tmp_path / "2026-12-24.json").exists()
+
+
+def test_the_limit_is_thirty_seconds_and_covers_retries(monkeypatch):
+    import requests
+    assert bf.SIP_LIMIT_S == 30
+    clock = {"t": 0.0}
+    monkeypatch.setattr(bf.time, "monotonic", lambda: clock["t"])
+    seen = _http(monkeypatch, [_page({}, "again")], KEYS)
+    real = requests.get
+
+    def takes_nine(*a, **k):
+        clock["t"] += 9.0
+        return real(*a, **k)
+    monkeypatch.setattr(requests, "get", takes_nine)
+    with pytest.raises(bf.BackfillError, match="30 s limit"):
+        REAL_FETCH_SIP_DAILY(["AAPL"], [GAP])
+    assert len(seen) == 4                                           # 0, 9, 18, 27 s; none at 36
+
+
+def test_a_rejected_vendor_check_names_the_symbols(tmp_path):
+    alerts: list = []
+    off = _sip_with(lambda g: [g[s][REF].__setitem__(3, 1.0) for s in ("AAPL", "SPY")])
+    _, frame = _build(tmp_path, Calls(_vendor(_all(GAP))), Calls(off), alerts)
+    assert "AAPL" in frame.fallback_reason and "SPY" in frame.fallback_reason
+    assert [a[0] for a, _ in alerts] == ["WARN"]
 
 
 def test_vendor_check_allows_a_small_difference(tmp_path):

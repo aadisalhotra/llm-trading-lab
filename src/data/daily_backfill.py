@@ -1,7 +1,7 @@
 """Fill a completed session the daily-bar vendor has not supplied.
 
-Ruling: h_res_142_missing_daily_bar_ruling_2026-12-23.md section 3 (Research),
-hub H-OPS-220/221. On 2026-12-23 Yahoo's daily history returned the 2026-12-22
+Rulings: h_res_142_missing_daily_bar_ruling_2026-12-23.md section 3, as corrected
+by h_res_144_daily_fill_build_ruling_2026-12-23.md (Research); hub H-OPS-220/221/222. On 2026-12-23 Yahoo's daily history returned the 2026-12-22
 row with every field null for all 80 symbols, so every prompt that day fell
 back to the session-only frame, and would have until 2027-02-05.
 
@@ -11,11 +11,18 @@ the basis of the vendor's own Close (auto_adjust=False).
 
 Rules, all enforced here:
   * One session, one source. A completed session that is missing or unusable
-    for ANY symbol is taken from SIP for ALL symbols. Any SIP gap: no fill.
-  * At most MAX_FILLED_SESSIONS in one 30-session window. Beyond that no fill.
+    for ANY symbol is taken from SIP for ALL symbols. Any SIP gap: no fill. A
+    row with one missing field is a missing session; fields are never filled.
+  * A filled session keeps its SIP bars while it is in the window, whatever the
+    vendor later supplies. They are carried from the most recent earlier cache.
+    If a symbol's price basis has changed since (a split), or a symbol is new,
+    the session is requested from SIP again.
+  * At most MAX_FILLED_SESSIONS in one 30-session window, carried ones
+    included. Beyond that no fill.
+  * The SIP request, retries included, takes at most SIP_LIMIT_S seconds.
   * Completed sessions only; the caller passes sessions before today.
   * Vendor check. For every symbol, SIP's close on the nearest session the
-    vendor did supply must be within VENDOR_CHECK_TOL of the vendor's. One
+    vendor did supply (never a filled one) must be within VENDOR_CHECK_TOL of the vendor's. One
     failure rejects the whole fill (a split or a symbol mix-up shows here).
   * The filled frame is still judged by prompt_frame.validate_daily_bars,
     unchanged. Nothing here writes a file or decides a frame.
@@ -34,6 +41,9 @@ from __future__ import annotations
 import logging
 import math
 import os
+import threading
+import time
+from dataclasses import dataclass
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Any, Callable, Iterable
 from zoneinfo import ZoneInfo
@@ -48,6 +58,7 @@ FIELDS = ("Open", "High", "Low", "Close", "Volume")
 MAX_FILLED_SESSIONS = 3
 VENDOR_CHECK_TOL = 0.001          # 0.1% of the vendor's close
 TIMEOUT_S = 10
+SIP_LIMIT_S = 30                  # the whole request: every page and retry
 ATTEMPTS = 3                      # per page, on a dropped connection or a 5xx
 MAX_PAGES = 20
 # The data plan serves SIP history older than 15 minutes; ask for no newer.
@@ -119,11 +130,15 @@ def fetch_sip_daily(symbols: list[str], sessions: list[str]) -> dict[str, dict[s
         "adjustment": "split", "limit": 10000, "start": first.isoformat(),
         "end": end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     out: dict[str, dict[str, list[float]]] = {s: {} for s in symbols}
+    stop_at = time.monotonic() + SIP_LIMIT_S
     for _page in range(MAX_PAGES):
         try:
             for attempt in range(1, ATTEMPTS + 1):
+                left = stop_at - time.monotonic()
+                if left <= 0:
+                    raise BackfillError(f"SIP daily bars: over the {SIP_LIMIT_S} s limit")
                 try:
-                    r = requests.get(DATA_URL, params=params, timeout=TIMEOUT_S, headers={
+                    r = requests.get(DATA_URL, params=params, timeout=min(TIMEOUT_S, left), headers={
                         "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret})
                 except (requests.ConnectionError, requests.Timeout):
                     if attempt == ATTEMPTS:
@@ -152,47 +167,121 @@ def fetch_sip_daily(symbols: list[str], sessions: list[str]) -> dict[str, dict[s
     raise BackfillError(f"SIP daily bars: more than {MAX_PAGES} pages")
 
 
+def _within_limit(fetch: SipFetch, symbols: list[str], sessions: list[str]) -> dict:
+    """Run the request with a hard stop at SIP_LIMIT_S. A socket timeout bounds
+    each read, not the whole answer, so the wait is bounded here. A request that
+    outlives the limit is abandoned on a daemon thread and its answer ignored."""
+    box: dict[str, Any] = {}
+
+    def run() -> None:
+        try:
+            box["value"] = fetch(symbols, sessions)
+        except BaseException as e:  # noqa: BLE001 -- re-raised in the caller
+            box["error"] = e
+    worker = threading.Thread(target=run, name="sip-daily-bars", daemon=True)
+    worker.start()
+    worker.join(SIP_LIMIT_S)
+    if worker.is_alive():
+        raise BackfillError(f"SIP daily bars: over the {SIP_LIMIT_S} s limit")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
+
+
 # -------------------------------------------------------------------- the fill
-def reference_session(missing: list[str], sessions: list[str]) -> str:
-    """The supplied session nearest to the first missing one, earlier preferred."""
-    good = [d for d in sessions if d not in missing]
-    if not good:
+@dataclass
+class EarlierFills:
+    """What the most recent earlier cache says was filled, and its bars."""
+    filled: list[dict[str, str]]           # [{"session", "source"}], in this window
+    bars: Bars
+
+    @property
+    def sessions(self) -> list[str]:
+        return [f["session"] for f in self.filled]
+
+
+NO_FILLS = EarlierFills([], {})
+
+
+def _nearest(target: str, candidates: list[str], sessions: list[str]) -> str:
+    """The candidate session nearest to `target`, the earlier one on a tie."""
+    if not candidates:
         raise BackfillError("the vendor supplied no usable session to check against")
-    i = sessions.index(missing[0])
-    return min(good, key=lambda d: (abs(sessions.index(d) - i), sessions.index(d)))
+    i = sessions.index(target)
+    return min(candidates, key=lambda d: (abs(sessions.index(d) - i), sessions.index(d)))
 
 
-def fill_missing_sessions(bars: Bars, symbols: list[str], sessions: list[str],
-                          sip_fetch: SipFetch | None = None,
-                          ) -> tuple[Bars, list[dict[str, str]]]:
-    """(bars with every unusable session taken from SIP, what was filled).
+def _far(a: Any, b: Any) -> bool:
+    return a is None or b is None or not abs(float(a) / float(b) - 1) <= VENDOR_CHECK_TOL
 
-    With nothing missing the input is returned as it is and SIP is not asked.
-    `filled` is [{"session": ..., "source": ...}], oldest first.
+
+def _can_carry(earlier: EarlierFills, bars: Bars, symbols: list[str],
+               supplied: list[str], sessions: list[str]) -> bool:
+    """True if the earlier cache's filled bars are on today's price basis: for
+    every symbol it holds the filled sessions, and its close on the nearest
+    session the vendor supplies today still matches the vendor's."""
+    old = {s: _by_session(earlier.bars.get(s)) for s in symbols}
+    if any(not _usable(old[s].get(d) or ()) for s in symbols for d in earlier.sessions):
+        return False
+    shared = [d for d in supplied if all(d in old[s] for s in symbols)]
+    if not shared:
+        return False
+    ref = _nearest(earlier.sessions[0], shared, sessions)
+    return not any(_far(old[s][ref][3], _by_session(bars[s])[ref][3]) for s in symbols)
+
+
+def fill_sessions(bars: Bars, symbols: list[str], sessions: list[str],
+                  earlier: EarlierFills = NO_FILLS, sip_fetch: SipFetch | None = None,
+                  ) -> tuple[Bars, list[dict[str, str]]]:
+    """(bars with every filled session from SIP, what is filled, oldest first).
+
+    Filled = the sessions filled before and still in the window, plus those the
+    vendor lacks now. With neither, the input is returned as it is.
     """
-    missing = unusable_sessions(bars, symbols, sessions)
-    if not missing:
+    kept = earlier.sessions
+    missing = unusable_sessions(bars, symbols, [d for d in sessions if d not in kept])
+    wanted = sorted([*kept, *missing])
+    if not wanted:
         return bars, []
-    if len(missing) > MAX_FILLED_SESSIONS:
+    if len(wanted) > MAX_FILLED_SESSIONS:
         raise FillLimitExceeded(
-            f"{len(missing)} completed sessions missing or unusable "
-            f"({missing[0]}..{missing[-1]}); at most {MAX_FILLED_SESSIONS} may be filled")
-    ref = reference_session(missing, sessions)
-    sip = (sip_fetch or fetch_sip_daily)(list(symbols), sorted([*missing, ref]))
+            f"{len(wanted)} completed sessions missing, unusable or already filled "
+            f"({wanted[0]}..{wanted[-1]}); at most {MAX_FILLED_SESSIONS} may be filled")
+    supplied = [d for d in sessions if d not in wanted]
 
-    gaps = [f"{s} {d}" for d in missing for s in symbols
-            if not _usable(sip.get(s, {}).get(d) or ())]
-    if gaps:
-        raise BackfillError(f"SIP lacks {len(gaps)} bar(s): " + ", ".join(gaps[:5]))
-    apart = []
-    for s in symbols:
-        vendor = float(_by_session(bars[s])[ref][3])
-        venue = (sip.get(s, {}).get(ref) or [None] * 5)[3]
-        if venue is None or abs(venue / vendor - 1) > VENDOR_CHECK_TOL:
-            apart.append(f"{s} {vendor} vs {venue}")
-    if apart:
-        raise BackfillError(f"vendor check on {ref} failed for {len(apart)} symbol(s): "
-                            + ", ".join(apart[:5]))
+    source = {f["session"]: f["source"] for f in earlier.filled}
+    rows: dict[str, dict[str, list[float]]] = {s: {} for s in symbols}
+    ask = list(missing)
+    if kept:
+        if _can_carry(earlier, bars, symbols, supplied, sessions):
+            for s in symbols:
+                old = _by_session(earlier.bars[s])
+                rows[s].update({d: [float(x) for x in old[d]] for d in kept})
+        else:
+            logger.warning("Filled session(s) %s asked from SIP again: the price basis or the "
+                           "symbols changed", ", ".join(kept))
+            ask = wanted
+    if ask:
+        ref = _nearest(ask[0], supplied, sessions)
+        sip = _within_limit(sip_fetch or fetch_sip_daily, list(symbols), sorted([*ask, ref]))
+        gaps = [f"{s} {d}" for d in ask for s in symbols
+                if not _usable(sip.get(s, {}).get(d) or ())]
+        if gaps:
+            raise BackfillError(f"SIP lacks {len(gaps)} bar(s): " + ", ".join(gaps[:5]))
+        apart = []
+        for s in symbols:
+            vendor = _by_session(bars[s])[ref][3]
+            venue = (sip.get(s, {}).get(ref) or [None] * 5)[3]
+            if _far(venue, vendor):
+                apart.append(f"{s} {vendor} vs {venue}")
+        if apart:
+            raise BackfillError(f"vendor check on {ref} failed for {len(apart)} symbol(s): "
+                                + ", ".join(apart))
+        for s in symbols:
+            rows[s].update({d: sip[s][d] for d in ask})
+        source.update({d: SOURCE_SIP for d in ask})
+        logger.warning("Daily bars: %s taken from SIP for all %d symbols",
+                       ", ".join(ask), len(symbols))
 
     out: Bars = {}
     for s in symbols:
@@ -200,11 +289,9 @@ def fill_missing_sessions(bars: Bars, symbols: list[str], sessions: list[str],
         days = [pd.Timestamp(i).date().isoformat() for i in df.index]
         # A date the calendar does not expect is kept, so the validity check
         # still sees and rejects it.
-        kept = df[[d >= sessions[0] and d not in missing for d in days]]
-        new = pd.DataFrame([sip[s][d] for d in missing], columns=list(FIELDS), dtype=float,
-                           index=pd.DatetimeIndex([pd.Timestamp(d) for d in missing],
+        keep = df[[d >= sessions[0] and d not in wanted for d in days]]
+        new = pd.DataFrame([rows[s][d] for d in wanted], columns=list(FIELDS), dtype=float,
+                           index=pd.DatetimeIndex([pd.Timestamp(d) for d in wanted],
                                                   name=df.index.name))
-        out[s] = pd.concat([kept, new]).sort_index()
-    logger.warning("Daily bars: %s taken from SIP for all %d symbols",
-                   ", ".join(missing), len(symbols))
-    return out, [{"session": d, "source": SOURCE_SIP} for d in missing]
+        out[s] = pd.concat([keep, new]).sort_index()
+    return out, [{"session": d, "source": source[d]} for d in wanted]
