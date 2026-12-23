@@ -40,176 +40,57 @@
     ]
   },
   "daily": {
-    "date": "2026-12-22",
-    "sent_count": 10,
+    "date": "2026-12-23",
+    "sent_count": 4,
     "dedup_keys": [
-      "identity_mismatch:cb_argon:2026-12-22",
-      "api_failure:cb_argon",
+      "prompt_frame_fallback:2026-12-23T09:33-05:00",
       "macro_event:Geopolitical shock",
-      "completeness:cb_argon:2026-12-22",
-      "ath:claude_opus",
-      "ath:cb_sonnet",
-      "ath:cb_opus",
-      "ath:cb_grok",
-      "ath:cb_argon",
-      "news:AMZN:0b1e500fb1",
-      "news:COP:e41e0ce9b8",
-      "news:RTX:b717e47e9c"
+      "identity_mismatch:cb_argon:2026-12-23",
+      "api_failure:cb_argon"
     ],
-    "overflow": [
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Negative news on COP (held by 4)",
-        "body": "A <b>very negative</b> headline (sentiment -0.78) is affecting <b>COP</b>, held by 4 models (Claude Opus 4.6, GPT-5.4, Gemini 3.1 Pro, Grok 4.7):<br><i>&ldquo;Plot Twist: Brent Jumped Over 6% on Mideast Shipping Attacks. Exxon\u2019s War Premium Isn\u2019t Gone After All&rdquo;</i> \u2014 Yahoo.",
-        "context": {
-          "models": [
-            "Claude Opus 4.6",
-            "GPT-5.4",
-            "Gemini 3.1 Pro",
-            "Grok 4.7"
-          ],
-          "numbers": {
-            "Ticker": "COP",
-            "Sentiment": "-0.78 (very negative)",
-            "Models holding": "4",
-            "Source": "Yahoo"
-          }
-        },
-        "fired_at_et": "2026-12-22 17:08 ET",
-        "timestamp": "2026-12-22T22:08:21.266878+00:00"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on RTX (held by 8)",
-        "body": "A <b>very positive</b> headline (sentiment +0.72) is affecting <b>RTX</b>, held by 8 models (Claude Opus 4.6, Claude Opus 5.5, Claude Sonnet 4.6, Claude Sonnet 5.5, DeepSeek V4 Pro, GPT-5.4, Grok 4.20 (Reasoning), Grok 4.7):<br><i>&ldquo;RTX vs. GD: Which Defense Stock Offers Better Growth Potential?&rdquo;</i> \u2014 Yahoo.",
-        "context": {
-          "models": [
-            "Claude Opus 4.6",
-            "Claude Opus 5.5",
-            "Claude Sonnet 4.6",
-            "Claude Sonnet 5.5",
-            "DeepSeek V4 Pro",
-            "GPT-5.4",
-            "Grok 4.20 (Reasoning)",
-            "Grok 4.7"
-          ],
-          "numbers": {
-            "Ticker": "RTX",
-            "Sentiment": "+0.72 (very positive)",
-            "Models holding": "8",
-            "Source": "Yahoo"
-          }
-        },
-        "fired_at_et": "2026-12-22 17:08 ET",
-        "timestamp": "2026-12-22T22:08:21.267971+00:00"
-      }
-    ],
+    "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
-        "kind": "identity_mismatch",
+        "kind": "prompt_frame_fallback",
         "severity": "WARN",
-        "title": "Candidate identity event: cb_argon",
-        "timestamp": "2026-12-22T14:34:39.990241+00:00",
+        "title": "Prompt frame fell back to intraday bars",
+        "timestamp": "2026-12-23T14:33:35.714492+00:00",
         "disposition": "sent",
-        "dispatch_id": "30eef313302c"
-      },
-      {
-        "kind": "api_failure",
-        "severity": "WARN",
-        "title": "Model cb_argon failed",
-        "timestamp": "2026-12-22T14:34:40.144660+00:00",
-        "disposition": "sent",
-        "dispatch_id": "2c092e64957a"
+        "dispatch_id": "a6517b215032"
       },
       {
         "kind": "macro_event",
         "severity": "CRITICAL",
         "title": "Major Market Event Detected",
-        "timestamp": "2026-12-22T22:07:50.445483+00:00",
+        "timestamp": "2026-12-23T14:33:42.489545+00:00",
         "trigger": {
-          "headline": "PODCAST: Iran vows revenge, Ukraine ballistic missile, Maradona verdict (updated) - Reuters",
+          "headline": "US-Iran war triggers profound shift in energy markets, IEA chief tells FT - Reuters",
           "source": "Reuters",
-          "headline_time": "2026-12-22T20:29:19+00:00",
+          "headline_time": "2026-12-23T13:29:52+00:00",
           "category": "Geopolitical shock",
-          "matched_term": "missile",
-          "score": -0.9217
+          "matched_term": "war",
+          "score": -0.7003
         },
         "disposition": "sent",
-        "dispatch_id": "230221e37112"
+        "dispatch_id": "60a5e668007e"
       },
       {
-        "kind": "completeness",
-        "severity": "CRITICAL",
-        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
-        "timestamp": "2026-12-22T22:08:20.890687+00:00",
-        "disposition": "sent",
-        "dispatch_id": "d4fae5d888b4"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Opus 4.6 hit a new all-time high",
-        "timestamp": "2026-12-22T22:08:21.216623+00:00",
-        "disposition": "sent",
-        "dispatch_id": "73f0aac9cfec"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Sonnet 5.5 hit a new all-time high",
-        "timestamp": "2026-12-22T22:08:21.218087+00:00",
-        "disposition": "sent",
-        "dispatch_id": "8511dccfeb44"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Opus 5.5 hit a new all-time high",
-        "timestamp": "2026-12-22T22:08:21.219247+00:00",
-        "disposition": "sent",
-        "dispatch_id": "42255cf21e52"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Grok 4.7 hit a new all-time high",
-        "timestamp": "2026-12-22T22:08:21.220669+00:00",
-        "disposition": "sent",
-        "dispatch_id": "f235577928f1"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Gemini 4 Argon hit a new all-time high",
-        "timestamp": "2026-12-22T22:08:21.222773+00:00",
-        "disposition": "sent",
-        "dispatch_id": "eb215a9b880f"
-      },
-      {
-        "kind": "news_impact",
+        "kind": "identity_mismatch",
         "severity": "WARN",
-        "title": "Very Positive news on AMZN (held by 6)",
-        "timestamp": "2026-12-22T22:08:21.265398+00:00",
+        "title": "Candidate identity event: cb_argon",
+        "timestamp": "2026-12-23T14:34:00.005265+00:00",
         "disposition": "sent",
-        "dispatch_id": "706cec07eac6"
+        "dispatch_id": "c60af6320708"
       },
       {
-        "kind": "news_impact",
+        "kind": "api_failure",
         "severity": "WARN",
-        "title": "Very Negative news on COP (held by 4)",
-        "timestamp": "2026-12-22T22:08:21.266878+00:00",
-        "disposition": "overflow"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on RTX (held by 8)",
-        "timestamp": "2026-12-22T22:08:21.267971+00:00",
-        "disposition": "overflow"
+        "title": "Model cb_argon failed",
+        "timestamp": "2026-12-23T14:34:00.178067+00:00",
+        "disposition": "sent",
+        "dispatch_id": "e107e70cf473"
       }
     ]
   },
