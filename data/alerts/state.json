@@ -57,7 +57,8 @@
       "prompt_frame_fallback:2026-12-23T13:33-05:00",
       "prompt_frame_fallback:2026-12-23T14:03-05:00",
       "prompt_frame_fallback:2026-12-23T14:32-05:00",
-      "prompt_frame_fallback:2026-12-23T15:02-05:00"
+      "prompt_frame_fallback:2026-12-23T15:02-05:00",
+      "prompt_frame_fallback:2026-12-23T15:33-05:00"
     ],
     "overflow": [
       {
@@ -124,6 +125,19 @@
         },
         "fired_at_et": "2026-12-23 15:03 ET",
         "timestamp": "2026-12-23T20:03:06.777059+00:00"
+      },
+      {
+        "kind": "prompt_frame_fallback",
+        "severity": "WARN",
+        "title": "Prompt frame fell back to intraday bars",
+        "body": "This tick's prompts were built from today's intraday bars, as before daily_history_restoration, because the daily frame could not be built. Execution is unaffected.",
+        "context": {
+          "session": "2026-12-23",
+          "tick": "2026-12-23T15:33-05:00",
+          "reason": "DailyFrameError: 80 daily-bar problem(s): AAPL: sessions ['2026-11-09']..['2026-12-21'] (30) != expected 2026-11-10..2026-12-22 (30); MSFT: sessions ['2026-11-09']..['2026-12-21'] (30) != expected 2026-11-10..2026-12-22 (30); NVDA: sessions ['2026-11-09']..['2026-12-21'] (30) != expected 2026-11-10..2026-12-22 (30); AVGO: sessions ['2026-11-09']..['2026-12-21'] (30) != expected 2026-11-10..2026-12-22 (30); ORCL: sessions ['2026-11-09']..['2026-12-21'] (30) != expected 2026-11-10..2026-12-22 (30)"
+        },
+        "fired_at_et": "2026-12-23 15:33 ET",
+        "timestamp": "2026-12-23T20:33:27.845422+00:00"
       }
     ],
     "continuing": [],
@@ -250,6 +264,13 @@
         "severity": "WARN",
         "title": "Prompt frame fell back to intraday bars",
         "timestamp": "2026-12-23T20:03:06.777059+00:00",
+        "disposition": "overflow"
+      },
+      {
+        "kind": "prompt_frame_fallback",
+        "severity": "WARN",
+        "title": "Prompt frame fell back to intraday bars",
+        "timestamp": "2026-12-23T20:33:27.845422+00:00",
         "disposition": "overflow"
       }
     ]
