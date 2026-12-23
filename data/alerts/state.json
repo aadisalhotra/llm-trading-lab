@@ -41,12 +41,13 @@
   },
   "daily": {
     "date": "2026-12-23",
-    "sent_count": 4,
+    "sent_count": 5,
     "dedup_keys": [
       "prompt_frame_fallback:2026-12-23T09:33-05:00",
       "macro_event:Geopolitical shock",
       "identity_mismatch:cb_argon:2026-12-23",
-      "api_failure:cb_argon"
+      "api_failure:cb_argon",
+      "prompt_frame_fallback:2026-12-23T10:03-05:00"
     ],
     "overflow": [],
     "continuing": [],
@@ -91,6 +92,14 @@
         "timestamp": "2026-12-23T14:34:00.178067+00:00",
         "disposition": "sent",
         "dispatch_id": "e107e70cf473"
+      },
+      {
+        "kind": "prompt_frame_fallback",
+        "severity": "WARN",
+        "title": "Prompt frame fell back to intraday bars",
+        "timestamp": "2026-12-23T15:03:39.547788+00:00",
+        "disposition": "sent",
+        "dispatch_id": "dece66fc8243"
       }
     ]
   },
