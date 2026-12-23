@@ -1,0 +1,99 @@
+name: Daily Cache
+
+# Builds the next NYSE session's daily-bar cache the evening before
+# (h_res_145_evening_cache_ruling_2026-12-23.md section 1; hub H-OPS-223/224).
+# scripts/build_daily_cache.py says what it may fill and what it refuses.
+#
+# WHEN. The main start is external: cron-job.org sends repository_dispatch
+# `cache-kick` at 20:45 and 21:30 ET, Monday to Friday, because GitHub's own
+# schedule has run hours late. The schedule below is the backup (winter / summer):
+#   01:45 UTC Tue-Sat = 20:45 / 21:45 ET Mon-Fri
+#   08:15 UTC Tue-Sat = 03:15 / 04:15 ET
+#   12:15 UTC Mon-Fri = 07:15 / 08:15 ET, the last try before the open
+# Any number of runs is harmless: a valid cache is never rewritten, and a run
+# that lands during a session does nothing. If no cache is on main by 22:00 ET, a
+# person builds it, on main before 09:00 ET.
+#
+# It commits data/market/daily/ and nothing else.
+on:
+  schedule:
+    - cron: "45 1 * * 2-6"
+    - cron: "15 8 * * 2-6"
+    - cron: "15 12 * * 1-5"
+  workflow_dispatch: {}
+  repository_dispatch:
+    types: [cache-kick]
+
+permissions:
+  contents: write
+
+# Never two at once. Not the intraday-pipeline group: a pending run there could
+# displace a pending tick.
+concurrency:
+  group: daily-cache
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          # The production lock, exactly as intraday.yml installs it.
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+
+      - name: Build or confirm the cache
+        env:
+          # The pair the pipeline job carries, so every run proves the key a
+          # first-tick fill would use. It stays the paper key after go-live.
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
+        run: python scripts/build_daily_cache.py
+
+      - name: Commit the cache
+        run: |
+          git config user.name "llm-trading-lab-bot"
+          git config user.email "actions@github.com"
+          git add data/market/daily/
+          if git diff --cached --quiet; then
+            echo "The cache is already on main, or there is nothing to build."
+            exit 0
+          fi
+          # New files only. A day's frame never changes once built.
+          if [ -n "$(git diff --cached --name-only --diff-filter=a)" ]; then
+            echo "::error::The run changed an existing cache file."
+            exit 1
+          fi
+          git commit -m "daily cache $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::warning::Left uncommitted: $(git status --porcelain | tr '\n' ' ')"
+            git stash push --include-untracked -m "cache run ${GITHUB_RUN_ID}: stray changes"
+          fi
+          for attempt in 1 2 3 4 5; do
+            if git pull --rebase origin main && git push; then
+              echo "Pushed the cache [attempt ${attempt}]"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "::error::Could not push the cache after 5 attempts."
+          exit 1

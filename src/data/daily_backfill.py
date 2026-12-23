@@ -1,7 +1,8 @@
 """Fill a completed session the daily-bar vendor has not supplied.
 
 Rulings: h_res_142_missing_daily_bar_ruling_2026-12-23.md section 3, as corrected
-by h_res_144_daily_fill_build_ruling_2026-12-23.md (Research); hub H-OPS-220/221/222. On 2026-12-23 Yahoo's daily history returned the 2026-12-22
+by h_res_144_daily_fill_build_ruling_2026-12-23.md and
+h_res_145_evening_cache_ruling_2026-12-23.md (Research); hub H-OPS-220 to 224. On 2026-12-23 Yahoo's daily history returned the 2026-12-22
 row with every field null for all 80 symbols, so every prompt that day fell
 back to the session-only frame, and would have until 2027-02-05.
 
@@ -77,6 +78,11 @@ class BackfillError(Exception):
 
 class FillLimitExceeded(BackfillError):
     """More sessions are missing than one window may take from SIP."""
+
+
+class NewlyMissing(BackfillError):
+    """The vendor lacks a session never filled before, and this caller may not
+    fill one (the scheduled cache build; H-RES-145 section 1 condition 2)."""
 
 
 # ------------------------------------------------------------ what is missing
@@ -232,17 +238,22 @@ def _can_carry(earlier: EarlierFills, bars: Bars, symbols: list[str],
 
 def fill_sessions(bars: Bars, symbols: list[str], sessions: list[str],
                   earlier: EarlierFills = NO_FILLS, sip_fetch: SipFetch | None = None,
+                  allow_new: bool = True,
                   ) -> tuple[Bars, list[dict[str, str]]]:
     """(bars with every filled session from SIP, what is filled, oldest first).
 
     Filled = the sessions filled before and still in the window, plus those the
-    vendor lacks now. With neither, the input is returned as it is.
+    vendor lacks now. With neither, the input is returned as it is. With
+    allow_new=False a session the vendor lacks for the first time is refused.
     """
     kept = earlier.sessions
     missing = unusable_sessions(bars, symbols, [d for d in sessions if d not in kept])
     wanted = sorted([*kept, *missing])
     if not wanted:
         return bars, []
+    if missing and not allow_new:
+        raise NewlyMissing(f"the vendor lacks {', '.join(missing[:5])}, never filled before; "
+                           "this run may not fill it")
     if len(wanted) > MAX_FILLED_SESSIONS:
         raise FillLimitExceeded(
             f"{len(wanted)} completed sessions missing, unusable or already filled "

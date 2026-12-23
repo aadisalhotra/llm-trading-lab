@@ -312,6 +312,8 @@ def daily_bars_for_session(symbols: list[str], session_date: date,
                            cache_dir: Path | None = None,
                            fetch: Callable[[list[str], date], dict[str, pd.DataFrame]] | None = None,
                            sip_fetch: daily_backfill.SipFetch | None = None,
+                           allow_new_fills: bool = True,
+                           accept: Callable[[dict[str, pd.DataFrame]], None] | None = None,
                            ) -> tuple[dict[str, pd.DataFrame], str]:
     """The session's validated daily bars and whether they came from the cache.
 
@@ -323,8 +325,10 @@ def daily_bars_for_session(symbols: list[str], session_date: date,
     Raises DailyFrameError when no valid bars can be had this tick.
 
     This is the one entry point for building a day's cache. The tick calls it,
-    and a job before the open can call it with the same symbols and date: the
-    first tick then reads the cache.
+    and scripts/build_daily_cache.py calls it the evening before with the same
+    symbols: the first tick then reads the cache. That job passes
+    allow_new_fills=False, and `accept`, which sees the valid bars before the
+    cache is written and raises to refuse them.
     """
     sessions = expected_sessions(session_date)
     path = cache_path(session_date, cache_dir)
@@ -346,8 +350,9 @@ def daily_bars_for_session(symbols: list[str], session_date: date,
         except Exception as e:  # noqa: BLE001 -- the first answer still stands
             logger.warning("Daily-bar retry failed (%s); using the first answer", type(e).__name__)
     try:
-        bars, filled = daily_backfill.fill_sessions(bars, symbols, sessions, earlier, sip_fetch)
-    except daily_backfill.FillLimitExceeded:
+        bars, filled = daily_backfill.fill_sessions(bars, symbols, sessions, earlier, sip_fetch,
+                                                    allow_new_fills)
+    except (daily_backfill.FillLimitExceeded, daily_backfill.NewlyMissing):
         raise
     except daily_backfill.BackfillError as e:
         raise DailyFrameError(f"completed session missing and not filled: {e}") from e
@@ -356,6 +361,8 @@ def daily_bars_for_session(symbols: list[str], session_date: date,
     problems = validate_daily_bars(bars, symbols, sessions)
     if problems:
         raise DailyFrameError(f"{len(problems)} daily-bar problem(s): " + "; ".join(problems[:5]))
+    if accept is not None:
+        accept(bars)
     write_cache(path, session_date, sessions, bars, symbols, filled)
     # Return what a later tick will read back, so a hit and a fetch give the
     # same frame bit for bit.

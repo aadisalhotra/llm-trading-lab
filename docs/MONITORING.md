@@ -278,6 +278,15 @@ only to the pre-trade venue check (V), which has not landed. Gate B is met by (V
 enforcing. On the fail-stop alone, go-live also requires the nightly offline
 order-id set difference.
 
+**The next session's daily cache** (`daily_cache.yml`, 20:45 ET after every
+session; `scripts/build_daily_cache.py`). It builds `data/market/daily/<session>.json`
+the evening before, so the first tick only reads it, and checks every symbol's
+last close against SIP with the paper key. It carries sessions already filled and
+fills no new one: a newly missing session, a failed SIP check or an unreadable
+source means no cache, a red run and one CRITICAL email. If no cache for the next
+session is on main by 22:00 ET, build it by hand
+(`python scripts/build_daily_cache.py --allow-new-fill`), on main before 09:00 ET.
+
 **Re-enabling after a fail-stop:** reconcile every venue book to the venue by
 order id, ledger the repair and the re-enable, then
 `gh workflow enable intraday.yml` (or the Actions tab → *Enable workflow*).
