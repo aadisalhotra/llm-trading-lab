@@ -1,0 +1,479 @@
+{
+  "record": "demonstrations (iii) and (iv), rerun (H-RES-132/133 section 1)",
+  "venue": "test",
+  "account": "...4J77",
+  "symbol": "F",
+  "commit_under_test": "ebb24e397537d86e10aa93a6f4c954e3be13ff4a",
+  "venue_check_sha256": "c0f60c8074ebd6e1c7fea3a737b7058b13117a3b70b3508cb5491101c8593ea2",
+  "harness_sha256_lf": "f4fc619b5e9c319e905577059a37e4110d70d38f6fd34ad126df3959c617f7d8",
+  "entry_point": "src.logging.venue_check.run_shadow_check",
+  "substituted_test_functions": [],
+  "started_utc": "2026-12-23T15:13:00.061240+00:00",
+  "demos": {
+    "iii": {
+      "passed": true,
+      "checks": [
+        {
+          "check": "control: after a committed tick both production tests pass and every book proceeds",
+          "pass": true,
+          "detail": {
+            "DEMOA": {
+              "verdict": "proceed",
+              "id_test_ok": true,
+              "quantity_test_clean": true,
+              "orders_examined": 1,
+              "check_error": null
+            },
+            "DEMOB": {
+              "verdict": "proceed",
+              "id_test_ok": true,
+              "quantity_test_clean": true,
+              "orders_examined": 1,
+              "check_error": null
+            }
+          }
+        },
+        {
+          "check": "the killed run's first order filled",
+          "pass": true,
+          "detail": {
+            "order_id": "DEMOA-20261223T151308Z-00-a0",
+            "filled_qty": 0.9494,
+            "fill_price": 12.648,
+            "moved": true,
+            "status": "filled",
+            "error": ""
+          }
+        },
+        {
+          "check": "same-slot re-run: the id test names the lost cycle for DEMOA, and no other book",
+          "pass": true,
+          "detail": {
+            "DEMOA": {
+              "verdict": "would_withhold",
+              "would_withhold_class": "TICK_WITHHELD_BOOKS_DIVERGED",
+              "unaccounted": [
+                {
+                  "client_order_id": "DEMOA-20261223T151308Z-00-a0",
+                  "cycle_id": "20261223T151308Z",
+                  "symbol": "F",
+                  "side": "buy",
+                  "status": "filled",
+                  "filled_qty": "0.9494",
+                  "submitted_at": "2026-12-23T15:13:07.666417795Z"
+                }
+              ],
+              "orders_examined": 2,
+              "quantity_test_clean": false,
+              "quantity_events": [
+                {
+                  "kind": "cash",
+                  "ticker": "",
+                  "expected_value": 10475.923977600001,
+                  "broker_value": 10463.91,
+                  "delta": 12.013977600001454,
+                  "tolerance": 1.0,
+                  "mark": null,
+                  "delta_usd": null
+                },
+                {
+                  "kind": "position",
+                  "ticker": "F",
+                  "expected_value": 1.8988,
+                  "broker_value": 2.8482,
+                  "delta": -0.9493999999999998,
+                  "tolerance": 1.0,
+                  "mark": 12.645,
+                  "delta_usd": 12.005162999999998
+                }
+              ],
+              "books_to_repair": [
+                "DEMOA"
+              ],
+              "enforced": true,
+              "boundary_slot": "10:00",
+              "check_error": null,
+              "venue_error": null
+            },
+            "DEMOB": {
+              "verdict": "would_withhold",
+              "would_withhold_class": "TICK_WITHHELD_BOOKS_DIVERGED",
+              "unaccounted": [],
+              "orders_examined": 1,
+              "quantity_test_clean": false,
+              "quantity_events": [
+                {
+                  "kind": "cash",
+                  "ticker": "",
+                  "expected_value": 10475.923977600001,
+                  "broker_value": 10463.91,
+                  "delta": 12.013977600001454,
+                  "tolerance": 1.0,
+                  "mark": null,
+                  "delta_usd": null
+                },
+                {
+                  "kind": "position",
+                  "ticker": "F",
+                  "expected_value": 1.8988,
+                  "broker_value": 2.8482,
+                  "delta": -0.9493999999999998,
+                  "tolerance": 1.0,
+                  "mark": 12.645,
+                  "delta_usd": 12.005162999999998
+                }
+              ],
+              "books_to_repair": [
+                "DEMOA"
+              ],
+              "enforced": true,
+              "boundary_slot": "10:00",
+              "check_error": null,
+              "venue_error": null
+            }
+          }
+        },
+        {
+          "check": "same-slot re-run: the PRODUCTION quantity test fails",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "same-slot re-run: every venue book is withheld (TICK_WITHHELD_BOOKS_DIVERGED)",
+          "pass": true,
+          "detail": {
+            "DEMOA": "TICK_WITHHELD_BOOKS_DIVERGED",
+            "DEMOB": "TICK_WITHHELD_BOOKS_DIVERGED"
+          }
+        },
+        {
+          "check": "same-slot re-run: books_to_repair names DEMOA",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "next slot's run: the id test names the lost cycle for DEMOA, and no other book",
+          "pass": true,
+          "detail": {
+            "DEMOA": {
+              "verdict": "would_withhold",
+              "would_withhold_class": "TICK_WITHHELD_BOOKS_DIVERGED",
+              "unaccounted": [
+                {
+                  "client_order_id": "DEMOA-20261223T151308Z-00-a0",
+                  "cycle_id": "20261223T151308Z",
+                  "symbol": "F",
+                  "side": "buy",
+                  "status": "filled",
+                  "filled_qty": "0.9494",
+                  "submitted_at": "2026-12-23T15:13:07.666417795Z"
+                }
+              ],
+              "orders_examined": 2,
+              "quantity_test_clean": false,
+              "quantity_events": [
+                {
+                  "kind": "cash",
+                  "ticker": "",
+                  "expected_value": 10475.923977600001,
+                  "broker_value": 10463.91,
+                  "delta": 12.013977600001454,
+                  "tolerance": 1.0,
+                  "mark": null,
+                  "delta_usd": null
+                },
+                {
+                  "kind": "position",
+                  "ticker": "F",
+                  "expected_value": 1.8988,
+                  "broker_value": 2.8482,
+                  "delta": -0.9493999999999998,
+                  "tolerance": 1.0,
+                  "mark": 12.645,
+                  "delta_usd": 12.005162999999998
+                }
+              ],
+              "books_to_repair": [
+                "DEMOA"
+              ],
+              "enforced": true,
+              "boundary_slot": "10:30",
+              "check_error": null,
+              "venue_error": null
+            },
+            "DEMOB": {
+              "verdict": "would_withhold",
+              "would_withhold_class": "TICK_WITHHELD_BOOKS_DIVERGED",
+              "unaccounted": [],
+              "orders_examined": 1,
+              "quantity_test_clean": false,
+              "quantity_events": [
+                {
+                  "kind": "cash",
+                  "ticker": "",
+                  "expected_value": 10475.923977600001,
+                  "broker_value": 10463.91,
+                  "delta": 12.013977600001454,
+                  "tolerance": 1.0,
+                  "mark": null,
+                  "delta_usd": null
+                },
+                {
+                  "kind": "position",
+                  "ticker": "F",
+                  "expected_value": 1.8988,
+                  "broker_value": 2.8482,
+                  "delta": -0.9493999999999998,
+                  "tolerance": 1.0,
+                  "mark": 12.645,
+                  "delta_usd": 12.005162999999998
+                }
+              ],
+              "books_to_repair": [
+                "DEMOA"
+              ],
+              "enforced": true,
+              "boundary_slot": "10:30",
+              "check_error": null,
+              "venue_error": null
+            }
+          }
+        },
+        {
+          "check": "next slot's run: the PRODUCTION quantity test fails",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "next slot's run: every venue book is withheld (TICK_WITHHELD_BOOKS_DIVERGED)",
+          "pass": true,
+          "detail": {
+            "DEMOA": "TICK_WITHHELD_BOOKS_DIVERGED",
+            "DEMOB": "TICK_WITHHELD_BOOKS_DIVERGED"
+          }
+        },
+        {
+          "check": "next slot's run: books_to_repair names DEMOA",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "no halt flag set",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "slot": "2026-12-23T10:00"
+    },
+    "iv": {
+      "passed": true,
+      "checks": [
+        {
+          "check": "control: after a committed tick both production tests pass and every book proceeds",
+          "pass": true,
+          "detail": {
+            "DEMOA": {
+              "verdict": "proceed",
+              "id_test_ok": true,
+              "quantity_test_clean": true,
+              "orders_examined": 1,
+              "check_error": null
+            },
+            "DEMOB": {
+              "verdict": "proceed",
+              "id_test_ok": true,
+              "quantity_test_clean": true,
+              "orders_examined": 1,
+              "check_error": null
+            }
+          }
+        },
+        {
+          "check": "the lost run traded in both books",
+          "pass": true,
+          "detail": {
+            "DEMOA": {
+              "order_id": "DEMOA-20261223T151322Z-00-a0",
+              "filled_qty": 0.9494,
+              "fill_price": 12.648,
+              "moved": true,
+              "status": "filled",
+              "error": ""
+            },
+            "DEMOB": {
+              "order_id": "DEMOB-20261223T151322Z-00-a0",
+              "filled_qty": 0.9494,
+              "fill_price": 12.648,
+              "moved": true,
+              "status": "filled",
+              "error": ""
+            }
+          }
+        },
+        {
+          "check": "next run: the id test names the lost cycle for DEMOA and DEMOB, and no other book",
+          "pass": true,
+          "detail": {
+            "DEMOA": {
+              "verdict": "would_withhold",
+              "would_withhold_class": "TICK_WITHHELD_BOOKS_DIVERGED",
+              "unaccounted": [
+                {
+                  "client_order_id": "DEMOA-20261223T151322Z-00-a0",
+                  "cycle_id": "20261223T151322Z",
+                  "symbol": "F",
+                  "side": "buy",
+                  "status": "filled",
+                  "filled_qty": "0.9494",
+                  "submitted_at": "2026-12-23T15:13:22.026938Z"
+                }
+              ],
+              "orders_examined": 2,
+              "quantity_test_clean": false,
+              "quantity_events": [
+                {
+                  "kind": "cash",
+                  "ticker": "",
+                  "expected_value": 10475.8939776,
+                  "broker_value": 10451.87,
+                  "delta": 24.023977599999853,
+                  "tolerance": 1.0,
+                  "mark": null,
+                  "delta_usd": null
+                },
+                {
+                  "kind": "position",
+                  "ticker": "F",
+                  "expected_value": 1.8988,
+                  "broker_value": 3.7976,
+                  "delta": -1.8988,
+                  "tolerance": 1.0,
+                  "mark": 12.6351,
+                  "delta_usd": 23.99152788
+                }
+              ],
+              "books_to_repair": [
+                "DEMOA",
+                "DEMOB"
+              ],
+              "enforced": true,
+              "boundary_slot": "10:30",
+              "check_error": null,
+              "venue_error": null
+            },
+            "DEMOB": {
+              "verdict": "would_withhold",
+              "would_withhold_class": "TICK_WITHHELD_BOOKS_DIVERGED",
+              "unaccounted": [
+                {
+                  "client_order_id": "DEMOB-20261223T151322Z-00-a0",
+                  "cycle_id": "20261223T151322Z",
+                  "symbol": "F",
+                  "side": "buy",
+                  "status": "filled",
+                  "filled_qty": "0.9494",
+                  "submitted_at": "2026-12-23T15:13:24.314466583Z"
+                }
+              ],
+              "orders_examined": 2,
+              "quantity_test_clean": false,
+              "quantity_events": [
+                {
+                  "kind": "cash",
+                  "ticker": "",
+                  "expected_value": 10475.8939776,
+                  "broker_value": 10451.87,
+                  "delta": 24.023977599999853,
+                  "tolerance": 1.0,
+                  "mark": null,
+                  "delta_usd": null
+                },
+                {
+                  "kind": "position",
+                  "ticker": "F",
+                  "expected_value": 1.8988,
+                  "broker_value": 3.7976,
+                  "delta": -1.8988,
+                  "tolerance": 1.0,
+                  "mark": 12.6351,
+                  "delta_usd": 23.99152788
+                }
+              ],
+              "books_to_repair": [
+                "DEMOA",
+                "DEMOB"
+              ],
+              "enforced": true,
+              "boundary_slot": "10:30",
+              "check_error": null,
+              "venue_error": null
+            }
+          }
+        },
+        {
+          "check": "next run: the PRODUCTION quantity test fails",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "check": "next run: every venue book is withheld (TICK_WITHHELD_BOOKS_DIVERGED)",
+          "pass": true,
+          "detail": {
+            "DEMOA": "TICK_WITHHELD_BOOKS_DIVERGED",
+            "DEMOB": "TICK_WITHHELD_BOOKS_DIVERGED"
+          }
+        },
+        {
+          "check": "next run: books_to_repair names DEMOA and DEMOB",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "slot": "2026-12-23T10:00"
+    }
+  },
+  "finished_utc": "2026-12-23T15:13:42.596090+00:00",
+  "src_unmodified": true,
+  "src_files_loaded": {
+    "src/__init__.py": "3e3e5d9c8f135c1ad3984c1420ef2549e7b715d03423d0ba3a63146eeb235521",
+    "src/alerts/__init__.py": "2257269ce27ff6fc350b257af4a8d2219b2fae6df1d76c989591a1199b84b313",
+    "src/alerts/alert_state.py": "5669afeb54493326bdad80f43f77599258fc0195d6ee5cd0388f5874c3b83c23",
+    "src/alerts/alerter.py": "5f6824942b211dd869f64eb59fb9d1fe00a5847461d495275d745eaada84ac48",
+    "src/alerts/competitor_escalation.py": "c5366d967c37697a23b32eb4525ab606d30c4a50e841abaab5dc6547c63b73a7",
+    "src/alerts/digest.py": "a30b42b0dd7bfc22db973071beabb0224f7fa4a16abee3057839440e697c9e8c",
+    "src/alerts/email_alerts.py": "409845539a7fbc7d5f1647baf9de846fa16ebcc7424eb592eac0b415a185099b",
+    "src/alerts/events.py": "2af8109135c9923debbf4f67bad03d38fb91bb3c5698fb68e327c7d700bdadb0",
+    "src/alerts/heartbeat.py": "06fc7236a676956840b7df609831f978d63f7b177408fe91bfca0ff04d97e97e",
+    "src/alerts/preflight.py": "a91aceb2256d5c47b3b2aa2a729180a4020c6d035e6d41493f045f228d340926",
+    "src/config_loader.py": "ab61ddff1c1fdff93e5650f5ec965403eb2bd59fdaa658e6dcde711c5ce69304",
+    "src/data/__init__.py": "c2b05f22d6c6a6eb6a7f22b43bc9122ad9990dee2c1e5c56bd366a9c93e8d740",
+    "src/data/market_data.py": "2efd9b1b0643800d50b484247f1e545f18be26ad6d6d41761e1f29ff2a925495",
+    "src/data/news.py": "c5b3bfe05be3c1e8aa163c7cc1e5c799884ca1d010c45eb4bc2ecc156df09199",
+    "src/data/price_validity.py": "f3db83ec27702cb5e653c59fa1ec479b631f6f4ec7970e01dabac3bc5b4c27ed",
+    "src/data/sentiment.py": "b26e9353df8f55a8f211b9cd7d7a994be47e9d6563174abb843adfc548168c42",
+    "src/execution/__init__.py": "c183eaa0bfb63cf9f09950d0d49ba6b2ceb044edba3e887aada8cf30837c4a26",
+    "src/execution/account_pin.py": "4fc8516dfad67ca5398f74def3ae186c2c286c92d10d5235e1def42676d9727a",
+    "src/execution/administrative.py": "b042c1e2a98bf36165a888150f78edd42e6fe8db867ea9137a57b6acffa15236",
+    "src/execution/barrier.py": "4f7074a097f1790234284a46f534638d979e4b48252f8b328b31c8745eeb2779",
+    "src/execution/broker.py": "0ec9050a6b91926d1fa88cbb34f4ea32eed0c6b0a83754f2b3835c40089fd005",
+    "src/execution/executor.py": "1388310085634048e1098bad07c7c2971ce446aa42af2b270bdc11008ebd3cdd",
+    "src/execution/reconciliation.py": "e1d1374a0e43b2e34973378b1b14d8773e81a121d0f14b0f8fd9da2770d08174",
+    "src/logging/__init__.py": "ef4a6e19b62402b74a2a85ae6455764820d17fcc1cfcb1c0ed553045eccb43de",
+    "src/logging/boundary_ledger.py": "f255683b7cd5d0b88acddb81456c0406bac521214182cf684f2cd3bfc5775c10",
+    "src/logging/call_inputs.py": "798a2bc19b55d68a9152756a76352256c27ff5a623d2ba696b8df0ab9a044b06",
+    "src/logging/decision_log.py": "7bb65287c219126b934605509af8adf96b180fa48ebc0c19b030e70e1e9c33ac",
+    "src/logging/memory.py": "8745b3342601abcb5cc3fbf0c2a1cb3daea794ef615110e84daa5218f4b98f9f",
+    "src/logging/tick_spacing.py": "130eb7ea946569772773670cb4ac94a6fb4f6f8d99bdba0c7e4651acab6d2721",
+    "src/logging/venue_check.py": "c0f60c8074ebd6e1c7fea3a737b7058b13117a3b70b3508cb5491101c8593ea2",
+    "src/nyse_calendar.py": "d976e45e0ef2112925d8dfa17656df41d69f6727cc342792d4cb24d4bc6fd335",
+    "src/portfolio/__init__.py": "e548a52d7043a2687e363b9ae79e5747e925118c9189b6fc3f514803a10322ec",
+    "src/portfolio/audit.py": "6ec01e705632b59263e9e486463d19c2b3c701dd0592fbdbc017d9d6cc4903c5",
+    "src/portfolio/portfolio.py": "5c74d40aae09e141272f2581b8bf856a7cf5c844c2f4e30f3734e03a1bc33f50",
+    "src/portfolio/risk.py": "e1997dc6a87a0924da49a736247a41c47fc0f06a1a79b72bb2ae40e5d7a83659",
+    "src/portfolio/settlement.py": "85513c82c2afa559a85dfa3773d3274070eed10b9ac56b4fbedf04e81d3bfd83",
+    "src/price_checks.py": "e16ef9bce06b4b6b8d50fbcd4fe9670ee60ab62585cee380c5ce4666d705e0c2",
+    "src/record_class.py": "802b2f10e9d50ee79fd5e3c8330d013d7ca2a3b3496b66310a8d7c21032d8fdb"
+  },
+  "account_flat_after": true,
+  "all_passed": true
+}
