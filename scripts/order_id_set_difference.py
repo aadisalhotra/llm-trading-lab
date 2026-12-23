@@ -18,11 +18,24 @@ client_order_id segment:
 
 Expected: zero unaccounted book orders, zero unrecorded probe cycles beyond
 those already ledgered, zero unknown segments, zero book orders at/after the
-close.
+session's own close (13:00 ET on an early close).
 
-READ-ONLY: GET /v2/orders on the paper endpoint (bound by the committed mode).
-Writes nothing; the report goes to stdout. Exit 0 when clean, 1 when anything
-is unaccounted, 2 when the venue cannot be read.
+A clean result must mean something was compared (2026-12-22, H-OPS-205). So:
+  * the account read is the pinned one (src/execution/account_pin.py): keys that
+    reach another account would list no book order and look clean;
+  * the difference is taken both ways: a venue order a committed decision record
+    names that the venue does not list is a finding (RECORDED BUT NOT AT VENUE);
+  * for the nightly run, every venue book must have a committed record for the
+    session, or the session was not covered and the result is not clean.
+
+The mode is the committed one, so the same instrument reads the paper account
+now and the live account from the go-live. Orders are read from the pinned
+account's start.
+
+READ-ONLY: GET /v2/account and GET /v2/orders on the endpoint the committed mode
+binds. Writes nothing; the report goes to stdout. Exit 0 when clean, 1 when
+anything is unaccounted, 2 when the venue cannot be read. The nightly schedule
+is scripts/nightly_venue_record.py (.github/workflows/nightly_venue.yml).
 
 Usage: python scripts/order_id_set_difference.py [REPO_ROOT]
 """
@@ -32,23 +45,35 @@ import json
 import subprocess
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
+# The repo-root argument is read only when this file is the program: the nightly
+# script imports it with arguments of its own.
+ROOT = (Path(sys.argv[1]).resolve() if __name__ == "__main__" and len(sys.argv) > 1
+        else Path(__file__).resolve().parents[1])
 sys.path.insert(0, str(ROOT))
 
-from src.config_loader import load_env, load_settings  # noqa: E402
+from scripts.export_venue_history import fetch_orders as fetch_all_orders  # noqa: E402
+from scripts.export_venue_history import flatten_orders  # noqa: E402
+from src import nyse_calendar  # noqa: E402
+from src.config_loader import live_cohort_keys, load_env, load_settings  # noqa: E402
+from src.execution import account_pin  # noqa: E402
 from src.execution.administrative import PROBE_BOOK_PREFIX  # noqa: E402
 from src.execution.broker import BrokerClient  # noqa: E402
 
-SINCE = datetime(2026, 11, 6, 14, 30, tzinfo=timezone.utc)
+VENUE_MODES = ("broker_paper", "live")
 EASTERN = ZoneInfo("America/New_York")
 # Probe cycles whose missing record is already ledgered. Listed, not failed.
 LEDGERED_LOST_PROBE_RECORDS = {
     "20261118T153801Z": "barrier_probe_record_lost_2026_11_18 (run 44337543855)",
 }
+
+# Any of these non-empty makes the result not clean.
+FINDINGS = ("unaccounted", "recorded_not_at_venue", "outside_session", "unknown_segment",
+            "probe_cycles_unrecorded", "books_without_a_session_record")
 
 
 def git_show(path: str) -> str | None:
@@ -92,51 +117,59 @@ def probe_record_cycles(months: list[str]) -> set[str]:
     return cycles
 
 
-def fetch_orders(client: BrokerClient) -> list[dict]:
-    orders: dict[str, dict] = {}
-    cursor = SINCE
-    while True:
-        page = client._request("GET", "/v2/orders", params={
-            "status": "all", "after": cursor.isoformat(), "limit": 500,
-            "direction": "asc", "nested": "false"})
-        for o in page:
-            orders[o["id"]] = o
-        if len(page) < 500:
-            return list(orders.values())
-        cursor = datetime.fromisoformat(page[-1]["submitted_at"].replace("Z", "+00:00"))
+def committed_order_ids(book: str, months: list[str], mode: str, since: datetime) -> set[str]:
+    """Every venue order id the book's committed decision records name, for
+    orders submitted at or after `since`."""
+    ids: set[str] = set()
+    for m in months:
+        for line in (git_show(f"data/trades/{book}_{m}.jsonl") or "").splitlines():
+            if not line.strip():
+                continue
+            rec = json.loads(line)
+            if rec.get("execution_mode") != mode:
+                continue
+            for e in rec.get("executions") or []:
+                bo = e.get("broker_order") or {}
+                at = bo.get("submitted_at")
+                if bo.get("client_order_id") and at and _utc(at) >= since:
+                    ids.add(bo["client_order_id"])
+    return ids
+
+
+def books_without_a_record(session: date, books: list[str], mode: str) -> list[str]:
+    """The venue books with no committed decision record in `mode` for `session`."""
+    day, out = session.isoformat(), []
+    for b in books:
+        raw = git_show(f"data/trades/{b}_{day[:7]}.jsonl") or ""
+        recs = (json.loads(x) for x in raw.splitlines() if x.strip())
+        if not any(r.get("date") == day and r.get("execution_mode") == mode for r in recs):
+            out.append(b)
+    return out
+
+
+def _utc(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+@lru_cache(maxsize=None)
+def session_hours(day: date) -> tuple[time, time] | None:
+    return nyse_calendar.session(day)
 
 
 def after_close(submitted_at: str) -> bool:
-    t = datetime.fromisoformat(submitted_at.replace("Z", "+00:00")).astimezone(EASTERN)
-    return (t.hour, t.minute) >= (16, 0) or (t.hour, t.minute) < (9, 30)
+    """Outside the session of its own ET date, by the NYSE calendar: early
+    closes count, and any time on a day with no session does too."""
+    t = _utc(submitted_at).astimezone(EASTERN)
+    hours = session_hours(t.date())
+    return hours is None or not (hours[0] <= t.time() < hours[1])
 
 
-def main() -> int:
-    load_env()
-    settings = load_settings()
-    if settings["mode"] != "broker_paper":
-        print(f"mode is {settings['mode']!r}; this instrument reads the paper account only")
-        return 2
-    client = BrokerClient("broker_paper")
-    if "paper-api" not in client.base_url:
-        return 2
-    try:
-        orders = fetch_orders(client)
-    except Exception as e:  # noqa: BLE001 — reported, exit 2
-        print(f"VENUE UNREADABLE: {type(e).__name__}: {e}")
-        return 2
-
-    months = months_since(SINCE, datetime.now(timezone.utc))
-    books = list(settings["models"])
-    cycles = {b: committed_cycles(b, months) for b in books}
-    probe_records = probe_record_cycles(months)
-    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "origin/main"],
-                          capture_output=True, text=True).stdout.strip()
-
+def compare(orders: list[dict], *, cycles: dict[str, set[str]], recorded_ids: dict[str, set[str]],
+            probe_records: set[str], uncovered: list[str]) -> dict:
+    """The set difference itself. Pure: no venue, no git."""
     book_orders, probe, unknown, unaccounted = [], [], [], []
     for o in orders:
-        coid = o.get("client_order_id") or ""
-        parts = coid.split("-")
+        parts = (o.get("client_order_id") or "").split("-")
         seg, cyc = (parts[0], parts[1]) if len(parts) == 4 else ("", "")
         if seg.startswith(PROBE_BOOK_PREFIX):
             probe.append((cyc, o))
@@ -146,32 +179,77 @@ def main() -> int:
                 unaccounted.append(o)
         else:
             unknown.append(o)
+    unrecorded = sorted({c for c, _ in probe} - probe_records)
+    at_venue = {o.get("client_order_id") for o in orders}
+    out = {
+        "orders": len(orders),
+        "last_submitted_at": max((o["submitted_at"] for o in orders), default=None),
+        "book_orders": len(book_orders),
+        "book_orders_by_book": dict(sorted(Counter(
+            o["client_order_id"].split("-")[0] for o in book_orders).items())),
+        "book_orders_by_status": dict(sorted(Counter(o["status"] for o in book_orders).items())),
+        "probe_orders": len(probe),
+        "unaccounted": [_brief(o) for o in unaccounted],
+        "recorded_not_at_venue": sorted(set().union(*recorded_ids.values()) - at_venue)
+        if recorded_ids else [],
+        "outside_session": [_brief(o) for o in book_orders if after_close(o["submitted_at"])],
+        "unknown_segment": [_brief(o) for o in unknown],
+        "probe_cycles_unrecorded": [c for c in unrecorded if c not in LEDGERED_LOST_PROBE_RECORDS],
+        "probe_cycles_unrecorded_ledgered": [c for c in unrecorded if c in LEDGERED_LOST_PROBE_RECORDS],
+        "books_without_a_session_record": uncovered,
+    }
+    out["clean"] = not any(out[k] for k in FINDINGS)
+    return out
 
-    probe_cycles = {c for c, _ in probe}
-    unrecorded = sorted(probe_cycles - probe_records)
-    unrecorded_new = [c for c in unrecorded if c not in LEDGERED_LOST_PROBE_RECORDS]
-    post_close = [o for o in book_orders if after_close(o["submitted_at"])]
-    book_cycles = {tuple(o["client_order_id"].split("-")[:2]) for o in book_orders}
-    last = max((o["submitted_at"] for o in orders), default=None)
 
-    print(f"origin/main = {head}; venue orders since {SINCE.isoformat()}: {len(orders)} "
-          f"(last submitted {last})")
-    print(f"book orders: {len(book_orders)} across {len(book_cycles)} book-cycles; by book "
-          f"{dict(Counter(o['client_order_id'].split('-')[0] for o in book_orders))}")
-    print(f"book orders by status: {dict(Counter(o['status'] for o in book_orders))}")
-    print(f"book orders at/after the close (ET): {len(post_close)}")
-    print(f"UNACCOUNTED book orders: {len(unaccounted)}")
-    for o in unaccounted:
-        print("  ", o["client_order_id"], o["symbol"], o["side"], o["status"], o["submitted_at"])
-    print(f"probe orders: {len(probe)} across {len(probe_cycles)} cycles; cycles with no "
-          f"committed probe record: {len(unrecorded)}")
-    for c in unrecorded:
-        ids = [o["client_order_id"] for cc, o in probe if cc == c]
-        print("  ", c, LEDGERED_LOST_PROBE_RECORDS.get(c, "NOT LEDGERED"), ids)
-    print(f"unknown segment: {len(unknown)}")
-    for o in unknown:
-        print("  ", o.get("client_order_id"), o["symbol"], o["side"], o["status"], o["submitted_at"])
-    return 1 if (unaccounted or unrecorded_new or unknown or post_close) else 0
+def _brief(o: dict) -> dict:
+    return {k: o.get(k) for k in ("client_order_id", "symbol", "side", "status", "submitted_at")}
+
+
+def run(client: BrokerClient, settings: dict, session: date | None = None) -> dict:
+    """One set difference against the venue. Raises when the account is not
+    pinned, is not the pinned one, or cannot be read."""
+    mode = settings["mode"]
+    since = account_pin.since(settings, mode)
+    if since is None:
+        raise RuntimeError(f"venue_account.{mode}.since is not set: the account cannot be checked")
+    pin = account_pin.check_venue_account(client, settings, mode)
+
+    def get(method: str, path: str, params: dict | None = None):
+        assert method == "GET", "read-only instrument"
+        return client._request(method, path, params=params, timeout=60)
+
+    orders = flatten_orders(fetch_all_orders(get, since))
+    months = months_since(since, datetime.now(timezone.utc))
+    books = list(settings["models"])
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "origin/main"],
+                          capture_output=True, text=True).stdout.strip()
+    if not head:
+        raise RuntimeError("origin/main cannot be read")
+    out = compare(
+        orders,
+        cycles={b: committed_cycles(b, months) for b in books},
+        recorded_ids={b: committed_order_ids(b, months, mode, since) for b in books},
+        probe_records=probe_record_cycles(months),
+        uncovered=books_without_a_record(session, live_cohort_keys(settings), mode) if session else [])
+    return {"mode": mode, "account": pin["account"], "since": since.isoformat(),
+            "origin_main": head, "session": session.isoformat() if session else None} | out
+
+
+def main() -> int:
+    load_env()
+    settings = load_settings()
+    if settings["mode"] not in VENUE_MODES:
+        print(f"mode is {settings['mode']!r}; there is no venue account to read")
+        return 2
+    try:
+        out = run(BrokerClient(settings["mode"]), settings)
+    except Exception as e:  # noqa: BLE001 — reported, exit 2
+        print(f"VENUE UNREADABLE: {type(e).__name__}: {e}")
+        return 2
+    print(json.dumps(out, indent=2))
+    print("CLEAN" if out["clean"] else "NOT CLEAN: " + ", ".join(k for k in FINDINGS if out[k]))
+    return 0 if out["clean"] else 1
 
 
 if __name__ == "__main__":
