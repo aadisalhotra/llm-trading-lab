@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
         sys.stderr.write(f"the live account could not be read: {type(e).__name__}\n")
         return 3
     result = baseline.evaluate(reading, args.books * starting_capital(settings, "live") + reserve_master(settings))
-    problems = list(result["blocking"])
+    problems = result["blocking"] + result["noted"]
     if not pin.matches(number, want):
         problems.insert(0, f"the live keys reach {pin.tail(number)}, not {pin.env_name('live')} {pin.tail(want)}")
     if result["cash_difference_usd"] not in (None, "0.00"):

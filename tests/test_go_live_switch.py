@@ -78,6 +78,8 @@ def test_the_record_alone_selects_four():
     assert s["mode"] == "live" and cl.live_cohort_keys(s) == FOUR
     assert cl.registered_capital_base(s) == 8000
     assert set(cl.active_model_keys(s, AFTER[0])) == set(FOUR) | {"deepseek"}
+    assert cl.account_book_keys(s, AFTER[0].replace(tzinfo=ET)) == FOUR
+    assert "gemini" in cl.window_public_keys(s, date(2026, 12, 31))      # December still shows it
     assert load(AFTER[0], GO | {"cohort": FIVE})["capital_structure"]["live_cohort_keys"] == FIVE
 
 
@@ -163,6 +165,21 @@ def test_a_bare_date_reads_as_its_first_slot():
     assert cl.book_active("claude", RAW, date(2026, 12, 31)) and not cl.book_active("claude", RAW, date(2027, 1, 4))
     # December's publications still show them.
     assert ENDED <= set(cl.window_public_keys(RAW, date(2026, 12, 31)))
+
+
+@pytest.mark.parametrize("now", [BEFORE[0], AFTER[0], AFTER[-1]], ids=str)
+@pytest.mark.parametrize("record", [None, GO, GO | {"cohort": FOUR}], ids=["no-go", "go5", "go4"])
+def test_the_research_metrics_keep_every_book(monkeypatch, now, record):
+    """A past month's figures must not change on the day a book stops."""
+    from src.analytics import research_metrics as rm
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.replace(tzinfo=ET).astimezone(tz)
+    s = load(now, record)
+    monkeypatch.setattr(cl, "datetime", Frozen)
+    assert rm.get_model_keys(s) == list(RAW["models"])
 
 
 def test_a_malformed_end_is_an_error():

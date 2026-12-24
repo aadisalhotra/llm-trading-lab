@@ -81,6 +81,13 @@ def test_anything_else_stops_the_run_before_an_order(change):
     assert len(alerts) == 1 and alerts[0][0][0] == "CRITICAL"
 
 
+@pytest.mark.parametrize("change", [{"options_trading_level": 3}, {"max_margin_multiplier": "2"}], ids=str)
+def test_an_inert_difference_is_recorded_and_the_by_hand_check_names_it(monkeypatch, capsys, change):
+    out, alerts, _ = gate(venue(**change))
+    assert len(out["noted"]) == 1 and out["blocking"] == [] and not alerts
+    assert run_check(monkeypatch, venue(**change))[0] == 1 and next(iter(change)) in capsys.readouterr().out
+
+
 def test_an_unreadable_account_stops_the_run():
     out, alerts, _ = gate(OSError("down"))
     assert isinstance(out, OSError) and len(alerts) == 1 and not lb.RECORD.exists()

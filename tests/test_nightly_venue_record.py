@@ -360,6 +360,31 @@ def _main(monkeypatch, tmp_path, diff, cap):
     return nv.main(["--out", str(tmp_path)]), sent
 
 
+@pytest.mark.parametrize("started, session, mode", [
+    ("2027-01-01T03:17:00+00:00", "2026-12-31", "broker_paper"),         # 22:17 ET on the night
+    ("2027-01-04T15:40:00+00:00", "2026-12-31", "broker_paper"),         # a backup, late, after go-live
+    ("2027-01-05T03:17:00+00:00", "2027-01-04", "live")])
+def test_a_session_is_read_in_its_own_mode(monkeypatch, tmp_path, started, session, mode):
+    from src import config_loader as cl
+    raw = json.loads((nv.ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
+    cl.GO_LIVE_RECORD.parent.mkdir(parents=True, exist_ok=True)
+    cl.GO_LIVE_RECORD.write_text(json.dumps({"decision": "GO", "from_slot": raw["go_live"]["from_slot"],
+                                             "decided_on": "2027-01-02", "authority": "test"}), encoding="utf-8")
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromisoformat(started).astimezone(tz)
+    seen = []
+    monkeypatch.setattr(nv, "datetime", Clock)
+    monkeypatch.setattr(nv, "load_env", lambda: None)
+    monkeypatch.setattr(nv, "load_settings", lambda: cl._apply_go_live(json.loads(json.dumps(raw)), cl.run_instant()))
+    monkeypatch.setattr(nv, "BrokerClient", lambda m: seen.append(m) or Venue())
+    monkeypatch.setattr(nv, "set_difference", lambda c, s, day, *a: seen.append(day.isoformat()) or CLEAN_DIFF)
+    monkeypatch.setattr(nv, "capture", lambda *a: CLEAN_CAP)
+    assert nv.main(["--out", str(tmp_path)]) == 0 and seen == [mode, session]
+
+
 CLEAN_DIFF = {"outcome": "clean", "clean": True} | {k: [] for k in b5.FINDINGS}
 CLEAN_CAP = {"clean": True, "revised": [], "recorded_but_gone_at_venue": [],
              "fills_without_a_book_tag": [], "fee_posting_absent": False}

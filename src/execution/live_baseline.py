@@ -58,7 +58,7 @@ def read_live_account(get: Callable[..., Any]) -> dict[str, Any]:
 
 
 def evaluate(reading: dict[str, Any], expected_cash: float) -> dict[str, Any]:
-    """{"blocking": [...], "cash_difference_usd": "..."}. A field the venue does
+    """{"blocking": [...], "noted": [...], "cash_difference_usd": "..."}. A field the venue does
     not return is not a pass."""
     a, c = reading["account"], reading["configurations"]
     want = [
@@ -75,12 +75,17 @@ def evaluate(reading: dict[str, Any], expected_cash: float) -> dict[str, Any]:
         ("open orders", reading["open_orders"], 0),
     ]
     blocking = [f"{name} is {got!r}, registered {exp!r}" for name, got, exp in want if got != exp]
+    # Recorded, not blocking: neither can extend credit at multiplier 1, and no
+    # code path orders an option. The by-hand check reports them before the open.
+    noted = [f"{name} is {got!r}, registered {exp!r}" for name, got, exp in (
+        ("account.options_trading_level", a["options_trading_level"], 0),
+        ("configurations.max_margin_multiplier", str(c["max_margin_multiplier"]), "1")) if got != exp]
     difference = None
     if a["cash"] is None:
         blocking.append("account.cash is not returned")
     else:
         difference = str((Decimal(str(a["cash"])) - Decimal(str(expected_cash))).quantize(Decimal("0.01")))
-    return {"blocking": blocking, "expected_cash_usd": f"{expected_cash:.2f}",
+    return {"blocking": blocking, "noted": noted, "expected_cash_usd": f"{expected_cash:.2f}",
             "cash_difference_usd": difference}
 
 

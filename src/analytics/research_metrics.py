@@ -40,7 +40,8 @@ import numpy as np
 
 from .epoch_keys import in_epoch, parse_epoch_key
 from ..config_loader import (
-    active_model_keys,
+    book_active,
+    book_ended,
     public_date_floor,
     DATA_DIR,
     PERFORMANCE_DIR,
@@ -118,8 +119,12 @@ _ACTION_CODE = {"BUY": 0, "SELL": 1, "HOLD": 2}
 # ==========================================================================
 
 def get_model_keys(settings: dict[str, Any] | None = None) -> list[str]:
+    """The books with a record to measure: those running now and those that have
+    ended (models.<key>.ends_at_slot). An ended book's decisions stay in every
+    past window, so a figure does not change on the day a book stops."""
     settings = settings or load_settings()
-    return active_model_keys(settings)
+    return [k for k in settings.get("models") or {}
+            if book_active(k, settings) or book_ended(k, settings)]
 
 
 def _parse_ts(ts: str) -> datetime | None:

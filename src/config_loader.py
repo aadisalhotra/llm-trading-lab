@@ -183,7 +183,8 @@ def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
         settings["models"][k]["cohort"] = "refreshed"      # one peer group: the live arms
     for k in block["cohort"]:
         if k not in cohort:
-            settings["models"][k]["enabled"] = False
+            # Ended, not disabled: its record stays in every past window.
+            settings["models"][k]["ends_at_slot"] = block["from_slot"]
     settings["_go_live"] = status | {"live": True, "record": record, "cohort": cohort}
     return settings
 
