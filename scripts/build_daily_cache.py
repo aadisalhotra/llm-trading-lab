@@ -1,23 +1,29 @@
 """Build the next NYSE session's daily-bar cache before that session opens.
 
-Ruling: h_res_145_evening_cache_ruling_2026-12-23.md section 1; hub H-OPS-223/224.
+Ruling: h_res_145_evening_cache_ruling_2026-12-23.md section 1; hub H-OPS-223/224,
+moved from the evening to the morning by H-OPS-236.
 Workflow: .github/workflows/daily_cache.yml. The first tick of a session builds
-data/market/daily/<session>.json when none is there. This builds it the evening
-before, with the same function (src.data.prompt_frame.daily_bars_for_session), so
-a failure shows hours before the open, and the vendor's newest bar is captured
-while it is there: on 2026-12-22 Yahoo served that day's bar in the evening and
-had lost it by the next morning.
+data/market/daily/<session>.json when none is there. This builds it that morning
+from 06:15 ET, with the same function (src.data.prompt_frame.daily_bars_for_session),
+so a failure shows hours before the open. Not the evening before: on the night of
+2026-12-23 Yahoo's newest closes were not all there until 01:52 ET.
+
+TOO EARLY. Before 06:00 ET on the session's own day, a run that finds only the
+newest session incomplete writes no cache and logs it: no email, exit 0. A later
+run tries again. From 06:00 ET that is a failure like any other. Every other
+failure alerts at any hour.
 
 WHAT IT MAY FILL. A session filled on an earlier day keeps its SIP bars. A session
 missing for the first time is NOT filled: the run writes no cache, alerts, and
-exits 1. The vendor is then tried by hand in the morning:
+exits 1 (or see TOO EARLY). If no valid cache is on main at the 08:04 ET check, a
+person builds it, on main by 09:00 ET:
     python scripts/build_daily_cache.py --allow-new-fill
 which fills it if the vendor still lacks it. That flag is refused in GitHub.
 
-THE SIP CHECK. Every run, one that finds the cache already there included, reads
-SIP's closes for the cache's last session with the paper key and compares all
-symbols. Over 0.1% on any: no cache, an alert, exit 1. This is also the nightly
-proof that the key the fill depends on can read SIP.
+THE SIP CHECK. Every run that has a full set of bars, one that finds the cache
+already there included, reads SIP's closes for the cache's last session with the
+paper key and compares all symbols. Over 0.1% on any: no cache, an alert, exit 1.
+This is also the daily proof that the key the fill depends on can read SIP.
 
 A SECOND RUN IS HARMLESS. A valid cache for the session is never rewritten.
 
@@ -26,7 +32,7 @@ before an open until 20:30 ET that day there is nothing to do: the day's first
 tick owns its cache, and the next session needs the day's final bar. A late
 scheduled run landing there exits 0 and touches nothing.
 
-Exit 0: the cache is there and checked, or nothing to do. Exit 1: no cache, or
+Exit 0: the cache is there and checked, nothing to do, or too early. Exit 1: no cache, or
 the check failed. Any non-zero exit sends one CRITICAL email.
 
 Usage: python scripts/build_daily_cache.py [--allow-new-fill] [--no-email]
@@ -57,6 +63,8 @@ EASTERN = ZoneInfo("America/New_York")
 # extended trading.
 DAY_DONE = time(20, 30)
 BEFORE_OPEN = timedelta(minutes=15)
+# Until then on the session's day, the vendor may still be completing its newest bar.
+ALERT_FROM = time(6, 0)
 
 
 class CheckFailed(Exception):
@@ -79,6 +87,14 @@ def target_session(now: datetime) -> date | None:
         if nyse_calendar.is_session_day(day):
             return day
     raise RuntimeError("no NYSE session found in the next ten days")
+
+
+def too_early(error: Exception, session: date, now: datetime) -> bool:
+    """Only the newest session is incomplete, and it is not yet ALERT_FROM on the
+    session's own day: not a failure, a later run tries again."""
+    return (isinstance(error, daily_backfill.NewlyMissing)
+            and error.sessions == prompt_frame.expected_sessions(session)[-1:]
+            and now < datetime.combine(session, ALERT_FROM, tzinfo=EASTERN))
 
 
 def check_against_sip(bars: dict, symbols: list[str], day: str, sip_fetch=None) -> None:
@@ -111,8 +127,10 @@ def email(settings: dict, session: date, reason: str) -> bool:
     from src.alerts.email_alerts import send_email
     from src.alerts.events import render_event_html
     title = f"Daily cache for {session.isoformat()} needs a person"
-    body = (f"{reason}<br>Build it by hand before 09:00 ET: "
-            "python scripts/build_daily_cache.py --allow-new-fill")
+    body = (f"{reason}<br>The other morning runs (06:15, 07:00 and GitHub's 12:15 UTC) may still "
+            "build it. If no valid cache is on main at the 08:04 ET check, build it by hand, on "
+            "main by 09:00 ET: python scripts/build_daily_cache.py --allow-new-fill (it fills a "
+            "session from SIP only if the vendor still lacks it)")
     now_et = datetime.now(EASTERN).strftime("%Y-%m-%d %H:%M ET")
     return send_email(f"[ALERT] {title}",
                       render_event_html("daily_cache", "CRITICAL", title, body, None, now_et),
@@ -137,7 +155,7 @@ def build(session: date, symbols: list[str], allow_new_fill: bool, cache_dir: Pa
     return state
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, now: datetime | None = None) -> int:
     logging.basicConfig(stream=sys.stdout, level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     force_utf8_console()
@@ -151,7 +169,8 @@ def main(argv: list[str] | None = None) -> int:
 
     load_env()
     settings = load_settings()
-    session = target_session(datetime.now(timezone.utc))
+    now = now or datetime.now(timezone.utc)
+    session = target_session(now)
     if session is None:
         logger.info("A session is under way or its last bar is not final: nothing to build")
         return 0
@@ -161,6 +180,11 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as e:  # noqa: BLE001 -- every failure is one alert and exit 1
         reason = f"{type(e).__name__}: {e}"[:500]
         there = prompt_frame.cache_path(session).exists()
+        if too_early(e, session, now):
+            logger.warning("Daily cache for %s: %s (file on disk: %s). Before %s ET on the session's "
+                           "day, so no cache and no alert; a later run tries again", session, reason,
+                           there, ALERT_FROM.strftime("%H:%M"))
+            return 0
         logger.error("Daily cache for %s: %s (file on disk: %s)", session, reason, there)
         if not args.no_email and not email(settings, session, reason):
             logger.error("the alert email was not delivered")

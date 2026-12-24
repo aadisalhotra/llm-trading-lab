@@ -287,14 +287,18 @@ activity (fees of every type, fills with book tags), append-only, under
 run and sends one CRITICAL email. The night's reconciliation is written by hand
 from `docs/ops/nightly_reconciliation_template.md`.
 
-**The next session's daily cache** (`daily_cache.yml`, 20:45 ET after every
-session; `scripts/build_daily_cache.py`). It builds `data/market/daily/<session>.json`
-the evening before, so the first tick only reads it, and checks every symbol's
-last close against SIP with the paper key. It carries sessions already filled and
-fills no new one: a newly missing session, a failed SIP check or an unreadable
-source means no cache, a red run and one CRITICAL email. If no cache for the next
-session is on main by 22:00 ET, build it by hand
-(`python scripts/build_daily_cache.py --allow-new-fill`), on main before 09:00 ET.
+**The session's daily cache** (`daily_cache.yml`, started by cron-job.org at 06:15
+and 07:00 ET, Monday to Friday, with GitHub's schedule as the backup at 03:15 and
+07:15 ET, an hour later in summer; `scripts/build_daily_cache.py`). It builds
+`data/market/daily/<session>.json` before the open, so the first tick only reads
+it, and checks every symbol's last close against SIP with the paper key. It carries
+sessions already filled and fills no new one: a newly missing session, a failed SIP
+check or an unreadable source means no cache, a red run and one CRITICAL email. One
+exception: before 06:00 ET on the session's day, if only the newest session is
+incomplete, the run logs it, writes no cache, sends no email and ends green, because
+the vendor may still be completing that bar. So a green run is not proof of a cache:
+look for the file on main. If no valid cache is there at the 08:04 ET check, build it
+by hand (`python scripts/build_daily_cache.py --allow-new-fill`), on main by 09:00 ET.
 
 **Re-enabling after a fail-stop:** reconcile every venue book to the venue by
 order id, ledger the repair and the re-enable, then

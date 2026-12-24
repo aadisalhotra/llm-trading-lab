@@ -83,7 +83,12 @@ class FillLimitExceeded(BackfillError):
 
 class NewlyMissing(BackfillError):
     """The vendor lacks a session never filled before, and this caller may not
-    fill one (the scheduled cache build; H-RES-145 section 1 condition 2)."""
+    fill one (the scheduled cache build; H-RES-145 section 1 condition 2).
+    `sessions` names every one it lacks, oldest first."""
+
+    def __init__(self, message: str, sessions: Iterable[str] = ()):
+        super().__init__(message)
+        self.sessions = list(sessions)
 
 
 # ------------------------------------------------------------ what is missing
@@ -254,7 +259,7 @@ def fill_sessions(bars: Bars, symbols: list[str], sessions: list[str],
         return bars, []
     if missing and not allow_new:
         raise NewlyMissing(f"the vendor lacks {', '.join(missing[:5])}, never filled before; "
-                           "this run may not fill it")
+                           "this run may not fill it", missing)
     if len(wanted) > MAX_FILLED_SESSIONS:
         raise FillLimitExceeded(
             f"{len(wanted)} completed sessions missing, unusable or already filled "

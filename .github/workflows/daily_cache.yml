@@ -1,23 +1,26 @@
 name: Daily Cache
 
-# Builds the next NYSE session's daily-bar cache the evening before
-# (h_res_145_evening_cache_ruling_2026-12-23.md section 1; hub H-OPS-223/224).
+# Builds the NYSE session's daily-bar cache in the morning, before the open
+# (h_res_145_evening_cache_ruling_2026-12-23.md section 1; hub H-OPS-223/224,
+# moved from the evening by H-OPS-236).
 # scripts/build_daily_cache.py says what it may fill and what it refuses.
 #
 # WHEN. The main start is external: cron-job.org sends repository_dispatch
-# `cache-kick` at 20:45 and 21:30 ET, Monday to Friday, because GitHub's own
-# schedule has run hours late. The schedule below is the backup (winter / summer):
-#   01:45 UTC Tue-Sat = 20:45 / 21:45 ET Mon-Fri
+# `cache-kick` at 06:15 and 07:00 ET, Monday to Friday, because GitHub's own
+# schedule has run hours late. Not the evening: on the night of 2026-12-23 Yahoo's
+# newest closes were not all there until 01:52 ET. The schedule below is the
+# backup (winter / summer):
 #   08:15 UTC Tue-Sat = 03:15 / 04:15 ET
 #   12:15 UTC Mon-Fri = 07:15 / 08:15 ET, the last try before the open
+# Before 06:00 ET on the session's day, a run that finds only the newest session
+# incomplete writes nothing, logs it and ends green; the morning runs try again.
 # Any number of runs is harmless: a valid cache is never rewritten, and a run
-# that lands during a session does nothing. If no cache is on main by 22:00 ET, a
-# person builds it, on main before 09:00 ET.
+# that lands during a session does nothing. If no valid cache is on main at the
+# 08:04 ET check, a person builds it, on main by 09:00 ET.
 #
 # It commits data/market/daily/ and nothing else.
 on:
   schedule:
-    - cron: "45 1 * * 2-6"
     - cron: "15 8 * * 2-6"
     - cron: "15 12 * * 1-5"
   workflow_dispatch: {}

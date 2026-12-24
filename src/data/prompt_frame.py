@@ -325,7 +325,7 @@ def daily_bars_for_session(symbols: list[str], session_date: date,
     Raises DailyFrameError when no valid bars can be had this tick.
 
     This is the one entry point for building a day's cache. The tick calls it,
-    and scripts/build_daily_cache.py calls it the evening before with the same
+    and scripts/build_daily_cache.py calls it before the open with the same
     symbols: the first tick then reads the cache. That job passes
     allow_new_fills=False, and `accept`, which sees the valid bars before the
     cache is written and raises to refuse them.

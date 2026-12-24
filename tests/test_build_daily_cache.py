@@ -1,4 +1,4 @@
-"""The evening cache build (H-RES-145 section 1, H-OPS-223/224)."""
+"""The scheduled cache build (H-RES-145 section 1; H-OPS-223/224, 236)."""
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -26,8 +26,10 @@ def paper_key(monkeypatch):
 
 
 @pytest.mark.parametrize("now,expected", [
-    (datetime(2026, 12, 28, 20, 45), date(2026, 12, 29)),    # the evening run
-    (datetime(2026, 12, 29, 3, 15), date(2026, 12, 29)),     # the backup, after midnight
+    (datetime(2026, 12, 28, 20, 45), date(2026, 12, 29)),
+    (datetime(2026, 12, 29, 3, 15), date(2026, 12, 29)),     # GitHub's backup
+    (datetime(2026, 12, 29, 6, 15), date(2026, 12, 29)),     # the main starts
+    (datetime(2026, 12, 29, 7, 0), date(2026, 12, 29)),
     (datetime(2026, 12, 29, 7, 15), date(2026, 12, 29)),
     (datetime(2026, 12, 29, 9, 14), date(2026, 12, 29)),
     (datetime(2026, 12, 29, 9, 15), None),                   # the first tick owns it now
@@ -120,7 +122,7 @@ def test_a_duplicate_run_changes_nothing_and_still_proves_the_key(tmp_path):
     assert (tmp_path / "2026-12-24.json").read_bytes() == before
 
 
-def _main(monkeypatch, tmp_path, session, vendor, sip, args=()):
+def _main(monkeypatch, tmp_path, session, vendor, sip, args=(), now=None):
     mails: list = []
     monkeypatch.setattr(job, "load_env", lambda: None)
     monkeypatch.setattr(job, "load_settings", lambda: {"benchmark_ticker": "SPY"})
@@ -130,7 +132,7 @@ def _main(monkeypatch, tmp_path, session, vendor, sip, args=()):
     monkeypatch.setattr(pf, "DAILY_CACHE_DIR", tmp_path)
     monkeypatch.setattr(pf, "fetch_daily_bars", vendor)
     monkeypatch.setattr(bf, "fetch_sip_daily", sip)
-    return job.main(list(args)), mails
+    return job.main(list(args), now and now.replace(tzinfo=ET)), mails
 
 
 def test_exit_codes_and_one_alert(monkeypatch, tmp_path):
@@ -143,6 +145,54 @@ def test_exit_codes_and_one_alert(monkeypatch, tmp_path):
     assert (code, mails) == (0, [])
 
 
+NEWEST = "2026-12-23"                                               # SESSION's last completed one
+
+
+@pytest.mark.parametrize("drop", [_all(NEWEST), {("AAPL", NEWEST)}], ids=["all symbols", "one symbol"])
+@pytest.mark.parametrize("session,now,code,alerts", [
+    (SESSION, datetime(2026, 12, 24, 3, 15), 0, 0),
+    (SESSION, datetime(2026, 12, 24, 5, 59, 59), 0, 0),
+    (SESSION, datetime(2026, 12, 24, 6, 0), 1, 1),
+    (SESSION, datetime(2026, 12, 24, 6, 15), 1, 1),
+    (SESSION, datetime(2026, 12, 23, 21, 0), 0, 0),              # the evening before
+])
+def test_an_incomplete_newest_session_alerts_from_six(monkeypatch, tmp_path, caplog, drop,
+                                                      session, now, code, alerts):
+    caplog.set_level("INFO")
+    sip = Calls(_sip)
+    got, mails = _main(monkeypatch, tmp_path, session, Calls(_vendor(drop)), sip, now=now)
+    assert (got, len(mails), sip.n) == (code, alerts, 0)
+    assert not list(tmp_path.iterdir()) and f"lacks {NEWEST}" in caplog.text     # never a cache, always logged
+    assert ("no alert" in caplog.text) == (not alerts)
+
+
+def test_the_six_oclock_line_is_the_sessions_own_day(monkeypatch, tmp_path):
+    """Saturday 07:00 looks for Monday's cache: the vendor has until Monday 06:00."""
+    vendor = _next_vendor(gap_row=lambda s: _bar(s, GAP), drop=("2026-12-24",))
+    for now, want in ((datetime(2026, 12, 26, 7, 0), (0, 0)), (datetime(2026, 12, 28, 6, 15), (1, 1))):
+        code, mails = _main(monkeypatch, tmp_path, NEXT, Calls(vendor), Calls(_sip), now=now)
+        assert (code, len(mails)) == want
+
+
+@pytest.mark.parametrize("vendor,sip", [
+    (_vendor(_all(GAP)), _sip), (_vendor(_all(GAP, NEWEST)), _sip), (_vendor(), _off),
+    (_vendor(), bf.BackfillError("HTTP 403")), (RuntimeError("down"), _sip)],
+    ids=["an older session", "an older one too", "SIP disagrees", "key refused", "vendor down"])
+def test_every_other_failure_alerts_before_six_too(monkeypatch, tmp_path, vendor, sip):
+    code, mails = _main(monkeypatch, tmp_path, SESSION, Calls(vendor), Calls(sip),
+                        now=datetime(2026, 12, 24, 3, 15))
+    assert (code, len(mails)) == (1, 1) and not list(tmp_path.iterdir())
+
+
+def test_the_alert_names_the_manual_deadline(monkeypatch):
+    from src.alerts import email_alerts
+    sent = []
+    monkeypatch.setattr(email_alerts, "send_email", lambda *a, **k: sent.append((a, k)) or True)
+    assert job.email({}, SESSION, "NewlyMissing: x")
+    text = sent[0][1]["text_body"]
+    assert all(t in text for t in ("06:15, 07:00", "08:04 ET", "09:00 ET", "--allow-new-fill"))
+
+
 def test_a_new_fill_is_refused_in_github(monkeypatch, tmp_path):
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     with pytest.raises(SystemExit):
@@ -153,6 +203,8 @@ def test_the_workflow_commits_only_new_cache_files_and_has_both_triggers():
     wf = (ROOT / ".github/workflows/daily_cache.yml").read_text(encoding="utf-8")
     adds = [line.strip() for line in wf.splitlines() if line.strip().startswith("git add")]
     assert adds == ["git add data/market/daily/"]
-    assert "types: [cache-kick]" in wf and 'cron: "45 1 * * 2-6"' in wf
+    assert "types: [cache-kick]" in wf
+    crons = [line.strip() for line in wf.splitlines() if line.strip().startswith("- cron:")]
+    assert crons == ['- cron: "15 8 * * 2-6"', '- cron: "15 12 * * 1-5"']
     assert "group: daily-cache" in wf and "--diff-filter=a" in wf
     assert "ref: main" in wf and "--allow-new-fill" not in wf and "ALPACA_LIVE" not in wf
