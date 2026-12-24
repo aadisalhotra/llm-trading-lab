@@ -12,7 +12,8 @@ from scripts import build_daily_cache as job
 from src.data import daily_backfill as bf
 from src.data import prompt_frame as pf
 from tests.test_daily_backfill import (
-    GAP, NEXT, SESSION, SYMS, Calls, _all, _next_vendor, _sip, _vendor, _wrong)
+    GAP, NEXT, NEXT_SESSIONS, SESSION, SYMS, Calls, _all, _bar, _next_vendor, _sip, _vendor,
+    _wrong)
 
 ET = ZoneInfo("America/New_York")
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +70,27 @@ def test_a_carried_session_does_not_open_the_door_to_a_new_one(tmp_path):
     job.build(SESSION, SYMS, True, tmp_path, Calls(_vendor(_all(GAP))), Calls(_sip))
     with pytest.raises(bf.NewlyMissing, match="2026-12-23"):
         job.build(NEXT, SYMS, False, tmp_path, Calls(_next_vendor(drop=("2026-12-23",))), Calls(_sip))
+    assert not (tmp_path / "2026-12-28.json").exists()
+
+
+def test_after_a_cache_with_no_fill_no_session_is_special(tmp_path):
+    """Main on 2026-12-24: the vendor had recovered, so that day's cache names no
+    fill and 2026-12-22 is an ordinary vendor session from then on."""
+    job.build(SESSION, SYMS, False, tmp_path, Calls(_vendor()), Calls(_sip))
+    assert pf.earlier_fills(NEXT, NEXT_SESSIONS, tmp_path) == bf.NO_FILLS
+    sip = Calls(_sip)
+    job.build(NEXT, SYMS, False, tmp_path, Calls(_next_vendor(gap_row=lambda s: _bar(s, GAP))), sip)
+    path = tmp_path / "2026-12-28.json"
+    assert pf.cached_fills(path) == [] and sip.n == 1                # the last-close check only
+    bars = pf.read_cache(path, NEXT)[1]
+    for s in SYMS:
+        assert bars[s].loc[pd.Timestamp(GAP)].tolist() == _bar(s, GAP) != _sip([s], [GAP])[s][GAP]
+
+
+def test_a_session_the_vendor_loses_again_is_a_new_gap(tmp_path):
+    job.build(SESSION, SYMS, False, tmp_path, Calls(_vendor()), Calls(_sip))
+    with pytest.raises(bf.NewlyMissing, match=GAP):
+        job.build(NEXT, SYMS, False, tmp_path, Calls(_next_vendor()), Calls(_sip))
     assert not (tmp_path / "2026-12-28.json").exists()
 
 

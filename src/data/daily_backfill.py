@@ -4,7 +4,8 @@ Rulings: h_res_142_missing_daily_bar_ruling_2026-12-23.md section 3, as correcte
 by h_res_144_daily_fill_build_ruling_2026-12-23.md and
 h_res_145_evening_cache_ruling_2026-12-23.md (Research); hub H-OPS-220 to 224. On 2026-12-23 Yahoo's daily history returned the 2026-12-22
 row with every field null for all 80 symbols, so every prompt that day fell
-back to the session-only frame, and would have until 2027-02-05.
+back to the session-only frame. The vendor supplied the row again that evening,
+so no session was filled.
 
 The only second source is the venue's consolidated (SIP) daily bars from
 Alpaca's market-data API, split-adjusted and not dividend-adjusted, which is

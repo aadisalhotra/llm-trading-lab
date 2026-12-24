@@ -141,8 +141,8 @@ def log_decision_run(
         "prompt_frame_fallback_reason": prompt_frame_fallback_reason,
         # H-RES-142 section 3.2 rule 8: the completed sessions of the daily
         # frame that came from the second source, [{"session", "source"}];
-        # [] = none; null = no daily frame this tick. Absent key = an older row
-        # (the 2026-12-24 fill, made before this field, is in the ledger).
+        # [] = none; null = no daily frame this tick. Absent key = an older row,
+        # and no session was filled before this field.
         "prompt_frame_filled_sessions": prompt_frame_filled_sessions,
         # The window the prompts were built from (market_data_window_ruling.md
         # section 6 item 4; H-RES-143 reading 3): 1d / 31 bars / dates on a daily
