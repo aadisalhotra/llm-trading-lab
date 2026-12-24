@@ -41,10 +41,11 @@
   },
   "daily": {
     "date": "2026-12-24",
-    "sent_count": 2,
+    "sent_count": 3,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-24",
-      "api_failure:cb_argon"
+      "api_failure:cb_argon",
+      "macro_event:Geopolitical shock"
     ],
     "overflow": [],
     "continuing": [],
@@ -65,6 +66,22 @@
         "timestamp": "2026-12-24T14:34:22.997194+00:00",
         "disposition": "sent",
         "dispatch_id": "4f5b4fae684f"
+      },
+      {
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-24T15:04:06.690965+00:00",
+        "trigger": {
+          "headline": "Trump warns China chip curbs could force trade war, hinting at veto - Axios",
+          "source": "Axios",
+          "headline_time": "2026-12-23T12:34:33Z",
+          "category": "Geopolitical shock",
+          "matched_term": "war",
+          "score": -0.6597
+        },
+        "disposition": "sent",
+        "dispatch_id": "6a783862b5c0"
       }
     ]
   },
