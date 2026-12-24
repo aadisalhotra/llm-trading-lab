@@ -401,6 +401,14 @@ def test_the_end_of_day_subject_is_the_one_the_tick_writes():
     assert "end-of-day" in tick and " tick $(date -u +%Y-%m-%dT%H:%M:%SZ)" in tick
 
 
+def test_the_external_start_is_there_with_the_schedule_as_backup():
+    """A duplicate start is harmless: runs queue in one group, and
+    test_a_second_run_adds_nothing_and_a_late_fee_is_picked_up covers the capture."""
+    assert "types: [nightly-kick]" in WF
+    assert 'cron: "45 2 * * 2-6"' in WF and 'cron: "15 8 * * 2-6"' in WF
+    assert "group: nightly-venue" in WF and "cancel-in-progress: false" in WF
+
+
 def test_the_template_names_the_fields_the_capture_writes(tmp_path):
     text = (ROOT / "docs/ops/nightly_reconciliation_template.md").read_text(encoding="utf-8")
     row = run_capture(Venue(), tmp_path)

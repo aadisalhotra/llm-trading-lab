@@ -336,6 +336,9 @@ def test_executor_inputs_identical_and_prompts_use_the_daily_frame(tmp_path, mon
     old_row, new_row = seen["rows"]
     assert "prompt_frame" not in old_row
     assert new_row["prompt_frame"] == "daily" and new_row["prompt_frame_fallback_reason"] is None
+    assert new_row["prompt_frame_filled_sessions"] == []
+    assert [new_row[f"prompt_frame_{k}"] for k in ("bar_interval", "bar_count", "first_bar", "last_bar")] \
+        == ["1d", 31, pf.expected_sessions(SESSION)[0], "2026-11-23"]
     assert new_row["data_inputs_hash"] == frame.data_inputs_hash
     assert new_row["execution_frame_hash"] == pf.frame_sha256(ing.market_data)
 
@@ -400,7 +403,7 @@ def test_an_invalid_fetch_writes_no_cache_and_the_next_tick_fetches_again(tmp_pa
     def flaky(symbols, d):
         n["i"] += 1
         bars = good(symbols, d)
-        if n["i"] == 1:
+        if n["i"] <= 2:                                              # the fetch and its retry
             bars["MSFT"].iloc[-1, bars["MSFT"].columns.get_loc("Close")] = float("nan")
         return bars
     alerts: list = []
@@ -410,7 +413,7 @@ def test_an_invalid_fetch_writes_no_cache_and_the_next_tick_fetches_again(tmp_pa
     second = pf.build_prompt_frame(ing.market_data, ing.prices, RUN.replace(hour=11, minute=35),
                                    cache_dir=tmp_path, fetch=flaky)
     assert second.prompt_frame == pf.FRAME_DAILY and second.cache == pf.CACHE_FETCHED
-    assert n["i"] == 2 and len(alerts) == 1
+    assert n["i"] == 3 and len(alerts) == 1
 
 
 # ------------------------------------------------------------- the fallback
@@ -443,6 +446,10 @@ FAILURES = {
 }
 
 
+# These leave every session of the symbol unusable, past the three-session limit.
+OVER_THE_LIMIT = {"symbol_missing", "nan_close", "zero_price", "high_below_close", "negative_volume"}
+
+
 @pytest.mark.parametrize("case", sorted(FAILURES))
 def test_any_failure_falls_back_the_whole_tick_with_one_warn(tmp_path, case):
     ing = _ingested()
@@ -455,7 +462,16 @@ def test_any_failure_falls_back_the_whole_tick_with_one_warn(tmp_path, case):
     assert frame.data_inputs_hash == frame.execution_frame_hash == pf.frame_sha256(ing.market_data)
     assert frame.row_fields() == {"prompt_frame": "intraday_fallback",
                                   "prompt_frame_fallback_reason": frame.fallback_reason,
+                                  "prompt_frame_filled_sessions": None,
+                                  "prompt_frame_bar_interval": "30m",
+                                  "prompt_frame_bar_count": 4,
+                                  "prompt_frame_first_bar": "2026-11-23",
+                                  "prompt_frame_last_bar": "2026-11-23",
                                   "execution_frame_hash": frame.execution_frame_hash}
+    # More missing sessions than may be filled is also an incident (CRITICAL).
+    limit = [k for a, k in alerts if a[0] == "CRITICAL"]
+    assert [k["kind"] for k in limit] == (["daily_bar_fill_limit"] if case in OVER_THE_LIMIT else [])
+    alerts = [x for x in alerts if x[0][0] != "CRITICAL"]
     assert len(alerts) == 1
     (sev, title, *_), kw = alerts[0]
     assert sev == "WARN" and kw["kind"] == "prompt_frame_fallback"

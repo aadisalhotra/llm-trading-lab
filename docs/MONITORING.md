@@ -278,15 +278,33 @@ only to the pre-trade venue check (V), which has not landed. Gate B is met by (V
 enforcing. On the fail-stop alone, go-live also requires the nightly offline
 order-id set difference.
 
-**The nightly set difference and capture** (`nightly_venue.yml`, 21:45 ET after
-every session, with a backup at 03:15 ET; `scripts/nightly_venue_record.py`,
-read-only at the venue). It runs the set difference and records every account
+**The nightly set difference and capture** (`nightly_venue.yml`, started by
+cron-job.org at 21:45 ET after every session, with GitHub's schedule as the
+backup at 21:45 and 03:15 ET, an hour later in summer;
+`scripts/nightly_venue_record.py`, read-only at the venue). It runs the set difference and records every account
 activity (fees of every type, fills with book tags), append-only, under
 `data/venue_nightly/<mode>/`. A finding, or a venue it could not read, reds the
 run and sends one CRITICAL email. The comparison counts orders up to the end of
 the session's ET date. A run GitHub starts late, between 09:00 ET and that day's
 end-of-day commit, compares nothing and records `not_run`. The night's reconciliation is written by hand
 from `docs/ops/nightly_reconciliation_template.md`.
+
+**The session's daily cache** (`daily_cache.yml`, started by cron-job.org at 06:15,
+07:00 and 08:04 ET, Monday to Friday, with GitHub's schedule as the backup at 03:15
+and 07:15 ET, an hour later in summer; `scripts/build_daily_cache.py`). It builds
+`data/market/daily/<session>.json` before the open, so the first tick only reads
+it, and checks every symbol's last close against SIP with the paper key. It carries
+sessions already filled and fills no new one: a newly missing session, a failed SIP
+check or an unreadable source means no cache, a red run and one CRITICAL email. One
+exception: before 06:00 ET on the session's day, if only the newest session is
+incomplete, the run logs it, writes no cache, sends no email and ends green, because
+the vendor may still be completing that bar. So a green run is not proof of a cache:
+look for the file on main. The 08:04 run is the check: it confirms the cache, tries
+once more if there is none, and emails if it still cannot. Then retry by hand
+(`python scripts/build_daily_cache.py --allow-new-fill`), on main before 09:00 ET:
+required on 2026-12-28 to 12-31, optional from 2027-01-04, when the first tick retries
+the vendor and fills. Nothing is written from 09:00 ET on a session day, by schedule or
+by hand (h_res_149_morning_cache_timing_2026-12-24.md).
 
 **Re-enabling after a fail-stop:** reconcile every venue book to the venue by
 order id, ledger the repair and the re-enable, then

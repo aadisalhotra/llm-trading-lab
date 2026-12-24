@@ -8,7 +8,8 @@ the suite would pass on Thursday and fail on Friday when the cutover books appea
 DAILY CACHE. The prompt frame (src/data/prompt_frame.py) caches daily bars
 under data/market/daily/ and fetches them from yfinance on a miss. The suite
 never writes there and never fetches: the cache goes to tmp_path and the fetch
-raises, so a test reaching it without its own stub sees the fallback path.
+raises, so a test reaching it without its own stub sees the fallback path. The
+SIP fetch that fills a missing session (src/data/daily_backfill.py) raises too.
 
 mode. Most of this suite tests simulator logic and builds Executor() from the
 committed settings. Once the committed mode is broker_paper, those tests stop
@@ -22,6 +23,7 @@ import sys
 import pytest
 
 from src import config_loader
+from src.data import daily_backfill as daily_backfill_mod
 from src.data import prompt_frame as prompt_frame_mod
 from src.portfolio import portfolio as portfolio_mod
 
@@ -42,6 +44,10 @@ def _isolate_from_production_state(tmp_path, monkeypatch):
     def _no_daily_fetch(*a, **k):
         raise prompt_frame_mod.DailyFrameError("the test suite never fetches daily bars")
     monkeypatch.setattr(prompt_frame_mod, "fetch_daily_bars", _no_daily_fetch)
+
+    def _no_sip_fetch(*a, **k):
+        raise daily_backfill_mod.BackfillError("the test suite never fetches SIP bars")
+    monkeypatch.setattr(daily_backfill_mod, "fetch_sip_daily", _no_sip_fetch)
     # Modules bind load_settings by name at import, so each binding is patched.
     for module in list(sys.modules.values()):
         if getattr(module, "__name__", "").startswith(("src", "scripts", "test")) \
