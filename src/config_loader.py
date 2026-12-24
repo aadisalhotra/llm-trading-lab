@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -77,9 +78,121 @@ def load_env() -> None:
         load_dotenv(env_path)
 
 
+# ------------------------------------------------------------------ go-live
+# The switch from broker_paper to live money (hub H-OPS-206/207/210).
+#
+# Two conditions, both required: the run's slot is at or after
+# settings.go_live.from_slot, and a valid Go record is committed at
+# data/state/go_live.json. Everything reads the settings through
+# load_settings(), so the whole process switches at one place.
+#
+# DEFAULT IS PAPER. Before the slot nothing here changes a byte of the settings.
+# From the slot on, no record means a No-Go and the lab stays on paper; a block
+# or record that is present and invalid also stays on paper, and is named in
+# settings["_go_live"]["problem"], which the pipeline sends as a CRITICAL.
+# After a Go, a record that disappears cannot put the live books on the
+# simulator: their state files are of the `live` epoch, and the epoch guard
+# (portfolio._assert_epoch) refuses them in any other mode.
+#
+# The slot is the run's, not the clock's: it is read from the instant the run
+# started (set_run_instant, or the process's first load_settings call), so a run
+# cannot change mode partway.
+GO_LIVE_RECORD = STATE_DIR / "go_live.json"
+_SLOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T(09:30|1[0-5]:[03]0)")
+_GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "may_leave_out"}
+_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority"}
+
+_run_instant: datetime | None = None
+
+
+def set_run_instant(at: datetime) -> None:
+    """Fix the instant this process's run started. The pipeline calls it first."""
+    global _run_instant
+    if at.tzinfo is None:
+        raise ValueError("the run instant must be timezone-aware")
+    _run_instant = at
+
+
+def run_instant() -> datetime:
+    """The run's start; fixed at the first call if nothing set it."""
+    global _run_instant
+    if _run_instant is None:
+        _run_instant = datetime.now(EASTERN)
+    return _run_instant
+
+
+def slot_label(at: datetime) -> str:
+    """The 30-minute ET slot `at` falls in, "YYYY-MM-DDTHH:MM". On the session
+    grid this is the slot identifier the boundary ledger, the spacing guard and
+    (V) use; labels compare as text in time order."""
+    et = at.replace(tzinfo=EASTERN) if at.tzinfo is None else at.astimezone(EASTERN)
+    return f"{et:%Y-%m-%dT%H}:{0 if et.minute < 30 else 30:02d}"
+
+
+def _go_cohort(block: dict[str, Any], record: dict[str, Any],
+               settings: dict[str, Any]) -> list[str]:
+    """The live lineup. The block's five, unless the Go record names it: then
+    exactly the record's, which may leave out only the books the block allows."""
+    five = list(block["cohort"])
+    named = list(record.get("cohort", five))
+    left_out = [k for k in five if k not in named]
+    if (named != [k for k in five if k in named]
+            or any(k not in block["may_leave_out"] for k in left_out)):
+        raise ValueError(f"cohort {named} is not {five}, less at most {block['may_leave_out']}, in that order")
+    for k in named:
+        cfg = (settings.get("models") or {}).get(k) or {}
+        if not cfg.get("enabled") or cfg.get("ends_at_slot"):
+            raise ValueError(f"cohort names {k}, which is not enabled or has an end")
+    return named
+
+
+def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
+    """`settings` as they stand for a run that started at `at`."""
+    block = settings.get("go_live")
+    if block is None:
+        return settings
+    status: dict[str, Any] = {"live": False, "problem": None, "slot": slot_label(at)}
+    try:
+        block = {k: v for k, v in block.items() if not k.startswith("_")}
+        if set(block) != _GO_LIVE_BLOCK_KEYS or not _SLOT_RE.fullmatch(str(block["from_slot"])):
+            raise ValueError("settings.go_live is malformed")
+        if status["slot"] < block["from_slot"]:
+            return settings
+        if not GO_LIVE_RECORD.exists():
+            settings["_go_live"] = status
+            return settings
+        record = json.loads(GO_LIVE_RECORD.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or not _GO_RECORD_KEYS <= set(record) <= _GO_RECORD_KEYS | {"cohort"}:
+            raise ValueError("the Go record does not hold exactly the registered fields")
+        if record["decision"] != "GO" or record["from_slot"] != block["from_slot"]:
+            raise ValueError("the Go record is not a GO for this slot")
+        if not (str(record["authority"]).strip() and date.fromisoformat(record["decided_on"])):
+            raise ValueError("the Go record names no authority")
+        if not ((settings.get("venue_account") or {}).get("live") or {}).get("since"):
+            raise ValueError("venue_account.live.since is not set: the live account would go unchecked")
+        cohort = _go_cohort(block, record, settings)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+        status["problem"] = f"{type(e).__name__}: {e}"
+        settings["_go_live"] = status
+        return settings
+    settings["mode"] = "live"
+    settings["phase"] = block["phase"]
+    settings["capital_structure"]["live_cohort_keys"] = cohort
+    settings["capital_structure"]["live_cohort_book_count"] = len(cohort)
+    for k in cohort:
+        settings["models"][k]["cohort"] = "refreshed"      # one peer group: the live arms
+    for k in block["cohort"]:
+        if k not in cohort:
+            settings["models"][k]["enabled"] = False
+    settings["_go_live"] = status | {"live": True, "record": record, "cohort": cohort}
+    return settings
+
+
 def load_settings() -> dict[str, Any]:
+    """config/settings.json as it stands for this process's run (see go-live above)."""
     with open(CONFIG_DIR / "settings.json", "r", encoding="utf-8") as f:
-        return json.load(f)
+        settings = json.load(f)
+    return _apply_go_live(settings, run_instant())
 
 
 class PendingCapitalError(RuntimeError):
@@ -298,7 +411,7 @@ def tick_deadline_seconds(settings: dict[str, Any] | None = None) -> float | Non
 # ---------------------------------------------------------------- December
 # plumbing (a)/(c), cohort_refresh_ruling.md rev. 2 sections 3 and 4.
 #
-# Three dates govern a book, each read here and nowhere else:
+# Four settings govern a book, each read here and nowhere else:
 #   models.<key>.active_from  ET date of the book's first session. Before it the
 #       book is not run, valued, reconciled, reported or watched: it does not
 #       exist yet. The refreshed arms' shakedown starts 2026-12-01 (section 3
@@ -307,6 +420,8 @@ def tick_deadline_seconds(settings: dict[str, Any] | None = None) -> float | Non
 #       public surface (dashboard, leaderboard, daily report). Hub H-OPS-07
 #       ruling 1: no cb_* book is public before the open of 2026-12-07; the
 #       shakedown books never are. Absent: public whenever active.
+#   models.<key>.ends_at_slot  the first slot the book is absent from (hub
+#       H-OPS-210/237: the four fallbacks and cb_argon, 2027-01-04T09:30).
 #   handover.date             ET date from which the snapshots and DeepSeek
 #       come under the tick deadline D and the finish-reason rule (H-OPS-14),
 #       as the refreshed arms are from their first session. The venue cohort
@@ -335,13 +450,30 @@ def book_active_from(model_key: str, settings: dict[str, Any] | None = None) -> 
     return date.fromisoformat(raw) if raw else None
 
 
+def book_ended(model_key: str, settings: dict[str, Any] | None = None,
+               on: datetime | date | None = None) -> bool:
+    """True once `on` (default: now) is at or after the book's end,
+    models.<key>.ends_at_slot. The end is a slot, never a clock time: the book
+    runs through every slot and end-of-day pass before it and is absent from it.
+    A date without a time is read as that day's first slot."""
+    settings = settings if settings is not None else load_settings()
+    end = _model_cfg(model_key, settings).get("ends_at_slot")
+    if end is None:
+        return False
+    if not _SLOT_RE.fullmatch(str(end)):
+        raise ValueError(f"models.{model_key}.ends_at_slot is {end!r}, not a slot (YYYY-MM-DDTHH:MM)")
+    if isinstance(on, date) and not isinstance(on, datetime):
+        return f"{on.isoformat()}T09:30" >= end
+    return slot_label(on or datetime.now(EASTERN)) >= end
+
+
 def book_active(model_key: str, settings: dict[str, Any] | None = None,
                 on: datetime | date | None = None) -> bool:
-    """True if `model_key` is enabled and its first session (active_from) is
-    on or before the ET date of `on` (default: now)."""
+    """True if `model_key` is enabled, its first session (active_from) is on or
+    before the ET date of `on` (default: now), and it has not ended."""
     settings = settings if settings is not None else load_settings()
     cfg = _model_cfg(model_key, settings)
-    if not cfg.get("enabled", True):
+    if not cfg.get("enabled", True) or book_ended(model_key, settings, on):
         return False
     start = book_active_from(model_key, settings)
     return start is None or _et_date(on) >= start
@@ -436,6 +568,22 @@ def venue_book_keys(enabled_keys: list[str],
     settings = settings if settings is not None else load_settings()
     return [k for k in enabled_keys
             if effective_mode(k, settings) in _VENUE_MODES]
+
+
+def account_book_keys(settings: dict[str, Any] | None = None,
+                      on: datetime | date | None = None) -> list[str]:
+    """Every book whose cash and positions are in the venue account at `on`: the
+    set that must be summed to compare the books with the account.
+
+    Wider than venue_book_keys(active books), which says who trades: a venue book
+    that has ended still owns what it holds there, and so does one (V) left out
+    of the tick. Leaving either out of the sum makes its cash and positions look
+    unexplained, and halts every venue book."""
+    settings = settings if settings is not None else load_settings()
+    if settings.get("mode", "paper") not in _VENUE_MODES:
+        return []
+    return [k for k in live_cohort_keys(settings)
+            if book_active(k, settings, on) or book_ended(k, settings, on)]
 
 
 def registered_capital_base(settings: dict[str, Any] | None = None,

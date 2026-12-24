@@ -1,0 +1,195 @@
+"""Paper until the go-live slot AND a committed Go record; the books that end there (H-OPS-206/207/210/237)."""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from src import config_loader as cl
+
+ROOT = Path(__file__).resolve().parents[1]
+ET = cl.EASTERN
+SLOT = "2027-01-04T09:30"
+FIVE = ["cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "gemini"]
+FOUR = FIVE[:4]
+ENDED = {"claude", "claude_opus", "gpt", "grok", "cb_argon"}
+GO = {"decision": "GO", "from_slot": SLOT, "decided_on": "2027-01-02", "authority": "test"}
+REAL_LOAD = [cl.load_settings]          # in a list: conftest replaces a plain binding with the simulator's
+RAW = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
+
+BEFORE = [datetime(2026, 12, 28, 9, 30), datetime(2026, 12, 31, 15, 30), datetime(2026, 12, 31, 16, 5),
+          datetime(2026, 12, 31, 23, 50), datetime(2027, 1, 1, 12, 0), datetime(2027, 1, 2, 20, 0),
+          datetime(2027, 1, 4, 0, 0), datetime(2027, 1, 4, 9, 29, 59)]
+AFTER = [datetime(2027, 1, 4, 9, 30), datetime(2027, 1, 4, 9, 41), datetime(2027, 1, 4, 16, 5),
+         datetime(2027, 1, 4, 21, 45), datetime(2027, 1, 5, 9, 30), datetime(2027, 7, 6, 9, 30)]
+
+
+def load(at, record=None, block=None):
+    """The real load, from the committed settings, for a run that started at `at` (ET)."""
+    settings = json.loads(json.dumps(RAW))
+    if block is not None:
+        settings["go_live"] = settings["go_live"] | block
+    if record is not None:
+        cl.GO_LIVE_RECORD.parent.mkdir(parents=True, exist_ok=True)
+        cl.GO_LIVE_RECORD.write_text(record if isinstance(record, str) else json.dumps(record), encoding="utf-8")
+    return cl._apply_go_live(settings, at.replace(tzinfo=ET))
+
+
+def problem(settings):
+    return (settings.get("_go_live") or {}).get("problem")
+
+
+# --------------------------------------------------------------- the switch
+@pytest.mark.parametrize("at", BEFORE, ids=str)
+def test_before_the_slot_not_a_byte_changes_even_with_a_go(at):
+    assert load(at, GO) == RAW
+    assert load(at, "not json") == RAW
+
+
+@pytest.mark.parametrize("at", AFTER, ids=str)
+def test_from_the_slot_with_a_go_the_lab_is_live(at):
+    s = load(at, GO)
+    assert s["mode"] == "live" and s["phase"] == "Phase B - Live Trading" and problem(s) is None
+    assert cl.live_cohort_keys(s) == FIVE and cl.live_cohort_book_count(s) == 5
+    assert cl.registered_capital_base(s) == 10000 and cl.reserve_master(s) == 500
+    assert cl.reconciliation_params(s)["unallocated_cash_usd"] == 500
+    active = cl.active_model_keys(s, at)
+    assert set(active) == set(FIVE) | {"deepseek"}
+    assert cl.venue_book_keys(active, s) == [k for k in s["models"] if k in FIVE]
+    assert cl.effective_mode("deepseek", s) == "paper" and cl.effective_mode("cb_argon", s) == "paper"
+    assert all(cl.book_inception_capital(k, s) == 2000 for k in FIVE)
+
+
+@pytest.mark.parametrize("at", AFTER, ids=str)
+def test_from_the_slot_without_a_go_the_lab_stays_on_paper(at):
+    s = load(at)
+    assert s["mode"] == "broker_paper" and problem(s) is None and s["_go_live"]["live"] is False
+    s.pop("_go_live")
+    assert s == RAW
+    active = cl.active_model_keys(s, at)
+    assert set(active) == set(FIVE) | {"deepseek"}                      # H-OPS-237: ended on paper too
+    assert cl.venue_book_keys(active, s) == FOUR
+
+
+def test_the_record_alone_selects_four():
+    s = load(AFTER[0], GO | {"cohort": FOUR})
+    assert s["mode"] == "live" and cl.live_cohort_keys(s) == FOUR
+    assert cl.registered_capital_base(s) == 8000
+    assert set(cl.active_model_keys(s, AFTER[0])) == set(FOUR) | {"deepseek"}
+    assert load(AFTER[0], GO | {"cohort": FIVE})["capital_structure"]["live_cohort_keys"] == FIVE
+
+
+@pytest.mark.parametrize("record", [
+    "not json", "[]", "{}", json.dumps(GO | {"decision": "NO-GO"}), json.dumps(GO | {"decision": "go"}),
+    json.dumps(GO | {"from_slot": "2027-01-05T09:30"}), json.dumps(GO | {"authority": " "}),
+    json.dumps(GO | {"decided_on": "soon"}), json.dumps(GO | {"extra": 1}),
+    json.dumps({k: v for k, v in GO.items() if k != "authority"}),
+    json.dumps(GO | {"cohort": [*FOUR, "cb_argon"]}), json.dumps(GO | {"cohort": FIVE[1:]}),
+    json.dumps(GO | {"cohort": [*FIVE, "deepseek"]}), json.dumps(GO | {"cohort": []}),
+    json.dumps(GO | {"cohort": FOUR + ["cb_grok"]}), json.dumps(GO | {"cohort": None}),
+    json.dumps(GO | {"cohort": "gemini"}),
+])
+def test_an_invalid_record_stays_on_paper_and_says_so(record):
+    s = load(AFTER[0], record)
+    assert s["mode"] == "broker_paper" and problem(s)
+    s.pop("_go_live")
+    assert s == RAW
+
+
+@pytest.mark.parametrize("block", [
+    {"from_slot": "2027-01-04"}, {"from_slot": "2027-01-04T09:15"}, {"from_slot": None}, {"extra": 1},
+    {"cohort": [*FOUR, "cb_argon"]}, {"cohort": None}])
+def test_an_invalid_block_stays_on_paper_and_says_so(block):
+    s = load(AFTER[0], GO, block)
+    assert s["mode"] == "broker_paper" and problem(s)
+
+
+def test_live_is_refused_with_the_account_unpinned():
+    settings = json.loads(json.dumps(RAW))
+    settings["venue_account"].pop("live")
+    load(AFTER[0], GO)
+    s = cl._apply_go_live(settings, AFTER[0].replace(tzinfo=ET))
+    assert s["mode"] == "broker_paper" and "unchecked" in problem(s)
+
+
+def test_the_committed_block_is_the_registered_one():
+    b = RAW["go_live"]
+    assert (b["from_slot"], b["cohort"], b["may_leave_out"]) == (SLOT, FIVE, ["gemini"])
+    assert RAW["phase_b_start_date"] == SLOT[:10] and RAW["mode"] == "broker_paper"
+    # The paper cohort is untouched; live mode does not read it.
+    assert RAW["capital_structure"]["live_cohort_keys"] == [*FOUR, "cb_argon"]
+
+
+def test_a_run_keeps_the_slot_it_started_in():
+    """A run started at 09:29:59 stays on paper however long it lasts, and one process has one answer."""
+    load(AFTER[0], GO)
+    cl.set_run_instant(datetime(2027, 1, 4, 9, 29, 59, tzinfo=ET))
+    real = REAL_LOAD[0]
+    assert real()["mode"] == "broker_paper"
+    cl.set_run_instant(datetime(2027, 1, 4, 14, 30, tzinfo=timezone.utc))     # 09:30 ET
+    assert real()["mode"] == "live"
+    with pytest.raises(ValueError):
+        cl.set_run_instant(datetime(2027, 1, 4, 9, 30))
+
+
+def test_the_slot_is_the_boundary_ledgers():
+    from src.logging.boundary_ledger import boundary_parts
+    for at in BEFORE + AFTER:
+        at = at.replace(tzinfo=ET)
+        assert cl.slot_label(at) == "T".join(boundary_parts(at)) == cl.slot_label(at.astimezone(timezone.utc))
+
+
+# ------------------------------------------------------------ books that end
+def test_exactly_five_books_end_at_the_slot():
+    assert {k for k, m in RAW["models"].items() if "ends_at_slot" in m} == ENDED
+    assert {m["ends_at_slot"] for m in RAW["models"].values() if "ends_at_slot" in m} == {SLOT}
+
+
+@pytest.mark.parametrize("at", BEFORE, ids=str)
+def test_every_book_runs_up_to_the_slot(at):
+    assert set(cl.active_model_keys(RAW, at.replace(tzinfo=ET))) == set(RAW["models"])
+
+
+@pytest.mark.parametrize("at", AFTER, ids=str)
+def test_the_ended_books_are_absent_from_the_slot(at):
+    at = at.replace(tzinfo=ET)
+    assert set(RAW["models"]) - set(cl.active_model_keys(RAW, at)) == ENDED
+    assert not ENDED & set(cl.public_model_keys(RAW, at))
+
+
+def test_a_bare_date_reads_as_its_first_slot():
+    assert cl.book_active("claude", RAW, date(2026, 12, 31)) and not cl.book_active("claude", RAW, date(2027, 1, 4))
+    # December's publications still show them.
+    assert ENDED <= set(cl.window_public_keys(RAW, date(2026, 12, 31)))
+
+
+def test_a_malformed_end_is_an_error():
+    s = {"models": {"x": {"enabled": True, "ends_at_slot": "2027-01-04"}}}
+    with pytest.raises(ValueError):
+        cl.book_active("x", s)
+
+
+def test_an_ended_venue_book_stays_in_the_accounts_sum():
+    """On a No-Go cb_argon stops trading, but its cash and shares stay in the paper account."""
+    at = AFTER[0].replace(tzinfo=ET)
+    s = load(AFTER[0])
+    assert "cb_argon" not in cl.venue_book_keys(cl.active_model_keys(s, at), s)
+    assert cl.account_book_keys(s, at) == [*FOUR, "cb_argon"]
+    assert cl.account_book_keys(load(AFTER[0], GO), at) == FIVE           # not in the live account
+    before = BEFORE[1].replace(tzinfo=ET)
+    assert cl.account_book_keys(RAW, before) == [*FOUR, "cb_argon"]
+    assert cl.account_book_keys(RAW | {"mode": "paper"}, before) == []
+
+
+# ------------------------------------------------------------- the workflow
+def test_live_secrets_reach_the_run_and_the_fail_stop_only():
+    wf = (ROOT / ".github/workflows/intraday.yml").read_text(encoding="utf-8")
+    run, fail_stop = wf.split("\n  fail-stop:\n")
+    for name in ("ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET"):
+        line = "          %s: ${{ secrets.%s }}\n" % (name, name)
+        assert run.count(line) == 1 and fail_stop.count(line) == 1
+    assert run.count("VENUE_ACCOUNT_LIVE: ${{ secrets.VENUE_ACCOUNT_LIVE }}") == 1
+    probe = (ROOT / ".github/workflows/barrier_probe.yml").read_text(encoding="utf-8")
+    assert "LIVE_" not in probe and "ACCOUNT_LIVE" not in probe

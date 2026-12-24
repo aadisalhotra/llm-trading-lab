@@ -11,6 +11,10 @@ never writes there and never fetches: the cache goes to tmp_path and the fetch
 raises, so a test reaching it without its own stub sees the fallback path. The
 SIP fetch that fills a missing session (src/data/daily_backfill.py) raises too.
 
+GO-LIVE. The committed Go record and live baseline (data/state/) and the run
+instant decide paper or live money. The suite starts with none of them, so it
+does not change when they are committed.
+
 mode. Most of this suite tests simulator logic and builds Executor() from the
 committed settings. Once the committed mode is broker_paper, those tests stop
 testing what they say: they demand Alpaca credentials or trip the epoch guard.
@@ -25,6 +29,7 @@ import pytest
 from src import config_loader
 from src.data import daily_backfill as daily_backfill_mod
 from src.data import prompt_frame as prompt_frame_mod
+from src.execution import live_baseline
 from src.portfolio import portfolio as portfolio_mod
 
 _real_load_settings = config_loader.load_settings
@@ -40,6 +45,9 @@ def _simulator_settings(*args, **kwargs):
 def _isolate_from_production_state(tmp_path, monkeypatch):
     monkeypatch.setattr(portfolio_mod, "STATE_DIR", tmp_path / "isolated_state")
     monkeypatch.setattr(prompt_frame_mod, "DAILY_CACHE_DIR", tmp_path / "isolated_daily")
+    monkeypatch.setattr(config_loader, "GO_LIVE_RECORD", tmp_path / "isolated_state" / "go_live.json")
+    monkeypatch.setattr(config_loader, "_run_instant", None)
+    monkeypatch.setattr(live_baseline, "RECORD", tmp_path / "isolated_state" / "live_baseline.json")
 
     def _no_daily_fetch(*a, **k):
         raise prompt_frame_mod.DailyFrameError("the test suite never fetches daily bars")

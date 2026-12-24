@@ -1,0 +1,52 @@
+name: Live account check
+
+# Go/No-Go item 3: after the PI sets ALPACA_LIVE_KEY, ALPACA_LIVE_SECRET and
+# VENUE_ACCOUNT_LIVE, this reads the live account back against the registered
+# settings, before the first live session.
+#
+# READ-ONLY. scripts/live_account_check.py makes GET requests with the standard
+# library and imports neither the broker client nor the executor. Dispatch only,
+# never scheduled. contents: read; it commits nothing and changes no mode.
+on:
+  workflow_dispatch:
+    inputs:
+      books:
+        description: "Live books (sets the expected cash)"
+        type: choice
+        options: ["5", "4"]
+        default: "5"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          # The production lock, exactly as intraday.yml installs it.
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+
+      - name: Read the live account back
+        env:
+          ALPACA_LIVE_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
+          ALPACA_LIVE_SECRET: ${{ secrets.ALPACA_LIVE_SECRET }}
+          VENUE_ACCOUNT_LIVE: ${{ secrets.VENUE_ACCOUNT_LIVE }}
+          BOOKS: ${{ inputs.books }}
+        run: python scripts/live_account_check.py --books "$BOOKS"

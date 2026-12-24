@@ -1,0 +1,90 @@
+"""Read the live account back against the registered settings, before 2027-01-04 (Go/No-Go item 3).
+
+READ-ONLY BY CONSTRUCTION, as scripts/venue_account_check.py: GET requests to the
+live endpoint with the standard library. It imports neither the broker client nor
+the executor, so no code path here can place, replace or cancel an order. The
+checks are the ones the first live run makes (src/execution/live_baseline.py).
+
+It prints the last 4 characters of the account number, each field read, and what
+does not match. It writes no file.
+
+Usage: python scripts/live_account_check.py [--books 5]
+Exit: 0 all match, 1 something differs, 2 a secret is unset, 3 the account could
+not be read.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.config_loader import (  # noqa: E402
+    force_utf8_console, load_env, load_settings, reserve_master, starting_capital)
+
+LIVE_ENDPOINT = "https://api.alpaca.markets"
+CREDENTIALS = ("ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET")
+
+
+def _module(name: str):
+    """A src/execution module loaded from its file, so the package (executor, broker) is not."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "src" / "execution" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def getter(key: str, secret: str, opener):
+    def get(path: str, params: dict | None = None):
+        url = LIVE_ENDPOINT + path + (f"?{urllib.parse.urlencode(params)}" if params else "")
+        req = urllib.request.Request(url, method="GET", headers={
+            "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret, "Accept": "application/json"})
+        with opener(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    return get
+
+
+def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap.add_argument("--books", type=int, choices=(4, 5), default=5, help="live books (sets the expected cash)")
+    args = ap.parse_args(argv)
+    force_utf8_console()
+    load_env()
+    pin, baseline = _module("account_pin"), _module("live_baseline")
+    key, secret = (os.environ.get(v) for v in CREDENTIALS)
+    want = pin.expected_account("live")
+    unset = [v for v, x in ((*zip(CREDENTIALS, (key, secret)),) + ((pin.env_name("live"), want),)) if not x]
+    if unset:
+        sys.stderr.write(f"not set: {', '.join(unset)}\n")
+        return 2
+    settings = load_settings()
+    get = getter(key, secret, opener)
+    try:
+        number = (get("/v2/account") or {}).get("account_number")
+        reading = baseline.read_live_account(get)
+    except (urllib.error.URLError, OSError, ValueError, RuntimeError) as e:
+        # The class only: nothing from the response leaves.
+        sys.stderr.write(f"the live account could not be read: {type(e).__name__}\n")
+        return 3
+    result = baseline.evaluate(reading, args.books * starting_capital(settings, "live") + reserve_master(settings))
+    problems = list(result["blocking"])
+    if not pin.matches(number, want):
+        problems.insert(0, f"the live keys reach {pin.tail(number)}, not {pin.env_name('live')} {pin.tail(want)}")
+    if result["cash_difference_usd"] not in (None, "0.00"):
+        problems.append(f"cash is {reading['account']['cash']}, expected {result['expected_cash_usd']} "
+                        f"for {args.books} books (difference {result['cash_difference_usd']})")
+    sys.stdout.write(f"account {pin.tail(number)}\n{json.dumps(reading, indent=2)}\n")
+    sys.stdout.write("ALL MATCH\n" if not problems else "DIFFERS:\n" + "".join(f"- {p}\n" for p in problems))
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
