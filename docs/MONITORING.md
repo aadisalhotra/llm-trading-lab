@@ -283,7 +283,9 @@ every session, with a backup at 03:15 ET; `scripts/nightly_venue_record.py`,
 read-only at the venue). It runs the set difference and records every account
 activity (fees of every type, fills with book tags), append-only, under
 `data/venue_nightly/<mode>/`. A finding, or a venue it could not read, reds the
-run and sends one CRITICAL email. The night's reconciliation is written by hand
+run and sends one CRITICAL email. The comparison counts orders up to the end of
+the session's ET date. A run GitHub starts late, between 09:00 ET and that day's
+end-of-day commit, compares nothing and records `not_run`. The night's reconciliation is written by hand
 from `docs/ops/nightly_reconciliation_template.md`.
 
 **Re-enabling after a fail-stop:** reconcile every venue book to the venue by

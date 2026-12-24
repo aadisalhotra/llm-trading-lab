@@ -4,7 +4,7 @@
 - **The report is a record only.** It is never written into the books.
 - **Copy to** `docs/ops/nightly_reconciliation/<session>.md`.
 - **Inputs**, after the night's run of `nightly_venue.yml`:
-  - `data/venue_nightly/<mode>/captures_<YYYY-MM>.jsonl`: the last row for the session.
+  - `data/venue_nightly/<mode>/captures_<YYYY-MM>.jsonl`: the session's last row whose `account_cash` is not null (null means the account had already traded again).
   - `data/venue_nightly/<mode>/activities_<YYYY-MM>.jsonl`: the raw rows behind it.
   - `data/reconciliation/<YYYY-MM>.jsonl`: the session's last row (end of day).
 
