@@ -68,6 +68,10 @@ permissions:
   id-token: write
   actions: write
 
+# The VADER lexicon is read from the repo, never downloaded (third_party/nltk_data/README.md).
+env:
+  NLTK_DATA: third_party/nltk_data
+
 # Stop overlapping ticks from racing to commit data — if a previous run is
 # still going, the new one waits its turn.
 concurrency:

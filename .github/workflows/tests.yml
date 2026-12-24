@@ -25,6 +25,10 @@ on:
 permissions:
   contents: read
 
+# The VADER lexicon is read from the repo, never downloaded (third_party/nltk_data/README.md).
+env:
+  NLTK_DATA: third_party/nltk_data
+
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: false

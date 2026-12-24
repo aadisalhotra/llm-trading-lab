@@ -64,10 +64,43 @@ _MACRO_CRISIS_LEXICON: dict[str, float] = {
 }
 
 
+_load_alerted = False
+
+
+def _load(get):
+    """get(), with one CRITICAL alert per process if the lexicon can't be loaded.
+
+    The callers turn the error into 0.0, which a model reads as "neutral", so
+    without this a failed load looks like a quiet news day (H-OPS-242).
+    """
+    global _load_alerted
+    try:
+        return get()
+    except Exception as e:
+        if not _load_alerted:
+            _load_alerted = True
+            logger.error("VADER lexicon could not be loaded: %s", e)
+            try:
+                from ..alerts.events import dispatch_event
+                dispatch_event(
+                    "sentiment_lexicon", "CRITICAL",
+                    "Sentiment lexicon could not be loaded",
+                    "Headlines are being scored 0.00, so the prompt shows neutral sentiment that is not "
+                    "real. The load is tried again at each headline; if a later one works, only the "
+                    "tickers before it are affected. Check NLTK_DATA and "
+                    "third_party/nltk_data/sentiment/vader_lexicon.zip. "
+                    f"Error: {type(e).__name__}: {str(e).strip()[:300]}",
+                    dedup_key="sentiment_lexicon")
+            except Exception:
+                logger.exception("The sentiment lexicon alert could not be sent")
+        raise
+
+
 def _get_analyzer():
     """Lazy-init the SentimentIntensityAnalyzer.
 
-    The first call may trigger an NLTK lexicon download — about 127KB.
+    The lexicon comes from the repo (NLTK_DATA, third_party/nltk_data). Only
+    where that is not set does the first call trigger an NLTK download.
     We do it lazily so importing this module doesn't block the pipeline
     if NLTK is missing or the lexicon hasn't been fetched yet.
     """
@@ -100,7 +133,7 @@ def score_headline(text: str) -> float:
     if not text or not text.strip():
         return 0.0
     try:
-        analyzer = _get_analyzer()
+        analyzer = _load(_get_analyzer)
         return float(analyzer.polarity_scores(text).get("compound", 0.0))
     except Exception as e:
         logger.warning("Failed to score headline: %s", e)
@@ -143,7 +176,7 @@ def score_macro_headline(text: str) -> float:
     if not text or not text.strip():
         return 0.0
     try:
-        analyzer = _get_macro_analyzer()
+        analyzer = _load(_get_macro_analyzer)
         return float(analyzer.polarity_scores(text).get("compound", 0.0))
     except Exception as e:
         logger.warning("Failed to score macro headline: %s", e)
