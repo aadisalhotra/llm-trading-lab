@@ -287,9 +287,9 @@ activity (fees of every type, fills with book tags), append-only, under
 run and sends one CRITICAL email. The night's reconciliation is written by hand
 from `docs/ops/nightly_reconciliation_template.md`.
 
-**The session's daily cache** (`daily_cache.yml`, started by cron-job.org at 06:15
-and 07:00 ET, Monday to Friday, with GitHub's schedule as the backup at 03:15 and
-07:15 ET, an hour later in summer; `scripts/build_daily_cache.py`). It builds
+**The session's daily cache** (`daily_cache.yml`, started by cron-job.org at 06:15,
+07:00 and 08:04 ET, Monday to Friday, with GitHub's schedule as the backup at 03:15
+and 07:15 ET, an hour later in summer; `scripts/build_daily_cache.py`). It builds
 `data/market/daily/<session>.json` before the open, so the first tick only reads
 it, and checks every symbol's last close against SIP with the paper key. It carries
 sessions already filled and fills no new one: a newly missing session, a failed SIP
@@ -297,8 +297,12 @@ check or an unreadable source means no cache, a red run and one CRITICAL email. 
 exception: before 06:00 ET on the session's day, if only the newest session is
 incomplete, the run logs it, writes no cache, sends no email and ends green, because
 the vendor may still be completing that bar. So a green run is not proof of a cache:
-look for the file on main. If no valid cache is there at the 08:04 ET check, build it
-by hand (`python scripts/build_daily_cache.py --allow-new-fill`), on main by 09:00 ET.
+look for the file on main. The 08:04 run is the check: it confirms the cache, tries
+once more if there is none, and emails if it still cannot. Then retry by hand
+(`python scripts/build_daily_cache.py --allow-new-fill`), on main before 09:00 ET:
+required on 2026-12-28 to 12-31, optional from 2027-01-04, when the first tick retries
+the vendor and fills. Nothing is written from 09:00 ET on a session day, by schedule or
+by hand (h_res_149_morning_cache_timing_2026-12-24.md).
 
 **Re-enabling after a fail-stop:** reconcile every venue book to the venue by
 order id, ledger the repair and the re-enable, then
