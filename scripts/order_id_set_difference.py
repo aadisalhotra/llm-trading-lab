@@ -28,6 +28,12 @@ A clean result must mean something was compared (2026-12-22, H-OPS-205). So:
   * for the nightly run, every venue book must have a committed record for the
     session, or the session was not covered and the result is not clean.
 
+A session's comparison covers every order submitted up to the end of its ET date,
+on both sides (H-OPS-243). On 2026-12-24 a run seven hours late, at 10:42 ET,
+compared 2026-12-23 and called that morning's probe unrecorded, because its record
+was committed after the run's checkout. Later orders are not skipped: the
+comparison starts at the account's first order, so their own night has them.
+
 The mode is the committed one, so the same instrument reads the paper account
 now and the live account from the go-live. Orders are read from the pinned
 account's start.
@@ -45,7 +51,7 @@ import json
 import subprocess
 import sys
 from collections import Counter
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -117,9 +123,15 @@ def probe_record_cycles(months: list[str]) -> set[str]:
     return cycles
 
 
-def committed_order_ids(book: str, months: list[str], mode: str, since: datetime) -> set[str]:
+def session_end(session: date) -> datetime:
+    """Midnight ET at the end of the session's date."""
+    return datetime.combine(session + timedelta(days=1), time(0), EASTERN)
+
+
+def committed_order_ids(book: str, months: list[str], mode: str, since: datetime,
+                        until: datetime | None = None) -> set[str]:
     """Every venue order id the book's committed decision records name, for
-    orders submitted at or after `since`."""
+    orders submitted at or after `since` and, if given, before `until`."""
     ids: set[str] = set()
     for m in months:
         for line in (git_show(f"data/trades/{book}_{m}.jsonl") or "").splitlines():
@@ -131,7 +143,8 @@ def committed_order_ids(book: str, months: list[str], mode: str, since: datetime
             for e in rec.get("executions") or []:
                 bo = e.get("broker_order") or {}
                 at = bo.get("submitted_at")
-                if bo.get("client_order_id") and at and _utc(at) >= since:
+                if bo.get("client_order_id") and at and _utc(at) >= since \
+                        and (until is None or _utc(at) < until):
                     ids.add(bo["client_order_id"])
     return ids
 
@@ -208,7 +221,8 @@ def _brief(o: dict) -> dict:
 
 def run(client: BrokerClient, settings: dict, session: date | None = None) -> dict:
     """One set difference against the venue. Raises when the account is not
-    pinned, is not the pinned one, or cannot be read."""
+    pinned, is not the pinned one, or cannot be read. With a session, orders
+    submitted after its ET date are counted and left to their own night."""
     mode = settings["mode"]
     since = account_pin.since(settings, mode)
     if since is None:
@@ -219,7 +233,9 @@ def run(client: BrokerClient, settings: dict, session: date | None = None) -> di
         assert method == "GET", "read-only instrument"
         return client._request(method, path, params=params, timeout=60)
 
-    orders = flatten_orders(fetch_all_orders(get, since))
+    until = session_end(session) if session else None
+    listed = flatten_orders(fetch_all_orders(get, since))
+    orders = [o for o in listed if until is None or _utc(o["submitted_at"]) < until]
     months = months_since(since, datetime.now(timezone.utc))
     books = list(settings["models"])
     head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "origin/main"],
@@ -229,11 +245,12 @@ def run(client: BrokerClient, settings: dict, session: date | None = None) -> di
     out = compare(
         orders,
         cycles={b: committed_cycles(b, months) for b in books},
-        recorded_ids={b: committed_order_ids(b, months, mode, since) for b in books},
+        recorded_ids={b: committed_order_ids(b, months, mode, since, until) for b in books},
         probe_records=probe_record_cycles(months),
         uncovered=books_without_a_record(session, live_cohort_keys(settings), mode) if session else [])
     return {"mode": mode, "account": pin["account"], "since": since.isoformat(),
-            "origin_main": head, "session": session.isoformat() if session else None} | out
+            "origin_main": head, "session": session.isoformat() if session else None,
+            "orders_after_session": len(listed) - len(orders)} | out
 
 
 def main() -> int:

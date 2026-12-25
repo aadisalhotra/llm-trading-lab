@@ -24,6 +24,16 @@ TIMING. The venue posts a day's CAT and REG fees at 20:06-20:16 ET (every one of
 the 44 posted from 2026-11-04 to 2026-12-04), so the run is after that. A session
 counts as finished from 20:30 ET.
 
+A LATE RUN (H-OPS-243; GitHub starts scheduled runs hours late). The set difference
+counts orders up to the end of the session's ET date. A run that starts on a session
+day between 09:00 ET and that day's end-of-day commit on main compares nothing and
+records why (outcome `not_run`): orders are being placed, and their records are
+committed after them. From 20:30 ET that day is the session compared, so the run
+always compares, whether or not the end-of-day commit landed. The capture runs at
+any hour. An activity goes to the session of its own ET date, and `account_cash` is
+null once the account has activity after the session, when it is no longer that
+session's cash.
+
 captures_<YYYY-MM>.jsonl has one row per run: counts, the account's cash after
 the postings, and for the session the inputs of the by-hand reconciliation
 (docs/ops/nightly_reconciliation_template.md): fees by type, and by book the bases of
@@ -52,6 +62,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import sys
 import time as _time
 from collections import defaultdict
@@ -76,6 +87,8 @@ logger = logging.getLogger("llmlab.nightly_venue_record")
 EASTERN = ZoneInfo("America/New_York")
 OUT = ROOT / "data" / "venue_nightly"
 FINISHED_AT = time(20, 30)
+TRADING_FROM = time(9, 0)
+EOD_COMMIT = "end-of-day tick "      # the commit subject intraday.yml writes
 ACCOUNT_START = datetime(2026, 8, 1, tzinfo=timezone.utc)   # before any account's first order
 
 
@@ -115,6 +128,28 @@ def last_finished_session(now: datetime) -> date:
             return day
         day -= timedelta(days=1)
     raise RuntimeError("no NYSE session found in the last ten days")
+
+
+def eod_committed(day: date) -> bool:
+    """Whether origin/main holds the end-of-day tick of `day` (ET). The subject's own stamp is read."""
+    r = subprocess.run(["git", "-C", str(ROOT), "log", "origin/main", "--format=%s",
+                        f"--since={day.isoformat()}T00:00:00Z"], capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        raise RuntimeError("origin/main cannot be read")
+    return any(datetime.fromisoformat(s[len(EOD_COMMIT):].strip().replace("Z", "+00:00"))
+               .astimezone(EASTERN).date() == day
+               for s in r.stdout.splitlines() if re.fullmatch(EOD_COMMIT + r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", s))
+
+
+def trading_now(now: datetime) -> str | None:
+    """Why nothing can be compared at `now`, or None."""
+    et = now.astimezone(EASTERN)
+    if not (nyse_calendar.is_session_day(et.date()) and TRADING_FROM <= et.time() < FINISHED_AT):
+        return None
+    if eod_committed(et.date()):
+        return None
+    return (f"started {et:%Y-%m-%d %H:%M} ET, in that session and before its end-of-day commit: "
+            "orders and their records are still arriving")
 
 
 def activity_date(a: dict) -> str:
@@ -213,8 +248,11 @@ def capture(client: BrokerClient, settings: dict, session: date, out: Path,
     recorded = read_rows(out, "activities")
     new = new_activity_rows(activities, orders, recorded, captured_at)
     gone = sorted({r["activity"]["id"] for r in recorded} - {a["id"] for a in activities})
+    # After the session's own date the balance includes later trading.
+    later = sum(activity_date(a) > session.isoformat() for a in activities)
     row = {"captured_at": captured_at, "session": session.isoformat(), "mode": mode,
-           "account_cash": str(account.get("cash")), "activities_at_venue": len(activities),
+           "account_cash": None if later else str(account.get("cash")),
+           "activities_after_session": later, "activities_at_venue": len(activities),
            "new_rows": len(new), "revised": [r["activity"]["id"] for r in new if r.get("revision")],
            "recorded_but_gone_at_venue": gone,
            **session_inputs(recorded + new, session.isoformat())}
@@ -233,8 +271,15 @@ def capture(client: BrokerClient, settings: dict, session: date, out: Path,
 
 def set_difference(client: BrokerClient, settings: dict, session: date, out: Path,
                    ran_at: str) -> dict[str, Any]:
-    """B5 for the session. A run that could not read the venue is recorded too."""
+    """B5 for the session. A run that could not read the venue is recorded too,
+    and so is one that had to compare nothing."""
     try:
+        why = trading_now(datetime.fromisoformat(ran_at))
+        if why:
+            row = {"ran_at": ran_at, "session": session.isoformat(), "mode": settings["mode"],
+                   "outcome": "not_run", "clean": None, "reason": why}
+            append_rows(out, "set_difference", {session.isoformat()[:7]: [row]})
+            return row
         row = {"ran_at": ran_at, "outcome": None} | b5.run(client, settings, session)
         row["outcome"] = "clean" if row["clean"] else "finding"
     except Exception as e:  # noqa: BLE001 - recorded and reported
@@ -284,7 +329,9 @@ def main(argv: list[str] | None = None) -> int:
 
     diff = set_difference(client, settings, session, out, stamp)
     logger.info("set difference %s: %s", session, json.dumps(diff))
-    if diff["outcome"] == "unreadable":
+    if diff["outcome"] == "not_run":
+        logger.warning("The set difference compared nothing: %s", diff["reason"])
+    elif diff["outcome"] == "unreadable":
         code, lines = 2, [f"Set difference (B5): could not run ({diff['error']})."]
     elif not diff["clean"]:
         code = 1

@@ -5341,6 +5341,23 @@
           "not_affected": "The books. The end-of-day marks of 2026-12-23 matched SIP's closes for all 11 books, and each book's daily figure is taken against its own previous row.",
           "correction": "None made. The published report stands as generated; this entry is the correction of record."
         }
+      },
+      {
+        "id": "nightly_set_difference_false_finding_2026_12_24",
+        "date": "2026-12-24",
+        "type": "instrument_false_finding",
+        "scope": "scripts/nightly_venue_record.py, session 2026-12-23, broker_paper",
+        "status": "Closed. 2026-12-23 counts as a clean night.",
+        "authority": "Hub H-OPS-243.",
+        "runs": {
+          "1": "Run 51498741965, 2026-12-24T03:17:36Z (22:17 ET on 12-23): clean.",
+          "2": "Run 51555162059, 2026-12-24T09:27:53Z (04:27 ET): clean.",
+          "3": "Run 51616788202, 2026-12-24T15:42:05Z (10:42 ET): one finding, probe_cycles_unrecorded 20261224T153946Z, and one CRITICAL email. unaccounted is empty."
+        },
+        "cause": "Timing. GitHub started the 03:15 ET backup at 10:39 ET. The run checked out main at 005258e83 (10:35:58 ET). The barrier probe's cycle 20261224T153946Z placed its orders at 10:39 ET and its record landed in f75300116 at 10:40:01 ET, so the run read the venue with the orders and main without the record. Nothing was missing at the venue or in the records.",
+        "row": "Kept. The third row of data/venue_nightly/broker_paper/set_difference_2026-12.jsonl stands as written; this entry explains it.",
+        "capture": "The same run credited nothing of 12-24 to 12-23: the session's fills by book and its fees are the same in the second and third capture rows, and its ten new activity rows are dated 2026-12-24. Only account_cash moved, 92280.48 to 92280.3, because the account had traded again. For 2026-12-23 the second row's cash is the session's.",
+        "fix": "This commit. A session's comparison counts orders up to the end of its ET date, on both sides. A run that starts between 09:00 ET and that day's end-of-day commit on a session day compares nothing and records not_run; from 20:30 ET it always compares. Later orders are compared on their own night. account_cash is null once the account has later activity."
       }
     ]
   }

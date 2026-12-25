@@ -17,6 +17,7 @@ from scripts import nightly_venue_record as nv  # noqa: E402
 b5 = nv.b5
 ACCT, ACCT_ID = "PA3XYZ9QWERT", "11111111-2222-3333-4444-555555555555"
 DAY = date(2026, 12, 21)
+NIGHT = "2026-12-22T02:45:00+00:00"
 CYC = "20261221T150000Z"
 SETTINGS = {"mode": "broker_paper", "models": {"cb_opus": {}, "cb_grok": {}},
             "venue_account": {"broker_paper": {"since": "2026-12-06T00:00:00-05:00"}}}
@@ -167,16 +168,142 @@ def test_each_finding_is_named_and_not_clean(key, kwargs):
 
 
 def test_the_wrong_account_is_unreadable_never_clean(tmp_path):
-    row = nv.set_difference(Venue(number="PA0OTHER0000"), SETTINGS, DAY, tmp_path, "t")
+    row = nv.set_difference(Venue(number="PA0OTHER0000"), SETTINGS, DAY, tmp_path, NIGHT)
     assert row["outcome"] == "unreadable" and row["error"] == "VenueAccountMismatch"
     assert nv.read_rows(tmp_path, "set_difference") == [row]
 
 
+LATE = "2026-12-24T15:42:05+00:00"                      # the run of 2026-12-24, 10:42 ET
+PROBE_1224 = [order(f"p{i}", f"FORCED_PROBE_{s}-20261224T153946Z-00-a0", "2026-12-24T15:39:57Z")
+              for i, s in enumerate(("SEED", "BUY", "SELL", "CLEANUP"))]
+
+
+@pytest.fixture
+def main_branch(monkeypatch):
+    """origin/main as data: git_show from a dict, end-of-day commits from a set of dates."""
+    files, eods = {}, set()
+    monkeypatch.setattr(b5, "git_show", lambda p: files.get(p))
+    monkeypatch.setattr(b5, "live_cohort_keys", lambda s: ["cb_opus"])
+    monkeypatch.setattr(nv, "eod_committed", lambda day: day in eods)
+
+    def record(day, cyc, coid, at):
+        files["data/trades/cb_opus_2026-12.jsonl"] = files.get("data/trades/cb_opus_2026-12.jsonl", "") + json.dumps(
+            {"date": day, "cycle_id": cyc, "execution_mode": "broker_paper",
+             "executions": [{"broker_order": {"client_order_id": coid, "submitted_at": at}}]}) + "\n"
+    return record, eods
+
+
+D23, D24 = date(2026, 12, 23), date(2026, 12, 24)
+C23, C24 = "20261223T153300Z", "20261224T153300Z"
+O23, O24 = f"cb_opus-{C23}-00-a0", f"cb_opus-{C24}-00-a0"
+
+
+def test_the_false_finding_of_2026_12_24(main_branch, tmp_path):
+    record, eods = main_branch
+    record("2026-12-23", C23, O23, "2026-12-23T15:33:10Z")
+    v = Venue([order("o1", O23, "2026-12-23T15:33:10Z"), *PROBE_1224])
+    # What it did: compare 12-23 with nothing cut off, the probe's record not yet on main.
+    assert b5.run(v, SETTINGS)["probe_cycles_unrecorded"] == ["20261224T153946Z"]
+    # The cut alone is enough.
+    out = b5.run(v, SETTINGS, D23)
+    assert out["clean"] and (out["orders"], out["orders_after_session"]) == (1, 4)
+    # And at that hour the run compares nothing, and says why.
+    row = nv.set_difference(v, SETTINGS, D23, tmp_path, LATE)
+    assert (row["outcome"], row["clean"]) == ("not_run", None) and "10:42 ET" in row["reason"]
+    assert nv.read_rows(tmp_path, "set_difference") == [row]
+    # The probe is still caught by its own night if its record never lands.
+    record("2026-12-24", C24, O24, "2026-12-24T15:33:10Z")
+    v.orders.append(order("o2", O24, "2026-12-24T15:33:10Z"))
+    row = nv.set_difference(v, SETTINGS, D24, tmp_path, "2026-12-25T02:45:00+00:00")
+    assert row["outcome"] == "finding" and row["probe_cycles_unrecorded"] == ["20261224T153946Z"]
+
+
+def test_a_late_run_never_masks_a_finding(main_branch, tmp_path):
+    record, eods = main_branch
+    record("2026-12-23", C23, O23, "2026-12-23T15:33:10Z")
+    lost = "cb_opus-20261223T193300Z-00-a0"
+    v = Venue([order("o1", O23, "2026-12-23T15:33:10Z"), order("o2", lost, "2026-12-23T19:33:10Z")])
+
+    def outcome(session, at):
+        r = nv.set_difference(v, SETTINGS, session, tmp_path, at)
+        return r["outcome"], [o["client_order_id"] for o in r.get("unaccounted", [])]
+    # 12-23's lost record: found overnight, not looked for during 12-24, found again after.
+    assert outcome(D23, "2026-12-24T09:25:00+00:00") == ("finding", [lost])
+    assert outcome(D23, LATE) == ("not_run", [])
+    eods.add(D24)
+    assert outcome(D23, "2026-12-24T19:30:00+00:00") == ("finding", [lost])      # 14:30, end of day committed
+    record("2026-12-24", C24, O24, "2026-12-24T15:33:10Z")
+    v.orders.append(order("o3", O24, "2026-12-24T15:33:10Z"))
+    assert outcome(D24, "2026-12-25T02:45:00+00:00") == ("finding", [lost])      # the next night has it too
+
+
+def test_the_other_side_is_cut_at_the_same_moment(main_branch):
+    """A record of a later order the listing missed belongs to that order's own night."""
+    record, _ = main_branch
+    record("2026-12-23", C23, O23, "2026-12-23T15:33:10Z")
+    record("2026-12-24", C24, O24, "2026-12-24T15:33:10Z")
+    v = Venue([order("o1", O23, "2026-12-23T15:33:10Z")])
+    assert b5.run(v, SETTINGS, D23)["clean"]
+    assert b5.run(v, SETTINGS, D24)["recorded_not_at_venue"] == [O24]
+
+
+@pytest.mark.parametrize("session, last_in, first_out", [
+    (D23, "2026-12-24T04:59:59.999Z", "2026-12-24T05:00:00Z"),
+    (date(2027, 7, 6), "2027-07-07T03:59:59Z", "2027-07-07T04:00:00Z")])
+def test_the_sessions_date_ends_at_midnight_eastern(main_branch, session, last_in, first_out):
+    v = Venue([order("a", "whoknows", last_in), order("b", "whoelse", first_out)])
+    out = b5.run(v, SETTINGS, session)
+    assert [o["client_order_id"] for o in out["unknown_segment"]] == ["whoknows"]
+
+
+@pytest.mark.parametrize("at, eod, compares", [
+    ("2026-12-24T13:59:59", False, True),               # 08:59:59 ET
+    ("2026-12-24T14:00:00", False, False),              # 09:00
+    ("2026-12-24T19:04:00", False, False),              # after the early close, before the commit
+    ("2026-12-24T19:10:00", True, True),                # after the commit
+    ("2026-12-25T01:29:59", False, False),              # 20:29:59, end of day missing
+    ("2026-12-25T01:30:00", False, True),               # 20:30: 12-24 itself is compared
+    ("2026-12-25T15:00:00", False, True),               # Christmas
+    ("2026-12-27T15:00:00", False, True),               # Sunday
+    ("2027-07-06T12:59:59", False, True),               # summer: 08:59:59
+    ("2027-07-06T13:00:00", False, False),
+])
+def test_when_nothing_is_compared(monkeypatch, at, eod, compares):
+    monkeypatch.setattr(nv, "eod_committed", lambda day: eod)
+    assert (nv.trading_now(datetime.fromisoformat(at + "+00:00")) is None) is compares
+
+
+def test_the_end_of_day_commit_is_recognised(monkeypatch):
+    subjects = ["intraday tick 2026-12-24T18:40:00Z", "Scheduler: the end-of-day tick 2026-12-24T19:09:00Z",
+                "end-of-day tick 2026-12-23T22:08:39Z"]
+    monkeypatch.setattr(nv.subprocess, "run", lambda *a, **k: type("R", (), {
+        "returncode": 0, "stdout": "\n".join(subjects)}))
+    assert not nv.eod_committed(D24) and nv.eod_committed(D23)
+    subjects.append("end-of-day tick 2026-12-24T19:09:00Z")
+    assert nv.eod_committed(D24)
+
+
+def test_a_late_run_credits_todays_activity_to_today(tmp_path):
+    v = Venue([order("o1", O23), order("o2", O24)], [fill("f1", "o1", at="2026-12-23T15:33:11Z"),
+                                                     fee("r1", day="2026-12-23")])
+    first = nv.capture(v, SETTINGS, D23, tmp_path, "2026-12-24T09:25:00+00:00")
+    v.activities.append(fill("f2", "o2", at="2026-12-24T15:33:11Z"))
+    late = nv.capture(v, SETTINGS, D23, tmp_path, LATE)
+    assert late["new_rows"] == 1 and late["clean"]
+    for k in ("fills_by_book", "postings", "fee_posting_absent", "session"):
+        assert late[k] == first[k]
+    assert first["account_cash"] == "92333.36" and late["account_cash"] is None    # not that session's cash
+    assert (first["activities_after_session"], late["activities_after_session"]) == (0, 1)
+    assert [r["activity_date"] for r in nv.read_rows(tmp_path, "activities")] == ["2026-12-23"] * 2 + ["2026-12-24"]
+    own = nv.capture(v, SETTINGS, D24, tmp_path, "2026-12-25T02:45:00+00:00")
+    assert own["fills_by_book"]["cb_opus"]["executed_fills"] == 1 and own["account_cash"] == "92333.36"
+
+
 def test_an_unpinned_mode_is_unreadable(tmp_path):
     live = SETTINGS | {"mode": "live"}
-    assert nv.set_difference(Venue(), live, DAY, tmp_path, "t")["outcome"] == "unreadable"
+    assert nv.set_difference(Venue(), live, DAY, tmp_path, NIGHT)["outcome"] == "unreadable"
     with pytest.raises(RuntimeError, match="not set"):
-        nv.capture(Venue(), live, DAY, tmp_path, "t")
+        nv.capture(Venue(), live, DAY, tmp_path, NIGHT)
 
 
 def test_a_session_with_no_committed_record_is_not_covered(monkeypatch):
@@ -244,6 +371,7 @@ CLEAN_CAP = {"clean": True, "revised": [], "recorded_but_gone_at_venue": [],
     ({"outcome": "unreadable", "clean": False, "error": "X"}, CLEAN_CAP, 2),
     (CLEAN_DIFF, CLEAN_CAP | {"clean": False, "revised": ["r1"]}, 1),
     (CLEAN_DIFF, RuntimeError("down"), 2),
+    ({"outcome": "not_run", "clean": None, "reason": "trading"}, CLEAN_CAP, 0),
 ])
 def test_exit_code_and_one_alert(monkeypatch, tmp_path, diff, cap, code):
     got, sent = _main(monkeypatch, tmp_path, diff, cap)
@@ -266,6 +394,11 @@ def test_the_workflow_runs_after_the_fees_post_and_commits_only_its_folder():
     assert re.findall(r"^  group: (.+)$", WF, re.M) == ["nightly-venue"]
     for name in ("ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET", "VENUE_ACCOUNT_LIVE", "VENUE_ACCOUNT_BROKER_PAPER"):
         assert "          %s: ${{ secrets.%s }}\n" % (name, name) in WF
+
+
+def test_the_end_of_day_subject_is_the_one_the_tick_writes():
+    tick = (ROOT / ".github/workflows/intraday.yml").read_text(encoding="utf-8")
+    assert "end-of-day" in tick and " tick $(date -u +%Y-%m-%dT%H:%M:%SZ)" in tick
 
 
 def test_the_external_start_is_there_with_the_schedule_as_backup():
