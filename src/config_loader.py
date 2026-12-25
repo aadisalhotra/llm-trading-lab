@@ -100,11 +100,7 @@ def load_env() -> None:
 GO_LIVE_RECORD = STATE_DIR / "go_live.json"
 _SLOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T(09:30|1[0-5]:[03]0)")
 _GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "may_leave_out"}
-_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "cash_outside_books_usd"}
-# The live account holds $10,500.00 whichever lineup trades (hub H-OPS-245). What
-# no book owns, by the number of live books: the reserve, plus $2,000 that stays
-# idle when four trade. The Go record states the figure, and only these are accepted.
-CASH_OUTSIDE_BOOKS_USD = {5: "500.00", 4: "2500.00"}
+_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "idle_cash_usd"}
 
 _run_instant: datetime | None = None
 
@@ -150,16 +146,24 @@ def _go_cohort(block: dict[str, Any], record: dict[str, Any],
     return named
 
 
-def live_cash_outside_books(books: int, settings: dict[str, Any]) -> tuple[float, float]:
-    """(reserve, idle cash) in dollars for a lineup of `books`. Two figures, never
-    one: idle cash is not reserve, no book can trade it, and like the reserve it
-    is in no return denominator."""
-    reserve = reserve_master(settings)
-    idle = float(CASH_OUTSIDE_BOOKS_USD[books]) - reserve
-    if idle != (max(CASH_OUTSIDE_BOOKS_USD) - books) * starting_capital(settings, "live"):
-        raise ValueError(f"{books} books: ${CASH_OUTSIDE_BOOKS_USD[books]} outside the books does not agree "
-                         "with the registered reserve and book capital")
-    return reserve, idle
+def go_idle_cash(stated: Any, books: int, settings: dict[str, Any]) -> float:
+    """The idle cash a Go record states, in dollars (H-RES-151 section 2).
+
+    Idle cash is the capital of a book the Go left out, still in the account. No
+    book owns it or can trade it; it is not reserve, and it is in no return
+    denominator. The record states it, "0.00" with five books; for a book left
+    out, its registered capital, or "0.00" if the account was never funded for it.
+    Anything else is refused."""
+    left_out = len(settings["go_live"]["cohort"]) - books
+    accepted = {"0.00", f"{left_out * starting_capital(settings, 'live'):.2f}"} if left_out >= 0 else set()
+    if not isinstance(stated, str) or stated not in accepted:
+        raise ValueError(f"idle_cash_usd {stated!r} with {books} books is none of {sorted(accepted)}")
+    return float(stated)
+
+
+def idle_cash(settings: dict[str, Any]) -> float:
+    """What the Go record stated, in live mode; 0 otherwise."""
+    return float((settings.get("capital_structure") or {}).get("idle_cash_usd", 0.0))
 
 
 def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
@@ -187,10 +191,7 @@ def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
         if not ((settings.get("venue_account") or {}).get("live") or {}).get("since"):
             raise ValueError("venue_account.live.since is not set: the live account would go unchecked")
         cohort = _go_cohort(block, record, settings)
-        if record["cash_outside_books_usd"] != CASH_OUTSIDE_BOOKS_USD.get(len(cohort)):
-            raise ValueError(f"cash_outside_books_usd {record['cash_outside_books_usd']!r} is not the "
-                             f"registered figure for {len(cohort)} books")
-        _, idle = live_cash_outside_books(len(cohort), settings)
+        idle = go_idle_cash(record["idle_cash_usd"], len(cohort), settings)
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
         status["problem"] = f"{type(e).__name__}: {e}"
         settings["_go_live"] = status
@@ -654,7 +655,7 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
     idle = 0.0
     if mode == "live":
         unallocated = reserve_master(settings)
-        idle = float((settings.get("capital_structure") or {}).get("idle_cash_usd", 0.0))
+        idle = idle_cash(settings)
     else:
         configured = (rec.get("unallocated_cash_usd") or {}).get(mode)
         if configured is None:

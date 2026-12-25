@@ -7,9 +7,9 @@ any book can place an order.
 BLOCKING (no live book trades; the run fails): a position or an open order in the
 account, an account that is not active or is blocked, anything that extends credit
 or allows a short (the registered live account is a cash account), fractional
-trading off, or cash that is not $10,500.00 to the cent (hub H-OPS-245): the
-books' capital, the reserve, and with four books $2,000 idle. The three are
-recorded apart.
+trading off, or cash that is not, to the cent, the books' capital plus the
+reserve plus the idle cash the Go record states (H-RES-151; hub H-OPS-245). The
+three are recorded apart. $10,500.00 with five books, or with four and $2,000 idle.
 
 The record, data/state/live_baseline.json, is written once and committed by that
 run. While it exists nothing is read. If a run trades and its record is lost, the
@@ -99,11 +99,11 @@ def require_baseline(broker: Any, settings: dict[str, Any], alert: Callable[...,
     registered state. Does nothing in any other mode or once the record exists."""
     if settings.get("mode") != "live" or RECORD.exists():
         return None
-    from ..config_loader import live_cash_outside_books, live_cohort_book_count, registered_capital_base
+    from ..config_loader import idle_cash, registered_capital_base, reserve_master
     try:
         reading = read_live_account(lambda path, params: broker._request("GET", path, params=params))
-        reserve, idle = live_cash_outside_books(live_cohort_book_count(settings), settings)
-        result = evaluate(reading, books_cash=registered_capital_base(settings), reserve=reserve, idle=idle)
+        result = evaluate(reading, books_cash=registered_capital_base(settings),
+                          reserve=reserve_master(settings), idle=idle_cash(settings))
         if result["blocking"]:
             raise LiveBaselineError("; ".join(result["blocking"]))
     except Exception as e:

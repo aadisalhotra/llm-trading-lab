@@ -16,8 +16,8 @@ FIVE = ["cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "gemini"]
 FOUR = FIVE[:4]
 ENDED = {"claude", "claude_opus", "gpt", "grok", "cb_argon"}
 GO = {"decision": "GO", "from_slot": SLOT, "decided_on": "2027-01-02", "authority": "test",
-      "cash_outside_books_usd": "500.00"}
-GO4 = GO | {"cohort": FOUR, "cash_outside_books_usd": "2500.00"}
+      "idle_cash_usd": "0.00"}
+GO4 = GO | {"cohort": FOUR, "idle_cash_usd": "2000.00"}
 REAL_LOAD = [cl.load_settings]          # in a list: conftest replaces a plain binding with the simulator's
 RAW = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
 
@@ -94,11 +94,12 @@ def test_the_record_alone_selects_four():
     json.dumps(GO | {"cohort": [*FIVE, "deepseek"]}), json.dumps(GO | {"cohort": []}),
     json.dumps(GO | {"cohort": FOUR + ["cb_grok"]}), json.dumps(GO | {"cohort": None}),
     json.dumps(GO | {"cohort": "gemini"}),
-    # Each figure only with its own lineup, and no other figure (H-OPS-245 item 2).
-    json.dumps(GO | {"cohort": FOUR}), json.dumps(GO | {"cash_outside_books_usd": "2500.00"}),
-    json.dumps(GO4 | {"cash_outside_books_usd": "2000.00"}), json.dumps(GO | {"cash_outside_books_usd": 500.0}),
-    json.dumps(GO | {"cash_outside_books_usd": "500.01"}), json.dumps(GO | {"cash_outside_books_usd": None}),
-    json.dumps({k: v for k, v in GO.items() if k != "cash_outside_books_usd"}),
+    # Idle cash: only the capital of a book left out, or nothing (H-RES-151 section 2).
+    json.dumps(GO | {"idle_cash_usd": "2000.00"}), json.dumps(GO4 | {"idle_cash_usd": "2500.00"}),
+    json.dumps(GO4 | {"idle_cash_usd": "1999.99"}), json.dumps(GO4 | {"idle_cash_usd": "4000.00"}),
+    json.dumps(GO4 | {"idle_cash_usd": 2000.0}), json.dumps(GO | {"idle_cash_usd": None}),
+    json.dumps(GO4 | {"idle_cash_usd": []}), json.dumps(GO | {"idle_cash_usd": "500.00"}),
+    json.dumps({k: v for k, v in GO4.items() if k != "idle_cash_usd"}),
 ])
 def test_an_invalid_record_stays_on_paper_and_says_so(record):
     s = load(AFTER[0], record)
@@ -124,19 +125,48 @@ def test_live_is_refused_with_the_account_unpinned():
 
 
 def test_idle_cash_is_apart_from_the_reserve_and_in_no_denominator():
-    five, four = load(AFTER[0], GO), load(AFTER[0], GO4)
-    for s, base, idle in ((five, 10000, 0), (four, 8000, 2000)):
-        assert cl.live_cash_outside_books(cl.live_cohort_book_count(s), s) == (500, idle)
+    five, four, unfunded = (load(AFTER[0], r) for r in (GO, GO4, GO4 | {"idle_cash_usd": "0.00"}))
+    for s, base, idle in ((five, 10000, 0), (four, 8000, 2000), (unfunded, 8000, 0)):
+        assert s["mode"] == "live" and cl.idle_cash(s) == idle
         assert cl.registered_capital_base(s) == base and cl.reserve_master(s) == 500
-        assert base + 500 + idle == 10500
         assert cl.reconciliation_params(s)["unallocated_cash_usd"] == 500
-    assert "idle_cash_usd" not in cl.reconciliation_params(five)
-    assert cl.reconciliation_params(four)["idle_cash_usd"] == 2000
-    assert "idle_cash_usd" not in cl.reconciliation_params(RAW)                 # paper: unchanged
-    with pytest.raises(KeyError):
-        cl.live_cash_outside_books(3, five)
-    with pytest.raises(ValueError):                                            # the registered figures must agree
-        cl.live_cash_outside_books(5, five | {"capital_structure": five["capital_structure"] | {"reserve_master_usd": 600}})
+        assert cl.reconciliation_params(s).get("idle_cash_usd", 0) == idle
+        assert all(cl.book_inception_capital(k, s) == 2000 for k in cl.live_cohort_keys(s))
+    assert cl.idle_cash(RAW) == 0 and "idle_cash_usd" not in cl.reconciliation_params(RAW)      # paper: unchanged
+
+
+@pytest.mark.parametrize("idle, cash, clean", [
+    ("2000.00", 10500.0, True), ("2000.00", 8500.0, False), ("2000.00", 10501.01, False),
+    ("0.00", 8500.0, True), ("0.00", 10500.0, False)])
+def test_v_and_reconciliation_on_four_books(monkeypatch, tmp_path, idle, cash, clean):
+    """H-RES-151 section 2 item 3, through the production quantity test and its committed parameters."""
+    from src.execution import reconciliation as rec
+    from src.logging import venue_check as vc
+    from src.portfolio.portfolio import Portfolio
+    s = load(AFTER[0], GO4 | {"idle_cash_usd": idle})
+    monkeypatch.setattr(cl, "load_settings", lambda: s)
+
+    class Venue:
+        def _request(self, method, path, params=None, body=None):
+            return []
+
+        def get_account(self):
+            return {"cash": str(cash)}
+
+        def get_positions(self):
+            return []
+
+    def books(keys):
+        return [Portfolio(model_key=k, cash=2000.0, holdings={}, halted=False, inception_value=2000.0,
+                          inception_date="2027-01-04", last_updated="", inception_epoch="live") for k in keys]
+    keys = cl.account_book_keys(s, AFTER[0].replace(tzinfo=ET))
+    assert keys == FOUR
+    rows = vc.run_check(Venue(), keys, AFTER[0].replace(tzinfo=ET), scope=vc.SCOPE_INTRADAY, trades_dir=tmp_path,
+                        repairs_path=tmp_path / "none", verdict_dir=tmp_path / "vc", load_portfolios=books, enforced=True)
+    assert [r["book"] for r in rows] == FOUR
+    assert {r["verdict"] == vc.PROCEED for r in rows} == {clean}
+    r = rec.reconcile(books(keys), Venue(), "c", **cl.reconciliation_params(s))
+    assert r.clean is clean and r.unallocated_cash == 500 and r.idle_cash == float(idle)
 
 
 def test_the_committed_block_is_the_registered_one():
