@@ -10,15 +10,35 @@ name: Live account check
 on:
   workflow_dispatch:
     inputs:
-      books:
-        description: "Live books"
+      sonnet_arm:
+        description: "Claude Sonnet arm"
         type: choice
-        options: ["5", "4"]
-        default: "5"
+        options: ["cb_sonnet", "claude", "excluded"]
+        default: "cb_sonnet"
+      opus_arm:
+        description: "Claude Opus arm"
+        type: choice
+        options: ["cb_opus", "claude_opus", "excluded"]
+        default: "cb_opus"
+      openai_arm:
+        description: "OpenAI arm"
+        type: choice
+        options: ["cb_astra", "gpt", "excluded"]
+        default: "cb_astra"
+      xai_arm:
+        description: "xAI arm"
+        type: choice
+        options: ["cb_grok", "grok", "excluded"]
+        default: "cb_grok"
+      google_arm:
+        description: "Google arm"
+        type: choice
+        options: ["gemini", "excluded"]
+        default: "gemini"
       idle_cash:
-        description: "Idle cash, as the Go record will state it (2000.00 only with 4 books)"
+        description: "Idle cash, as the Go record will state it (2000.00 for each arm excluded and funded)"
         type: choice
-        options: ["0.00", "2000.00"]
+        options: ["0.00", "2000.00", "4000.00", "6000.00", "8000.00"]
         default: "0.00"
 
 permissions:
@@ -53,6 +73,6 @@ jobs:
           ALPACA_LIVE_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
           ALPACA_LIVE_SECRET: ${{ secrets.ALPACA_LIVE_SECRET }}
           VENUE_ACCOUNT_LIVE: ${{ secrets.VENUE_ACCOUNT_LIVE }}
-          BOOKS: ${{ inputs.books }}
+          LINEUP: ${{ inputs.sonnet_arm }},${{ inputs.opus_arm }},${{ inputs.openai_arm }},${{ inputs.xai_arm }},${{ inputs.google_arm }}
           IDLE_CASH: ${{ inputs.idle_cash }}
-        run: python scripts/live_account_check.py --books "$BOOKS" --idle-cash "$IDLE_CASH"
+        run: python scripts/live_account_check.py --lineup "$LINEUP" --idle-cash "$IDLE_CASH"

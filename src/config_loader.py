@@ -99,7 +99,8 @@ def load_env() -> None:
 # cannot change mode partway.
 GO_LIVE_RECORD = STATE_DIR / "go_live.json"
 _SLOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T(09:30|1[0-5]:[03]0)")
-_GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "may_leave_out"}
+_GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "fallbacks"}
+EXCLUDED = "excluded"
 _GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "idle_cash_usd"}
 
 _run_instant: datetime | None = None
@@ -129,20 +130,47 @@ def slot_label(at: datetime) -> str:
     return f"{et:%Y-%m-%dT%H}:{0 if et.minute < 30 else 30:02d}"
 
 
+def arm_books(block: dict[str, Any]) -> list[tuple[str, ...]]:
+    """For each arm, in the registered order, the books it may enter on: its
+    default, then its registered fallback if it has one (hub H-OPS-248). The
+    Google arm's default already is its fallback, so it has one book."""
+    five, fallbacks = list(block["cohort"]), dict(block["fallbacks"])
+    books = [(k, fallbacks[k]) if k in fallbacks else (k,) for k in five]
+    if not five or set(fallbacks) - set(five) or len({b for arm in books for b in arm}) != len(five) + len(fallbacks):
+        raise ValueError("settings.go_live names a book twice, or a fallback for no arm")
+    return books
+
+
 def _go_cohort(block: dict[str, Any], record: dict[str, Any],
                settings: dict[str, Any]) -> list[str]:
     """The live lineup. The block's five, unless the Go record names it: then
-    exactly the record's, which may leave out only the books the block allows."""
-    five = list(block["cohort"])
-    named = list(record.get("cohort", five))
-    left_out = [k for k in five if k not in named]
-    if (named != [k for k in five if k in named]
-            or any(k not in block["may_leave_out"] for k in left_out)):
-        raise ValueError(f"cohort {named} is not {five}, less at most {block['may_leave_out']}, in that order")
+    exactly the record's, at most one book an arm, in the arms' order."""
+    arms = arm_books(block)
+    named = record.get("cohort", list(block["cohort"]))
+    if (not isinstance(named, list) or not named
+            or named != [b for arm in arms for b in arm if b in named]
+            or any(len(set(arm) & set(named)) > 1 for arm in arms)):
+        raise ValueError(f"cohort {named} is not at most one book of each arm, in order: {arms}")
     for k in named:
         cfg = (settings.get("models") or {}).get(k) or {}
-        if not cfg.get("enabled") or cfg.get("ends_at_slot"):
-            raise ValueError(f"cohort names {k}, which is not enabled or has an end")
+        # A fallback ends at this slot unless the Go chooses it. No other end is allowed.
+        end = block["from_slot"] if k in block["fallbacks"].values() else None
+        if not cfg.get("enabled") or cfg.get("ends_at_slot") != end:
+            raise ValueError(f"cohort names {k}, which is not enabled or has another end")
+    return named
+
+
+def go_lineup(choices: str, settings: dict[str, Any]) -> list[str]:
+    """The lineup from one choice for each arm, in order, comma-separated: a book
+    of that arm or "excluded". For the scripts; the run reads the Go record."""
+    arms = arm_books(settings["go_live"])
+    picked = [c.strip() for c in choices.split(",")]
+    if len(picked) != len(arms) or any(c != EXCLUDED and c not in arm for c, arm in zip(picked, arms)):
+        raise ValueError(f"lineup {choices!r} is not one choice for each arm, in order: "
+                         + ", ".join("|".join((*arm, EXCLUDED)) for arm in arms))
+    named = [c for c in picked if c != EXCLUDED]
+    if not named:
+        raise ValueError("a lineup needs at least one book")
     return named
 
 
@@ -151,13 +179,14 @@ def go_idle_cash(stated: Any, books: int, settings: dict[str, Any]) -> float:
 
     Idle cash is the capital of a book the Go left out, still in the account. No
     book owns it or can trade it; it is not reserve, and it is in no return
-    denominator. The record states it, "0.00" with five books; for a book left
-    out, its registered capital, or "0.00" if the account was never funded for it.
-    Anything else is refused."""
+    denominator. The record states it: for each arm left out, its registered
+    capital, or nothing if the account was never funded for it. So "0.00" with
+    five books, and "0.00", "2000.00" or "4000.00" with three. Anything else is
+    refused."""
     left_out = len(settings["go_live"]["cohort"]) - books
-    accepted = {"0.00", f"{left_out * starting_capital(settings, 'live'):.2f}"} if left_out >= 0 else set()
+    accepted = [f"{n * starting_capital(settings, 'live'):.2f}" for n in range(left_out + 1)]
     if not isinstance(stated, str) or stated not in accepted:
-        raise ValueError(f"idle_cash_usd {stated!r} with {books} books is none of {sorted(accepted)}")
+        raise ValueError(f"idle_cash_usd {stated!r} with {books} books is none of {accepted}")
     return float(stated)
 
 
@@ -203,6 +232,9 @@ def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
     settings["capital_structure"]["idle_cash_usd"] = idle
     for k in cohort:
         settings["models"][k]["cohort"] = "refreshed"      # one peer group: the live arms
+        # A chosen fallback goes on, as a fresh live book: its December series was
+        # closed and archived by the transition, and the epoch guard refuses the old one.
+        settings["models"][k].pop("ends_at_slot", None)
     for k in block["cohort"]:
         if k not in cohort:
             # Ended, not disabled: its record stays in every past window.
@@ -444,7 +476,9 @@ def tick_deadline_seconds(settings: dict[str, Any] | None = None) -> float | Non
 #       ruling 1: no cb_* book is public before the open of 2026-12-07; the
 #       shakedown books never are. Absent: public whenever active.
 #   models.<key>.ends_at_slot  the first slot the book is absent from (hub
-#       H-OPS-210/237: the four fallbacks and cb_argon, 2027-01-04T09:30).
+#       H-OPS-210/237: the four fallbacks and cb_argon, 2027-01-04T09:30). In
+#       live mode a fallback the Go record chose has no end, and a target it did
+#       not choose ends at that slot (hub H-OPS-248).
 #   handover.date             ET date from which the snapshots and DeepSeek
 #       come under the tick deadline D and the finish-reason rule (H-OPS-14),
 #       as the refreshed arms are from their first session. The venue cohort

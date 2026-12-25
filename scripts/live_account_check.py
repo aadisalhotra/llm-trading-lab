@@ -8,7 +8,9 @@ checks are the ones the first live run makes (src/execution/live_baseline.py).
 It prints the last 4 characters of the account number, each field read, and what
 does not match. It writes no file.
 
-Usage: python scripts/live_account_check.py [--books 5] [--idle-cash 0.00]
+Usage: python scripts/live_account_check.py [--lineup cb_sonnet,cb_opus,cb_astra,cb_grok,gemini] [--idle-cash 0.00]
+The lineup and the idle cash are those of the Go record: one choice for each arm,
+in order, its target, its fallback or "excluded" (hub H-OPS-248).
 Exit: 0 all match, 1 something differs, 2 a secret is unset or the
 arguments do not agree, 3 the account could
 not be read.
@@ -29,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.config_loader import (  # noqa: E402
-    force_utf8_console, go_idle_cash, load_env, load_settings, reserve_master, starting_capital)
+    force_utf8_console, go_idle_cash, go_lineup, load_env, load_settings, reserve_master, starting_capital)
 
 LIVE_ENDPOINT = "https://api.alpaca.markets"
 CREDENTIALS = ("ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET")
@@ -55,8 +57,8 @@ def getter(key: str, secret: str, opener):
 
 def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--books", type=int, choices=(4, 5), default=5, help="live books")
-    ap.add_argument("--idle-cash", default="0.00", help='as the Go record will state it: "0.00", or "2000.00" with 4 books')
+    ap.add_argument("--lineup", help="default: the registered five")
+    ap.add_argument("--idle-cash", default="0.00", help="as the Go record will state it: 2000.00 for each arm left out and funded")
     args = ap.parse_args(argv)
     force_utf8_console()
     load_env()
@@ -68,6 +70,12 @@ def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
         sys.stderr.write(f"not set: {', '.join(unset)}\n")
         return 2
     settings = load_settings()
+    try:
+        books = go_lineup(args.lineup or ",".join(settings["go_live"]["cohort"]), settings)
+        idle = go_idle_cash(args.idle_cash, len(books), settings)
+    except ValueError as e:
+        sys.stderr.write(f"{e}\n")
+        return 2
     get = getter(key, secret, opener)
     try:
         number = (get("/v2/account") or {}).get("account_number")
@@ -76,18 +84,13 @@ def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
         # The class only: nothing from the response leaves.
         sys.stderr.write(f"the live account could not be read: {type(e).__name__}\n")
         return 3
-    try:
-        idle = go_idle_cash(args.idle_cash, args.books, settings)
-    except ValueError as e:
-        sys.stderr.write(f"{e}\n")
-        return 2
-    result = baseline.evaluate(reading, books_cash=args.books * starting_capital(settings, "live"),
+    result = baseline.evaluate(reading, books_cash=len(books) * starting_capital(settings, "live"),
                                reserve=reserve_master(settings), idle=idle)
     problems = result["blocking"] + result["noted"]
     if not pin.matches(number, want):
         problems.insert(0, f"the live keys reach {pin.tail(number)}, not {pin.env_name('live')} {pin.tail(want)}")
     sys.stdout.write(f"account {pin.tail(number)}\n{json.dumps(reading, indent=2)}\n")
-    sys.stdout.write(f"expected cash {result['expected_cash_usd']}: {args.books} books {result['books_cash_usd']}, "
+    sys.stdout.write(f"expected cash {result['expected_cash_usd']}: {len(books)} books ({", ".join(books)}) {result['books_cash_usd']}, "
                      f"reserve {result['reserve_usd']}, idle {result['idle_cash_usd']}\n")
     sys.stdout.write("ALL MATCH\n" if not problems else "DIFFERS:\n" + "".join(f"- {p}\n" for p in problems))
     return 1 if problems else 0

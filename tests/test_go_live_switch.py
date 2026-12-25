@@ -18,6 +18,14 @@ ENDED = {"claude", "claude_opus", "gpt", "grok", "cb_argon"}
 GO = {"decision": "GO", "from_slot": SLOT, "decided_on": "2027-01-02", "authority": "test",
       "idle_cash_usd": "0.00"}
 GO4 = GO | {"cohort": FOUR, "idle_cash_usd": "2000.00"}
+FALLBACK = {"cb_sonnet": "claude", "cb_opus": "claude_opus", "cb_astra": "gpt", "cb_grok": "grok"}
+
+
+def swap(*targets):
+    """The five with these arms on their fallbacks."""
+    return [FALLBACK[k] if k in targets else k for k in FIVE]
+
+
 REAL_LOAD = [cl.load_settings]          # in a list: conftest replaces a plain binding with the simulator's
 RAW = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
 
@@ -85,12 +93,65 @@ def test_the_record_alone_selects_four():
     assert load(AFTER[0], GO | {"cohort": FIVE})["capital_structure"]["live_cohort_keys"] == FIVE
 
 
+def check_lineup(s, lineup, at=AFTER[0]):
+    """Live on exactly `lineup`: each a $2,000 live book, every other arm's book ended at the slot."""
+    at = at.replace(tzinfo=ET)
+    assert s["mode"] == "live" and problem(s) is None and cl.live_cohort_keys(s) == lineup
+    assert cl.registered_capital_base(s) == 2000 * len(lineup)
+    assert set(cl.active_model_keys(s, at)) == {*lineup, "deepseek"} == set(cl.public_model_keys(s, at))
+    assert cl.account_book_keys(s, at) == lineup and set(cl.venue_book_keys(cl.active_model_keys(s, at), s)) == set(lineup)
+    for k in s["models"]:
+        in_lineup = k in lineup
+        assert cl.effective_mode(k, s) == ("live" if in_lineup else "paper")
+        assert cl.book_ended(k, s, at) is (not in_lineup and k != "deepseek")
+        assert s["models"][k]["cohort"] == "refreshed" or not in_lineup                     # one peer group
+        # Its December stays whole: every book ran up to the slot and is in that month's publications.
+        assert cl.book_active(k, s, BEFORE[1].replace(tzinfo=ET)) and k in cl.window_public_keys(s, date(2026, 12, 31))
+    assert all(cl.book_inception_capital(k, s) == 2000 for k in lineup)
+
+
+@pytest.mark.parametrize("target", FALLBACK)
+def test_an_arm_enters_on_its_registered_fallback(target):
+    s = load(AFTER[0], GO | {"cohort": swap(target)})
+    check_lineup(s, swap(target))
+    assert cl.idle_cash(s) == 0 and s["models"][target]["ends_at_slot"] == SLOT
+    # Before the slot the same record changes nothing, and without it the fallback ends (a No-Go).
+    assert load(BEFORE[-1], GO | {"cohort": swap(target)}) == RAW
+    assert cl.book_ended(FALLBACK[target], RAW, AFTER[0].replace(tzinfo=ET))
+
+
+@pytest.mark.parametrize("lineup, idles", [
+    (FIVE[1:], ("0.00", "2000.00")), (["cb_sonnet", "cb_opus", "cb_grok", "gemini"], ("0.00", "2000.00")),
+    (swap(*FALLBACK), ("0.00",)), (["claude", "gpt", "cb_grok"], ("0.00", "2000.00", "4000.00")),
+    (["grok"], ("0.00", "2000.00", "4000.00", "6000.00", "8000.00"))])
+def test_any_arm_can_be_left_out_or_substituted(lineup, idles):
+    for idle in idles:
+        s = load(AFTER[0], GO | {"cohort": lineup, "idle_cash_usd": idle})
+        check_lineup(s, lineup)
+        assert cl.idle_cash(s) == float(idle) and cl.reconciliation_params(s)["unallocated_cash_usd"] == 500
+
+
+def test_the_scripts_choice_for_each_arm():
+    assert cl.go_lineup(",".join(FIVE), RAW) == FIVE
+    assert cl.go_lineup("claude, excluded, gpt, grok, excluded", RAW) == ["claude", "gpt", "grok"]
+    for bad in ("", ",".join(FOUR), ",".join([*FIVE, "deepseek"]), "claude_opus,cb_opus,cb_astra,cb_grok,gemini",
+                "cb_opus,cb_sonnet,cb_astra,cb_grok,gemini", "cb_sonnet,cb_opus,cb_astra,cb_grok,cb_argon",
+                ",".join(["excluded"] * 5)):
+        with pytest.raises(ValueError):
+            cl.go_lineup(bad, RAW)
+
+
 @pytest.mark.parametrize("record", [
     "not json", "[]", "{}", json.dumps(GO | {"decision": "NO-GO"}), json.dumps(GO | {"decision": "go"}),
     json.dumps(GO | {"from_slot": "2027-01-05T09:30"}), json.dumps(GO | {"authority": " "}),
     json.dumps(GO | {"decided_on": "soon"}), json.dumps(GO | {"extra": 1}),
     json.dumps({k: v for k, v in GO.items() if k != "authority"}),
-    json.dumps(GO | {"cohort": [*FOUR, "cb_argon"]}), json.dumps(GO | {"cohort": FIVE[1:]}),
+    json.dumps(GO | {"cohort": [*FOUR, "cb_argon"]}),
+    # Another arm's fallback, a target with its own fallback, a wrong order (hub H-OPS-248).
+    json.dumps(GO | {"cohort": ["claude_opus", *FIVE[1:]]}), json.dumps(GO | {"cohort": ["claude", *FIVE]}),
+    json.dumps(GO | {"cohort": ["cb_sonnet", "claude", *FIVE[2:]]}), json.dumps(GO | {"cohort": [*FIVE[1:], "claude"]}),
+    json.dumps(GO | {"cohort": [*FIVE[1:], "cb_sonnet"]}), json.dumps(GO | {"cohort": ["deepseek", *FIVE[1:]]}),
+    json.dumps(GO | {"cohort": [["claude"], *FIVE[1:]]}),
     json.dumps(GO | {"cohort": [*FIVE, "deepseek"]}), json.dumps(GO | {"cohort": []}),
     json.dumps(GO | {"cohort": FOUR + ["cb_grok"]}), json.dumps(GO | {"cohort": None}),
     json.dumps(GO | {"cohort": "gemini"}),
@@ -98,6 +159,8 @@ def test_the_record_alone_selects_four():
     json.dumps(GO | {"idle_cash_usd": "2000.00"}), json.dumps(GO4 | {"idle_cash_usd": "2500.00"}),
     json.dumps(GO4 | {"idle_cash_usd": "1999.99"}), json.dumps(GO4 | {"idle_cash_usd": "4000.00"}),
     json.dumps(GO4 | {"idle_cash_usd": 2000.0}), json.dumps(GO | {"idle_cash_usd": None}),
+    json.dumps(GO | {"cohort": swap("cb_grok"), "idle_cash_usd": "2000.00"}),
+    json.dumps(GO | {"cohort": FIVE[2:], "idle_cash_usd": "6000.00"}), json.dumps(GO | {"cohort": FIVE[2:], "idle_cash_usd": "3000.00"}),
     json.dumps(GO4 | {"idle_cash_usd": []}), json.dumps(GO | {"idle_cash_usd": "500.00"}),
     json.dumps({k: v for k, v in GO4.items() if k != "idle_cash_usd"}),
 ])
@@ -110,7 +173,9 @@ def test_an_invalid_record_stays_on_paper_and_says_so(record):
 
 @pytest.mark.parametrize("block", [
     {"from_slot": "2027-01-04"}, {"from_slot": "2027-01-04T09:15"}, {"from_slot": None}, {"extra": 1},
-    {"cohort": [*FOUR, "cb_argon"]}, {"cohort": None}])
+    {"cohort": [*FOUR, "cb_argon"]}, {"cohort": None}, {"cohort": []}, {"fallbacks": None}, {"may_leave_out": ["gemini"]},
+    {"fallbacks": {"cb_argon": "gemini"}}, {"fallbacks": FALLBACK | {"cb_grok": "gemini"}},
+    {"fallbacks": FALLBACK | {"cb_grok": "gpt"}}])
 def test_an_invalid_block_stays_on_paper_and_says_so(block):
     s = load(AFTER[0], GO, block)
     assert s["mode"] == "broker_paper" and problem(s)
@@ -171,7 +236,7 @@ def test_v_and_reconciliation_on_four_books(monkeypatch, tmp_path, idle, cash, c
 
 def test_the_committed_block_is_the_registered_one():
     b = RAW["go_live"]
-    assert (b["from_slot"], b["cohort"], b["may_leave_out"]) == (SLOT, FIVE, ["gemini"])
+    assert (b["from_slot"], b["cohort"], b["fallbacks"]) == (SLOT, FIVE, FALLBACK)
     assert RAW["phase_b_start_date"] == SLOT[:10] and RAW["mode"] == "broker_paper"
     # The paper cohort is untouched; live mode does not read it.
     assert RAW["capital_structure"]["live_cohort_keys"] == [*FOUR, "cb_argon"]
@@ -221,7 +286,7 @@ def test_a_bare_date_reads_as_its_first_slot():
 
 
 @pytest.mark.parametrize("now", [BEFORE[0], AFTER[0], AFTER[-1]], ids=str)
-@pytest.mark.parametrize("record", [None, GO, GO4], ids=["no-go", "go5", "go4"])
+@pytest.mark.parametrize("record", [None, GO, GO4, GO | {"cohort": swap("cb_opus")}], ids=["no-go", "go5", "go4", "fallback"])
 def test_the_research_metrics_keep_every_book(monkeypatch, now, record):
     """A past month's figures must not change on the day a book stops."""
     from src.analytics import research_metrics as rm

@@ -135,6 +135,9 @@ check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
 
+NO_GOOGLE = "cb_sonnet,cb_opus,cb_astra,cb_grok,excluded"
+
+
 def run_check(monkeypatch, answers, *args, secrets=True, number=NUMBER):
     monkeypatch.setattr(check, "load_env", lambda: None)
     for k, v in (("ALPACA_LIVE_KEY", "k" * 8), ("ALPACA_LIVE_SECRET", "s3cret"), ("VENUE_ACCOUNT_LIVE", number)):
@@ -159,9 +162,11 @@ def test_the_check_reads_only_the_live_endpoint(monkeypatch, capsys):
 
 @pytest.mark.parametrize("answers, args, number, code, text", [
     (venue(multiplier="2"), (), NUMBER, 1, "multiplier"), (venue(cash="10500.02"), (), NUMBER, 1, "0.02"),
-    (venue(), ("--books", "4", "--idle-cash", "2000.00"), NUMBER, 0, "reserve 500.00, idle 2000.00"), (venue(), (), NUMBER, 0, "idle 0.00"),
-    (venue(cash="8500"), ("--books", "4", "--idle-cash", "2000.00"), NUMBER, 1, "-2000.00"),
-    (venue(cash="8500"), ("--books", "4"), NUMBER, 0, "idle 0.00"), (venue(), ("--idle-cash", "2000.00"), NUMBER, 2, ""),
+    (venue(), ("--lineup", NO_GOOGLE, "--idle-cash", "2000.00"), NUMBER, 0, "reserve 500.00, idle 2000.00"), (venue(), (), NUMBER, 0, "idle 0.00"),
+    (venue(cash="8500"), ("--lineup", NO_GOOGLE, "--idle-cash", "2000.00"), NUMBER, 1, "-2000.00"),
+    (venue(cash="8500"), ("--lineup", NO_GOOGLE), NUMBER, 0, "idle 0.00"),
+    (venue(), ("--lineup", "cb_sonnet,cb_opus,cb_astra,grok,gemini"), NUMBER, 0, "cb_astra, grok, gemini"),
+    (venue(), ("--lineup", "grok,cb_opus,cb_astra,cb_grok,gemini"), NUMBER, 2, "one choice for each arm"), (venue(), ("--idle-cash", "2000.00"), NUMBER, 2, ""),
     (venue(), (), "111112222", 1, "...2222"), (OSError("x"), (), NUMBER, 3, "OSError")])
 def test_what_differs_is_named(monkeypatch, capsys, answers, args, number, code, text):
     assert run_check(monkeypatch, answers, *args, number=number)[0] == code
@@ -182,4 +187,14 @@ def test_the_check_cannot_order_and_its_workflow_only_reads():
     assert list(broker._CREDENTIALS["live"]) == [check.CREDENTIALS]
     wf = (ROOT / ".github/workflows/live_account_check.yml").read_text(encoding="utf-8")
     assert "  contents: read\n" in wf and "write" not in wf and "schedule:" not in wf and "push:" not in wf
+    # The form offers each arm exactly its own books, or none, in the script's order.
+    # Read as text: the production lock has no YAML parser.
+    import re
+    from src import config_loader as cl
+    form = re.findall(r"^      (\w+_arm):\n        description: .*\n        type: choice\n        options: (\[.*\])\n"
+                      r"        default: \"(\w+)\"\n", wf, re.M)
+    block = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))["go_live"]
+    assert [json.loads(options) for _, options, _ in form] == [[*b, cl.EXCLUDED] for b in cl.arm_books(block)]
+    assert [default for _, _, default in form] == block["cohort"]
+    assert "          LINEUP: " + ",".join("${{ inputs.%s }}" % a for a, _, _ in form) + "\n" in wf
     assert sys.modules.get("live_baseline") is None                     # loaded from its file, not installed

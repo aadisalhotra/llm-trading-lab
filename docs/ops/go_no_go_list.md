@@ -43,7 +43,7 @@ Each must match what is registered for Phase B. The venue pin for the live mode 
 
 **Deadline.** Before the open of 2027-01-04.
 
-**How.** Actions, "Live account check", run by hand on `main` after the PI has set `ALPACA_LIVE_KEY`, `ALPACA_LIVE_SECRET` and `VENUE_ACCOUNT_LIVE` (`scripts/live_account_check.py`; it only reads). The first live run makes the same checks again before any order (`src/execution/live_baseline.py`). The account must hold exactly $10,500.00, with five books or with four and $2,000 idle. The Go record states the idle cash; only if the account was never funded for the fifth book is it "0.00" with four, and the total $8,500.00 (H-RES-151).
+**How.** Actions, "Live account check", run by hand on `main` after the PI has set `ALPACA_LIVE_KEY`, `ALPACA_LIVE_SECRET` and `VENUE_ACCOUNT_LIVE` (`scripts/live_account_check.py`; it only reads). Its choices are the Go record's: a book or "excluded" for each arm, and the idle cash. **It is run on 2027-01-03 and again before 09:00 ET on 2027-01-04** (hub H-OPS-248), because the first live run stops if the cash is off by one cent. The first live run makes the same checks again before any order (`src/execution/live_baseline.py`). The account must hold exactly $10,500.00: $2,000 a live book, the $500 reserve, and $2,000 idle for each arm left out. The Go record states the idle cash. For an arm the account was never funded for, both the idle cash and the total are $2,000 lower (H-RES-151).
 
 **Closes when.** The read-back is recorded with each field's value and the registered value it was checked against, and the pin check has passed against the live account.
 

@@ -55,9 +55,12 @@ def world(tmp_path):
     return root
 
 
+LINEUPS = {5: ",".join(FIVE), 4: ",".join([*FIVE[:4], "excluded"])}
+
+
 def go(root, books=5, now=SAT, strict=True, decided_on="2027-01-02", authority="H-RES-1; H-OPS-1", idle=None):
-    return gt.run(root, root, books=books, decided_on=decided_on, authority=authority, strict=strict, now=now,
-                  idle_cash=idle or {5: "0.00", 4: "2000.00"}[books])
+    return gt.run(root, root, lineup=LINEUPS.get(books, books), decided_on=decided_on, authority=authority, strict=strict, now=now,
+                  idle_cash=idle or ("2000.00" if books == 4 else "0.00"))
 
 
 @pytest.mark.parametrize("books, lineup", [(5, FIVE), (4, FIVE[:4])])
@@ -97,8 +100,50 @@ def test_four_books_in_an_account_never_funded_for_the_fifth(world):
 @pytest.mark.parametrize("books, idle", [(5, "2000.00"), (4, "2500.00"), (4, "4000.00")])
 def test_an_idle_figure_the_lab_would_refuse_writes_nothing(world, books, idle):
     before = tree(world)
-    with pytest.raises(RuntimeError, match="idle_cash_usd"):
+    with pytest.raises(gt.Refused, match="idle_cash_usd"):
         go(world, books, idle=idle)
+    assert tree(world) == before
+
+
+@pytest.mark.parametrize("target, fallback", list(SETTINGS["go_live"]["fallbacks"].items()))
+def test_a_fallback_closes_december_and_starts_a_fresh_live_book(world, monkeypatch, target, fallback):
+    before = tree(world)
+    lineup = [fallback if b == target else b for b in FIVE]
+    out = go(world, ",".join(lineup))
+    after = tree(world)
+    assert out["verify"]["live_books"] == lineup and out["verify"]["account_cash_expected"] == 10500
+    assert json.loads(after["data/state/go_live.json"])["cohort"] == lineup
+    # Its December book is closed and archived byte for byte, like every other; so is the target's.
+    for b, folder in ((fallback, "paper"), (target, "venue")):
+        assert after[f"data/state_archive/{folder}_epoch_2026-12-31/{b}.json"] == before[f"data/state/{b}.json"]
+        close = [s for s in out["steps"] if (s["kind"], s["book"]) == ("series_close", b)]
+        assert len(close) == 1 and close[0]["result"]["terminal_equity"] == 2001.25
+    fresh = json.loads(after[f"data/state/{fallback}.json"])
+    assert (fresh["inception_epoch"], fresh["cash"], fresh["holdings"], fresh["inception_date"]) == ("live", 2000.0, {}, "2027-01-04")
+    assert f"data/state/{target}.json" not in after
+    assert {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)} == set(out["paths_to_commit"])
+    # The December book cannot come back as the live one.
+    monkeypatch.setattr(pf, "STATE_DIR", world / "data" / "state")
+    live = gt.as_live(SETTINGS, world / "data" / "state" / "go_live.json", SLOT)
+    monkeypatch.setattr(pf, "load_settings", lambda: live)
+    assert pf.load_portfolio(fallback).cash == 2000.0
+    (world / "data" / "state" / f"{fallback}.json").write_bytes(before[f"data/state/{fallback}.json"])
+    with pytest.raises(pf.InceptionEpochError):
+        pf.load_portfolio(fallback)
+
+
+def test_a_fallback_and_two_arms_left_out(world):
+    v = go(world, "claude,excluded,cb_astra,excluded,gemini", idle="2000.00")["verify"]
+    assert v["live_books"] == ["claude", "cb_astra", "gemini"]
+    assert (v["registered_capital_base"], v["idle_cash"], v["account_cash_expected"]) == (6000, 2000, 8500)
+
+
+@pytest.mark.parametrize("lineup", ["cb_sonnet,cb_opus,cb_astra,cb_grok", "claude_opus,cb_opus,cb_astra,cb_grok,gemini",
+                                    "cb_sonnet,cb_opus,cb_astra,cb_grok,cb_argon"])
+def test_a_lineup_the_lab_would_refuse_writes_nothing(world, lineup):
+    before = tree(world)
+    with pytest.raises(gt.Refused, match="one choice for each arm"):
+        go(world, lineup)
     assert tree(world) == before
 
 
