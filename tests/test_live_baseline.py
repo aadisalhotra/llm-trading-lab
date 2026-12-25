@@ -96,6 +96,13 @@ def test_an_unreadable_account_stops_the_run():
     assert isinstance(out, OSError) and len(alerts) == 1 and not lb.RECORD.exists()
 
 
+def test_four_books_never_funded_for_the_fifth_hold_8500():
+    unfunded = FOUR | {"capital_structure": FOUR["capital_structure"] | {"idle_cash_usd": 0.0}}
+    assert gate(venue(cash="8500"), unfunded)[0]["cash_difference_usd"] == "0.00"
+    lb.RECORD.unlink()
+    assert isinstance(gate(venue(), unfunded)[0], lb.LiveBaselineError)
+
+
 @pytest.mark.parametrize("settings, books, idle", [(SETTINGS, "10000.00", "0.00"), (FOUR, "8000.00", "2000.00")])
 def test_the_account_holds_10500_with_five_books_or_four(settings, books, idle):
     out, alerts, _ = gate(venue(), settings)
@@ -152,8 +159,9 @@ def test_the_check_reads_only_the_live_endpoint(monkeypatch, capsys):
 
 @pytest.mark.parametrize("answers, args, number, code, text", [
     (venue(multiplier="2"), (), NUMBER, 1, "multiplier"), (venue(cash="10500.02"), (), NUMBER, 1, "0.02"),
-    (venue(), ("--books", "4"), NUMBER, 0, "reserve 500.00, idle 2000.00"), (venue(), (), NUMBER, 0, "idle 0.00"),
-    (venue(cash="8500"), ("--books", "4"), NUMBER, 1, "-2000.00"),
+    (venue(), ("--books", "4", "--idle-cash", "2000.00"), NUMBER, 0, "reserve 500.00, idle 2000.00"), (venue(), (), NUMBER, 0, "idle 0.00"),
+    (venue(cash="8500"), ("--books", "4", "--idle-cash", "2000.00"), NUMBER, 1, "-2000.00"),
+    (venue(cash="8500"), ("--books", "4"), NUMBER, 0, "idle 0.00"), (venue(), ("--idle-cash", "2000.00"), NUMBER, 2, ""),
     (venue(), (), "111112222", 1, "...2222"), (OSError("x"), (), NUMBER, 3, "OSError")])
 def test_what_differs_is_named(monkeypatch, capsys, answers, args, number, code, text):
     assert run_check(monkeypatch, answers, *args, number=number)[0] == code

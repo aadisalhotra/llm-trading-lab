@@ -8,8 +8,9 @@ checks are the ones the first live run makes (src/execution/live_baseline.py).
 It prints the last 4 characters of the account number, each field read, and what
 does not match. It writes no file.
 
-Usage: python scripts/live_account_check.py [--books 5]
-Exit: 0 all match, 1 something differs, 2 a secret is unset, 3 the account could
+Usage: python scripts/live_account_check.py [--books 5] [--idle-cash 0.00]
+Exit: 0 all match, 1 something differs, 2 a secret is unset or the
+arguments do not agree, 3 the account could
 not be read.
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.config_loader import (  # noqa: E402
-    force_utf8_console, live_cash_outside_books, load_env, load_settings, starting_capital)
+    force_utf8_console, go_idle_cash, load_env, load_settings, reserve_master, starting_capital)
 
 LIVE_ENDPOINT = "https://api.alpaca.markets"
 CREDENTIALS = ("ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET")
@@ -54,7 +55,8 @@ def getter(key: str, secret: str, opener):
 
 def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--books", type=int, choices=(4, 5), default=5, help="live books (sets how the $10,500.00 divides)")
+    ap.add_argument("--books", type=int, choices=(4, 5), default=5, help="live books")
+    ap.add_argument("--idle-cash", default="0.00", help='as the Go record will state it: "0.00", or "2000.00" with 4 books')
     args = ap.parse_args(argv)
     force_utf8_console()
     load_env()
@@ -74,9 +76,13 @@ def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
         # The class only: nothing from the response leaves.
         sys.stderr.write(f"the live account could not be read: {type(e).__name__}\n")
         return 3
-    reserve, idle = live_cash_outside_books(args.books, settings)
+    try:
+        idle = go_idle_cash(args.idle_cash, args.books, settings)
+    except ValueError as e:
+        sys.stderr.write(f"{e}\n")
+        return 2
     result = baseline.evaluate(reading, books_cash=args.books * starting_capital(settings, "live"),
-                               reserve=reserve, idle=idle)
+                               reserve=reserve_master(settings), idle=idle)
     problems = result["blocking"] + result["noted"]
     if not pin.matches(number, want):
         problems.insert(0, f"the live keys reach {pin.tail(number)}, not {pin.env_name('live')} {pin.tail(want)}")

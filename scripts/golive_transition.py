@@ -24,7 +24,7 @@ the go-live slot nothing changes mode whatever is committed.
   --execute                                  on this checkout; every precondition binds
 
 Usage:
-  python scripts/golive_transition.py --dry-run --work DIR --books 5 \\
+  python scripts/golive_transition.py --dry-run --work DIR --books 5 --idle-cash 0.00 \\
       --decided-on 2027-01-02 --authority "H-RES-nnn; H-OPS-nnn"
 """
 from __future__ import annotations
@@ -60,10 +60,10 @@ def closing_books(settings: dict) -> dict[str, tuple[str, str]]:
             **{b: ("paper", f"paper_epoch_{ENDPOINT}") for b in SNAPSHOTS}}
 
 
-def go_record(settings: dict, books: int, decided_on: str, authority: str) -> dict[str, Any]:
+def go_record(settings: dict, books: int, decided_on: str, authority: str, idle_cash: str) -> dict[str, Any]:
     block = settings["go_live"]
     record = {"decision": "GO", "from_slot": block["from_slot"], "decided_on": decided_on, "authority": authority,
-              "cash_outside_books_usd": cl.CASH_OUTSIDE_BOOKS_USD[books]}
+              "idle_cash_usd": idle_cash}
     if books == 4:                       # five is the block's lineup and needs no naming
         record["cohort"] = [k for k in block["cohort"] if k not in block["may_leave_out"]]
     return record
@@ -110,8 +110,8 @@ def preconditions(root: Path, repo: Path, settings: dict, now: datetime, strict:
     return sorted(set(blocking)), notes
 
 
-def run(root: Path, repo: Path, *, books: int, decided_on: str, authority: str, strict: bool,
-        now: datetime) -> dict[str, Any]:
+def run(root: Path, repo: Path, *, books: int, decided_on: str, authority: str, idle_cash: str,
+        strict: bool, now: datetime) -> dict[str, Any]:
     """The transition on `root`. Everything written is restored if a later step fails."""
     from src.portfolio import portfolio as pf
     settings = _read_json(root / "config" / "settings.json")
@@ -154,7 +154,7 @@ def run(root: Path, repo: Path, *, books: int, decided_on: str, authority: str, 
 
         record_path = state / "go_live.json"
         journal.before_write(record_path)
-        record = go_record(settings, books, decided_on, authority)
+        record = go_record(settings, books, decided_on, authority, idle_cash)
         record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
         live = as_live(settings, record_path, slot)
         if live["mode"] != "live":
@@ -178,12 +178,12 @@ def run(root: Path, repo: Path, *, books: int, decided_on: str, authority: str, 
         verify = {"active_books": active, "live_books": lineup,
                   "live_cash": sum(loaded[b].cash for b in lineup),
                   "registered_capital_base": cl.registered_capital_base(live),
-                  "reserve": cl.reserve_master(live), "idle_cash": live["capital_structure"]["idle_cash_usd"],
+                  "reserve": cl.reserve_master(live), "idle_cash": cl.idle_cash(live),
                   "epochs": {b: loaded[b].inception_epoch for b in active},
                   "mode_one_slot_earlier": as_live(settings, record_path,
                                                    slot.replace(hour=9, minute=0))["mode"]}
-        if (verify["live_cash"] != verify["registered_capital_base"]
-                or verify["live_cash"] + verify["reserve"] + verify["idle_cash"] != 10_500 or set(active) != {*lineup, "deepseek"}
+        verify["account_cash_expected"] = verify["live_cash"] + verify["reserve"] + verify["idle_cash"]
+        if (verify["live_cash"] != verify["registered_capital_base"] or set(active) != {*lineup, "deepseek"}
                 or any(loaded[b].holdings for b in lineup) or verify["mode_one_slot_earlier"] != "broker_paper"):
             raise RuntimeError(f"verification failed: {verify}")
     except BaseException:
@@ -211,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--dry-run", action="store_true")
     g.add_argument("--execute", action="store_true")
     ap.add_argument("--books", type=int, choices=(4, 5), required=True, help="5 with gemini, 4 without")
+    ap.add_argument("--idle-cash", required=True, choices=("0.00", "2000.00"),
+                    help="cash of the book left out: 0.00 with 5, or if the account was not funded for it")
     ap.add_argument("--decided-on", required=True, help="the Go's date, YYYY-MM-DD")
     ap.add_argument("--authority", required=True, help="the rulings that say Go")
     ap.add_argument("--work", help="--dry-run: an empty folder for the copy")
@@ -222,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
             raise Refused("--dry-run needs --work")
         root = _dry_root(Path(args.work), source) if args.dry_run else ROOT
         out = run(root, source, books=args.books, decided_on=args.decided_on, authority=args.authority,
-                  strict=args.execute, now=datetime.now(timezone.utc))
+                  idle_cash=args.idle_cash, strict=args.execute, now=datetime.now(timezone.utc))
     except Refused as e:
         logger.error("REFUSED, nothing changed: %s", e)
         return 2

@@ -369,7 +369,8 @@ def test_a_session_is_read_in_its_own_mode(monkeypatch, tmp_path, started, sessi
     raw = json.loads((nv.ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
     cl.GO_LIVE_RECORD.parent.mkdir(parents=True, exist_ok=True)
     cl.GO_LIVE_RECORD.write_text(json.dumps({"decision": "GO", "from_slot": raw["go_live"]["from_slot"],
-                                             "decided_on": "2027-01-02", "authority": "test"}), encoding="utf-8")
+                                             "decided_on": "2027-01-02", "authority": "test",
+                                             "idle_cash_usd": "0.00"}), encoding="utf-8")
 
     class Clock(datetime):
         @classmethod

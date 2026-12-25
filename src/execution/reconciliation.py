@@ -114,7 +114,7 @@ class ReconciliationResult:
     # Cash the venue holds that no book owns: the registered baseline
     # (config reconciliation.unallocated_cash_usd; live: the master reserve).
     unallocated_cash: float = 0.0
-    # The capital of a live book the Go left out (hub H-OPS-245). Not reserve, and
+    # The capital of a live book the Go left out (H-RES-151). Not reserve, and
     # no book's: its own term, in the record only when there is any.
     idle_cash: float = 0.0
     # Residual cash left by administrative probe orders

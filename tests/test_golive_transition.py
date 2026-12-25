@@ -55,8 +55,9 @@ def world(tmp_path):
     return root
 
 
-def go(root, books=5, now=SAT, strict=True, decided_on="2027-01-02", authority="H-RES-1; H-OPS-1"):
-    return gt.run(root, root, books=books, decided_on=decided_on, authority=authority, strict=strict, now=now)
+def go(root, books=5, now=SAT, strict=True, decided_on="2027-01-02", authority="H-RES-1; H-OPS-1", idle=None):
+    return gt.run(root, root, books=books, decided_on=decided_on, authority=authority, strict=strict, now=now,
+                  idle_cash=idle or {5: "0.00", 4: "2000.00"}[books])
 
 
 @pytest.mark.parametrize("books, lineup", [(5, FIVE), (4, FIVE[:4])])
@@ -80,11 +81,25 @@ def test_the_whole_transition(world, books, lineup):
     assert changed == set(out["paths_to_commit"])
     record = json.loads(after["data/state/go_live.json"])
     assert record.get("cohort") == (None if books == 5 else FIVE[:4])
-    assert record["cash_outside_books_usd"] == {5: "500.00", 4: "2500.00"}[books]
+    assert record["idle_cash_usd"] == {5: "0.00", 4: "2000.00"}[books]
+    assert out["verify"]["account_cash_expected"] == 10500
     assert (out["verify"]["reserve"], out["verify"]["idle_cash"]) == (500, {5: 0, 4: 2000}[books])
     assert out["verify"]["live_cash"] == 2000.0 * books
     closes = [s for s in out["steps"] if s["kind"] == "series_close"]
     assert len(closes) == 10 and all(s["result"]["terminal_equity"] == 2001.25 for s in closes)
+
+
+def test_four_books_in_an_account_never_funded_for_the_fifth(world):
+    v = go(world, 4, idle="0.00")["verify"]
+    assert (v["registered_capital_base"], v["idle_cash"], v["account_cash_expected"]) == (8000, 0, 8500)
+
+
+@pytest.mark.parametrize("books, idle", [(5, "2000.00"), (4, "2500.00"), (4, "4000.00")])
+def test_an_idle_figure_the_lab_would_refuse_writes_nothing(world, books, idle):
+    before = tree(world)
+    with pytest.raises(RuntimeError, match="idle_cash_usd"):
+        go(world, books, idle=idle)
+    assert tree(world) == before
 
 
 def test_a_live_book_is_refused_on_paper_and_a_paper_book_in_live_mode(world, monkeypatch):
