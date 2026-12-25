@@ -113,7 +113,11 @@ class CycleBarrier:
 
     def __init__(self, expected_books: set[str], t: int,
                 registration_timeout: float = 120.0,
-                release_timeout: float = 90.0) -> None:
+                release_timeout: float = 90.0,
+                seats: dict[str, str] | None = None) -> None:
+        # {book: the book whose place it takes in the base order}: a live
+        # fallback sits in its target's place (H-RES-152 section 1.4).
+        self._seats = dict(seats or {})
         self._expected = frozenset(expected_books)
         self._t = t
         self._registration_timeout = registration_timeout
@@ -229,7 +233,7 @@ class CycleBarrier:
 
     def _build_plan_locked(self) -> None:
         """Rules 1 and 2. Caller must hold `self._lock`; runs exactly once."""
-        base = submission_order(sorted(self._registered), self._t)
+        base = submission_order(sorted(self._registered, key=lambda b: self._seats.get(b, b)), self._t)
         by_ticker: dict[str, list[Intent]] = {}
         for intents in self._registered.values():
             for i in intents:

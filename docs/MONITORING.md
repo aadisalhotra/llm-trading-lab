@@ -132,10 +132,13 @@ the run started in. It is live only if both hold:
 | The record without the books, or the books without the record | The run stops before any order: the books' epoch does not match the mode. |
 
 **The lineup** is five books, one an arm: `cb_sonnet`, `cb_opus`, `cb_astra`,
-`cb_grok` and `gemini`. The Go record may name another (`cohort`): an arm on its
-registered fallback (`claude`, `claude_opus`, `gpt`, `grok`, in that order) or
-left out. It cannot hold both books of an arm, another book or another order.
-The Google arm has only `gemini`.
+`cb_grok` and `gemini`. The gates decide it (H-RES-152). The Go record states all
+nine books' results (`gates`) and the lineup (`cohort`), and the lab works the
+lineup out again: an arm's target if it passed, else its registered fallback
+(`claude`, `claude_opus`, `gpt`, `grok`, in that order) if that passed, else the
+arm is left out. A record whose lineup is anything else cannot be used, nor can
+one with fewer than three arms. The Google arm has only `gemini`. A live fallback
+takes its target's place in the barrier's rotation.
 
 The four fallbacks and `cb_argon` end at the same slot (`models.<key>.ends_at_slot`),
 except a fallback the Go record chose: its December book is closed and archived

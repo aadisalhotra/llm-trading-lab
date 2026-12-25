@@ -12,6 +12,7 @@ import pytest
 from scripts import golive_transition as gt
 from src import config_loader as cl
 from src.portfolio import portfolio as pf
+from tests.go_records import FAILED, gates, gates_for
 
 ROOT = Path(__file__).resolve().parents[1]
 SHIPPED = (ROOT / "config" / "settings.json").read_bytes()
@@ -58,8 +59,10 @@ def world(tmp_path):
 LINEUPS = {5: ",".join(FIVE), 4: ",".join([*FIVE[:4], "excluded"])}
 
 
-def go(root, books=5, now=SAT, strict=True, decided_on="2027-01-02", authority="H-RES-1; H-OPS-1", idle=None):
-    return gt.run(root, root, lineup=LINEUPS.get(books, books), decided_on=decided_on, authority=authority, strict=strict, now=now,
+def go(root, books=5, now=SAT, strict=True, decided_on="2027-01-02", authority="H-RES-1; H-OPS-1", idle=None, results=None):
+    lineup = LINEUPS.get(books, books)
+    results = gates_for(lineup.split(",")) if results is None else results
+    return gt.run(root, root, lineup=lineup, gates=results, decided_on=decided_on, authority=authority, strict=strict, now=now,
                   idle_cash=idle or ("2000.00" if books == 4 else "0.00"))
 
 
@@ -83,7 +86,7 @@ def test_the_whole_transition(world, books, lineup):
     changed = {p for p in before.keys() | after.keys() if before.get(p) != after.get(p)}
     assert changed == set(out["paths_to_commit"])
     record = json.loads(after["data/state/go_live.json"])
-    assert record.get("cohort") == (None if books == 5 else FIVE[:4])
+    assert record["cohort"] == lineup and record["gates"] == gates_for(lineup)
     assert record["idle_cash_usd"] == {5: "0.00", 4: "2000.00"}[books]
     assert out["verify"]["account_cash_expected"] == 10500
     assert (out["verify"]["reserve"], out["verify"]["idle_cash"]) == (500, {5: 0, 4: 2000}[books])
@@ -145,6 +148,29 @@ def test_a_lineup_the_lab_would_refuse_writes_nothing(world, lineup):
     with pytest.raises(gt.Refused, match="one choice for each arm"):
         go(world, lineup)
     assert tree(world) == before
+
+
+@pytest.mark.parametrize("lineup, results, text", [
+    (LINEUPS[5], gates(cb_opus=FAILED), "not what the gate results give"),
+    (LINEUPS[4], gates(), "not what the gate results give"), (LINEUPS[5], {}, "every book's results"),
+    ("cb_sonnet,cb_opus,excluded,excluded,excluded", gates_for(FIVE[:2]), "Research ruling")])
+def test_a_lineup_the_gates_do_not_give_writes_nothing(world, lineup, results, text):
+    before = tree(world)
+    with pytest.raises(gt.Refused, match=text):
+        go(world, lineup, results=results)
+    assert tree(world) == before
+
+
+def test_the_gates_come_from_a_file(world, tmp_path, monkeypatch):
+    args = ["--dry-run", "--work", str(tmp_path / "copy"), "--source", str(world), "--lineup", LINEUPS[5], "--idle-cash", "0.00",
+            "--decided-on", "2027-01-02", "--authority", "x", "--gates", str(tmp_path / "gates.json")]
+    assert gt.main(args) == 2                                                    # no such file
+    (tmp_path / "gates.json").write_text(json.dumps(gates()), encoding="utf-8")
+    seen = {}
+    monkeypatch.setattr(gt, "_dry_root", lambda work, source: work)
+    monkeypatch.setattr(gt, "run", lambda *a, **kw: seen.update(kw) or {"mode": "dry_run", "steps": [], "notes": [],
+                                                                        "verify": {"live_books": FIVE, "live_cash": 1.0}})
+    assert gt.main(args) == 0 and seen["gates"] == gates() and seen["lineup"] == LINEUPS[5]
 
 
 def test_a_live_book_is_refused_on_paper_and_a_paper_book_in_live_mode(world, monkeypatch):

@@ -101,7 +101,13 @@ GO_LIVE_RECORD = STATE_DIR / "go_live.json"
 _SLOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T(09:30|1[0-5]:[03]0)")
 _GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "fallbacks"}
 EXCLUDED = "excluded"
-_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "idle_cash_usd"}
+_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "idle_cash_usd", "cohort", "gates"}
+# The gates decide each arm's book; nobody chooses (H-RES-152, on
+# docs/registrations/cohort_refresh_ruling.md sections 3 and 4).
+GO_MIN_ARMS = 3
+GO_MIN_SESSIONS = 15
+_SNAPSHOT_GATES = {"slots_decided": int, "slots_scheduled": int, "book_uncorrupted": bool, "identity_stable": bool}
+_TARGET_GATES = _SNAPSHOT_GATES | {"validated_sessions": int, "execution_integrity": bool}
 
 _run_instant: datetime | None = None
 
@@ -141,16 +147,53 @@ def arm_books(block: dict[str, Any]) -> list[tuple[str, ...]]:
     return books
 
 
+def _gates_pass(book: str, row: Any, target: bool) -> bool:
+    """Whether `book` passed its gates. A target: 15 validated sessions,
+    completeness of at least 0.80, an uncorrupted book, stable identity and
+    execution integrity. A snapshot: the middle three. A result that is missing
+    or of another type is an error, never a failed gate."""
+    kinds = _TARGET_GATES if target else _SNAPSHOT_GATES
+    if not isinstance(row, dict) or set(row) != set(kinds) or any(type(row[k]) is not t for k, t in kinds.items()):
+        raise ValueError(f"gates.{book} does not state exactly {sorted(kinds)}")
+    decided, scheduled = row["slots_decided"], row["slots_scheduled"]
+    if not 0 <= decided <= scheduled or scheduled == 0 or row.get("validated_sessions", 0) < 0:
+        raise ValueError(f"gates.{book} holds an impossible count")
+    return (100 * decided >= 80 * scheduled and row["book_uncorrupted"] and row["identity_stable"]
+            and (not target or (row["validated_sessions"] >= GO_MIN_SESSIONS and row["execution_integrity"])))
+
+
+def go_gates_lineup(gates: Any, block: dict[str, Any]) -> list[str]:
+    """The lineup the gate results give: each arm's target if it passed, else its
+    fallback if that passed, else nothing. All nine books' results are required,
+    whether or not a fallback is needed (H-RES-152 section 2). The Google arm's
+    target, cb_argon, has already failed identity: its one book is a snapshot."""
+    arms = arm_books(block)
+    if not isinstance(gates, dict) or set(gates) != {b for arm in arms for b in arm}:
+        raise ValueError(f"gates does not state every book's results: {[b for arm in arms for b in arm]}")
+    passed = {b: _gates_pass(b, gates[b], b in block["fallbacks"]) for arm in arms for b in arm}
+    return [next(b for b in arm if passed[b]) for arm in arms if any(passed[b] for b in arm)]
+
+
+def _enough_arms(named: list[str]) -> None:
+    if len(named) < GO_MIN_ARMS:
+        raise ValueError(f"{len(named)} arms: a Go with fewer than {GO_MIN_ARMS} needs a Research ruling "
+                         f"and an amendment row first (H-RES-152 section 1.3)")
+
+
+def go_agreed(named: Any, gates: Any, block: dict[str, Any]) -> None:
+    """Raise unless `named` is the lineup the gates give, and long enough."""
+    derived = go_gates_lineup(gates, block)
+    if named != derived:
+        raise ValueError(f"cohort {named} is not what the gate results give: {derived}")
+    _enough_arms(derived)
+
+
 def _go_cohort(block: dict[str, Any], record: dict[str, Any],
                settings: dict[str, Any]) -> list[str]:
-    """The live lineup. The block's five, unless the Go record names it: then
-    exactly the record's, at most one book an arm, in the arms' order."""
-    arms = arm_books(block)
-    named = record.get("cohort", list(block["cohort"]))
-    if (not isinstance(named, list) or not named
-            or named != [b for arm in arms for b in arm if b in named]
-            or any(len(set(arm) & set(named)) > 1 for arm in arms)):
-        raise ValueError(f"cohort {named} is not at most one book of each arm, in order: {arms}")
+    """The live lineup: the one the Go record names, which must be the one its own
+    gate results give (H-RES-152 section 1.1)."""
+    named = record["cohort"]
+    go_agreed(named, record["gates"], block)
     for k in named:
         cfg = (settings.get("models") or {}).get(k) or {}
         # A fallback ends at this slot unless the Go chooses it. No other end is allowed.
@@ -169,9 +212,18 @@ def go_lineup(choices: str, settings: dict[str, Any]) -> list[str]:
         raise ValueError(f"lineup {choices!r} is not one choice for each arm, in order: "
                          + ", ".join("|".join((*arm, EXCLUDED)) for arm in arms))
     named = [c for c in picked if c != EXCLUDED]
-    if not named:
-        raise ValueError("a lineup needs at least one book")
+    _enough_arms(named)
     return named
+
+
+def barrier_seats(settings: dict[str, Any]) -> dict[str, str]:
+    """{fallback: its target} for the fallbacks that are live: each takes its
+    target's place in the barrier's rotation (H-RES-152 section 1.4 item 3).
+    Empty on paper, and with every target in."""
+    if settings.get("mode") != "live":
+        return {}
+    live = live_cohort_keys(settings)
+    return {f: t for t, f in ((settings.get("go_live") or {}).get("fallbacks") or {}).items() if f in live}
 
 
 def go_idle_cash(stated: Any, books: int, settings: dict[str, Any]) -> float:

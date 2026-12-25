@@ -382,11 +382,11 @@ def _old_barrier_module():
     return sys.modules[name]
 
 
-def _plan_when_all_register(module, t: int, intents: dict[str, list[tuple[str, str]]]):
+def _plan_when_all_register(module, t: int, intents: dict[str, list[tuple[str, str]]], **seats):
     """Every book registers (concurrently, as the book threads do); returns
     the built plan: the rotation's base order, the winners, the held gates."""
     books = set(intents)
-    b = module.CycleBarrier(expected_books=books, t=t, registration_timeout=TIMEOUT)
+    b = module.CycleBarrier(expected_books=books, t=t, registration_timeout=TIMEOUT, **seats)
     threads = [threading.Thread(target=b.register, args=(
         book, [module.Intent(book=book, ticker=tk, action=side) for tk, side in ii]))
         for book, ii in intents.items()]
@@ -649,3 +649,51 @@ def test_the_row_carries_the_field():
     src = _src("src/logging/decision_log.py")
     assert "barrier_registration_timeout: dict[str, Any] | None = None," in src
     assert '"barrier_registration_timeout": barrier_registration_timeout,' in src
+
+
+# ------------------------------------- the live lineups' turns (hub H-OPS-251 item 4)
+LIVE_FIVE = ["cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "gemini"]
+LIVE_FALLBACKS = {"cb_sonnet": "claude", "cb_opus": "claude_opus", "cb_astra": "gpt", "cb_grok": "grok"}
+
+
+def _live_seats(lineup):
+    """What the pipeline passes the barrier for a live lineup, from the committed settings."""
+    from src import config_loader as cl
+    s = json.loads((Path(__file__).resolve().parents[1] / "config" / "settings.json").read_text(encoding="utf-8"))
+    s["mode"] = "live"
+    s["capital_structure"] |= {"live_cohort_keys": lineup, "live_cohort_book_count": len(lineup)}
+    return cl.barrier_seats(s)
+
+
+def _compare_turns(swapped: list[str], ticks: int) -> None:
+    """The five targets under the old barrier, against the same intents with the
+    `swapped` arms on their fallbacks under this one: the same turns at every tick."""
+    old = _old_barrier_module()
+    name = {b: LIVE_FALLBACKS[b] if b in swapped else b for b in LIVE_FIVE}
+    seats = _live_seats([name[b] for b in LIVE_FIVE])
+    assert seats == {LIVE_FALLBACKS[b]: b for b in swapped}
+    rng, first = random.Random(20270104), set()
+    for t in range(12000, 12000 + ticks):
+        # Every book is on one contended ticker (three sellers, two buyers) and some are on others.
+        sides = rng.sample(["SELL", "SHORT", "SELL", "BUY", "COVER"], 5)
+        intents = {b: [("KO", side)] + [(rng.choice(["LLY", "MA"]), rng.choice(["BUY", "SELL", "SHORT", "COVER"]))
+                                        for _ in range(rng.randint(0, 2))] for b, side in zip(LIVE_FIVE, sides)}
+        before = _plan_when_all_register(old, t, intents)
+        after = _plan_when_all_register(new_barrier, t, {name[b]: i for b, i in intents.items()}, seats=seats)
+        assert after["winners"] == {tk: (name[b], a) for tk, (b, a) in before["winners"].items()}, t
+        assert after["gates"] == sorted((tk, name[b], a) for tk, b, a in before["gates"]), t
+        first.add(before["winners"]["KO"][0])
+    assert first == set(LIVE_FIVE)                      # every book has gone first
+
+
+def test_the_default_fives_turns_are_identical_before_and_after():
+    _compare_turns([], 300)
+
+
+@pytest.mark.parametrize("target", LIVE_FALLBACKS)
+def test_a_fallback_takes_its_targets_turns_and_the_others_keep_theirs(target):
+    _compare_turns([target], 100)
+
+
+def test_all_four_fallbacks_take_their_targets_turns():
+    _compare_turns(list(LIVE_FALLBACKS), 100)

@@ -90,7 +90,8 @@ def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
     if not pin.matches(number, want):
         problems.insert(0, f"the live keys reach {pin.tail(number)}, not {pin.env_name('live')} {pin.tail(want)}")
     sys.stdout.write(f"account {pin.tail(number)}\n{json.dumps(reading, indent=2)}\n")
-    sys.stdout.write(f"expected cash {result['expected_cash_usd']}: {len(books)} books ({", ".join(books)}) {result['books_cash_usd']}, "
+    names = ", ".join(books)
+    sys.stdout.write(f"expected cash {result['expected_cash_usd']}: {len(books)} books ({names}) {result['books_cash_usd']}, "
                      f"reserve {result['reserve_usd']}, idle {result['idle_cash_usd']}\n")
     sys.stdout.write("ALL MATCH\n" if not problems else "DIFFERS:\n" + "".join(f"- {p}\n" for p in problems))
     return 1 if problems else 0

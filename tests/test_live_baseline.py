@@ -166,6 +166,7 @@ def test_the_check_reads_only_the_live_endpoint(monkeypatch, capsys):
     (venue(cash="8500"), ("--lineup", NO_GOOGLE, "--idle-cash", "2000.00"), NUMBER, 1, "-2000.00"),
     (venue(cash="8500"), ("--lineup", NO_GOOGLE), NUMBER, 0, "idle 0.00"),
     (venue(), ("--lineup", "cb_sonnet,cb_opus,cb_astra,grok,gemini"), NUMBER, 0, "cb_astra, grok, gemini"),
+    (venue(), ("--lineup", "cb_sonnet,cb_opus,excluded,excluded,excluded"), NUMBER, 2, "Research ruling"),
     (venue(), ("--lineup", "grok,cb_opus,cb_astra,cb_grok,gemini"), NUMBER, 2, "one choice for each arm"), (venue(), ("--idle-cash", "2000.00"), NUMBER, 2, ""),
     (venue(), (), "111112222", 1, "...2222"), (OSError("x"), (), NUMBER, 3, "OSError")])
 def test_what_differs_is_named(monkeypatch, capsys, answers, args, number, code, text):

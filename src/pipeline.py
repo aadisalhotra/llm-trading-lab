@@ -58,6 +58,7 @@ from .config_loader import (
     load_env,
     load_settings,
     account_book_keys,
+    barrier_seats,
     set_run_instant,
     slot_label,
     load_universe,
@@ -1742,6 +1743,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
             t=rotation_tick(run_date),
             registration_timeout=float(exec_cfg.get("barrier_registration_timeout_seconds", 300.0)),
             release_timeout=float(exec_cfg.get("barrier_release_timeout_seconds", 120.0)),
+            seats=barrier_seats(executor.settings),
         )
 
     def _run_model_threadsafe(model_key: str, cfg: dict) -> dict:

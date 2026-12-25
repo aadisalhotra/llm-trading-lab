@@ -4,9 +4,16 @@ Run on the weekend after the 2026-12-31 close, only after a Go, and committed on
 on the hub's sign-off. On a No-Go it is not run at all: without the Go record the
 lab stays on paper, and the four fallbacks and cb_argon end on their own slot.
 
-The lineup is one choice for each arm, in order: its target, its registered
-fallback or "excluded" (H-OPS-248). A chosen fallback's December book closes and
-is archived like the rest, and it starts a fresh live one.
+The lineup is one book for each arm, in order: its target, its registered
+fallback or "excluded" (H-OPS-248). The gate results decide it (H-RES-152): they
+are given in a file, all nine books', and a lineup they do not give is refused, as
+is one of fewer than three arms. A chosen fallback's December book closes and is
+archived like the rest, and it starts a fresh live one.
+
+The gates file is one JSON object. For each target:
+  "cb_sonnet": {"slots_decided": 0, "slots_scheduled": 0, "book_uncorrupted": true,
+                "identity_stable": true, "validated_sessions": 0, "execution_integrity": true}
+and for each snapshot (claude, claude_opus, gpt, grok, gemini) the first four.
 
   1. series close    each closing book's terminal equity at the 2026-12-31 marks,
                      read from its end-of-day row: the five venue books and the
@@ -30,7 +37,7 @@ the go-live slot nothing changes mode whatever is committed.
 Usage:
   python scripts/golive_transition.py --dry-run --work DIR \\
       --lineup cb_sonnet,cb_opus,cb_astra,cb_grok,gemini --idle-cash 0.00 \\
-      --decided-on 2027-01-02 --authority "H-RES-nnn; H-OPS-nnn"
+      --gates gates.json --decided-on 2027-01-02 --authority "H-RES-nnn; H-OPS-nnn"
 """
 from __future__ import annotations
 
@@ -65,13 +72,10 @@ def closing_books(settings: dict) -> dict[str, tuple[str, str]]:
             **{b: ("paper", f"paper_epoch_{ENDPOINT}") for b in SNAPSHOTS}}
 
 
-def go_record(settings: dict, lineup: list[str], decided_on: str, authority: str, idle_cash: str) -> dict[str, Any]:
-    block = settings["go_live"]
-    record = {"decision": "GO", "from_slot": block["from_slot"], "decided_on": decided_on, "authority": authority,
-              "idle_cash_usd": idle_cash}
-    if lineup != block["cohort"]:        # the block's own five need no naming
-        record["cohort"] = lineup
-    return record
+def go_record(settings: dict, lineup: list[str], gates: dict, decided_on: str, authority: str,
+              idle_cash: str) -> dict[str, Any]:
+    return {"decision": "GO", "from_slot": settings["go_live"]["from_slot"], "decided_on": decided_on,
+            "authority": authority, "cohort": lineup, "idle_cash_usd": idle_cash, "gates": gates}
 
 
 def as_live(settings: dict, record_path: Path, at: datetime) -> dict[str, Any]:
@@ -115,7 +119,7 @@ def preconditions(root: Path, repo: Path, settings: dict, now: datetime, strict:
     return sorted(set(blocking)), notes
 
 
-def run(root: Path, repo: Path, *, lineup: str, decided_on: str, authority: str, idle_cash: str,
+def run(root: Path, repo: Path, *, lineup: str, gates: dict, decided_on: str, authority: str, idle_cash: str,
         strict: bool, now: datetime) -> dict[str, Any]:
     """The transition on `root`. Everything written is restored if a later step fails."""
     from src.portfolio import portfolio as pf
@@ -124,6 +128,7 @@ def run(root: Path, repo: Path, *, lineup: str, decided_on: str, authority: str,
         raise Refused("the Go needs its date and its authority")
     try:
         chosen = cl.go_lineup(lineup, settings)
+        cl.go_agreed(chosen, gates, settings["go_live"])
         cl.go_idle_cash(idle_cash, len(chosen), settings)
     except ValueError as e:
         raise Refused(str(e)) from e
@@ -164,7 +169,7 @@ def run(root: Path, repo: Path, *, lineup: str, decided_on: str, authority: str,
 
         record_path = state / "go_live.json"
         journal.before_write(record_path)
-        record = go_record(settings, chosen, decided_on, authority, idle_cash)
+        record = go_record(settings, chosen, gates, decided_on, authority, idle_cash)
         record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
         live = as_live(settings, record_path, slot)
         if live["mode"] != "live":
@@ -224,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--execute", action="store_true")
     ap.add_argument("--lineup", required=True,
                     help='one choice for each arm, in order: its target, its fallback or "excluded", comma-separated')
+    ap.add_argument("--gates", required=True, help="JSON file: every book's gate results (see above)")
     ap.add_argument("--idle-cash", required=True,
                     help="cash of the arms left out: 2000.00 each, less any the account was not funded for")
     ap.add_argument("--decided-on", required=True, help="the Go's date, YYYY-MM-DD")
@@ -235,8 +241,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.dry_run and not args.work:
             raise Refused("--dry-run needs --work")
+        try:
+            gates = json.loads(Path(args.gates).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise Refused(f"the gates file cannot be read: {e}") from e
         root = _dry_root(Path(args.work), source) if args.dry_run else ROOT
-        out = run(root, source, lineup=args.lineup, decided_on=args.decided_on, authority=args.authority,
+        out = run(root, source, lineup=args.lineup, gates=gates, decided_on=args.decided_on, authority=args.authority,
                   idle_cash=args.idle_cash, strict=args.execute, now=datetime.now(timezone.utc))
     except Refused as e:
         logger.error("REFUSED, nothing changed: %s", e)
