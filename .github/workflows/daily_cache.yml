@@ -1,0 +1,133 @@
+name: Daily Cache
+
+# Builds the NYSE session's daily-bar cache in the morning, before the open
+# (h_res_149_morning_cache_timing_2026-12-24.md, which replaces the timing of
+# h_res_145_evening_cache_ruling_2026-12-23.md section 1; hub H-OPS-223/224, 236, 238).
+# scripts/build_daily_cache.py says what it may fill and what it refuses.
+#
+# WHEN. The main start is external: cron-job.org sends repository_dispatch
+# `cache-kick` at 06:15, 07:00 and 08:04 ET, Monday to Friday, its clock set to
+# America/New_York so the times hold all year. The 08:04 start is the check: it
+# confirms the cache is on main, tries once more if it is not, and emails if it still
+# cannot. None of the three depends on GitHub's schedule, which has run hours late. Not the evening: on the night of 2026-12-23 Yahoo's
+# newest closes were not all there until 01:52 ET. The schedule below is the
+# backup (winter / summer):
+#   08:15 UTC Tue-Sat = 03:15 / 04:15 ET
+#   12:15 UTC Mon-Fri = 07:15 / 08:15 ET
+# Nothing is written from 09:00 ET on a session day: the script, the commit and every
+# push read the clock (Eastern) again.
+# Before 06:00 ET on the session's day, a run that finds only the newest session
+# incomplete writes nothing, logs it and ends green; the morning runs try again.
+# Any number of runs is harmless: a valid cache is never rewritten, and a run
+# that starts at 09:00 ET or later does nothing. If the 08:04 run fails, a person
+# builds it, on main before 09:00 ET (required 2026-12-28 to 12-31, then optional).
+#
+# It commits data/market/daily/ and nothing else.
+on:
+  schedule:
+    - cron: "15 8 * * 2-6"
+    - cron: "15 12 * * 1-5"
+  workflow_dispatch: {}
+  repository_dispatch:
+    types: [cache-kick]
+
+permissions:
+  contents: write
+
+# Never two at once. Not the intraday-pipeline group: a pending run there could
+# displace a pending tick.
+concurrency:
+  group: daily-cache
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          # The production lock, exactly as intraday.yml installs it.
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+
+      - name: Build or confirm the cache
+        id: build
+        timeout-minutes: 6
+        env:
+          # The pair the pipeline job carries, so every run proves the key a
+          # first-tick fill would use. It stays the paper key after go-live.
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
+        run: python scripts/build_daily_cache.py
+
+      - name: Commit the cache
+        timeout-minutes: 4
+        run: |
+          git config user.name "llm-trading-lab-bot"
+          git config user.email "actions@github.com"
+          git add data/market/daily/
+          if git diff --cached --quiet; then
+            echo "The cache is already on main, or there is nothing to build."
+            exit 0
+          fi
+          # New files only. A day's frame never changes once built.
+          if [ -n "$(git diff --cached --name-only --diff-filter=a)" ]; then
+            echo "::error::The run changed an existing cache file."
+            exit 1
+          fi
+          NEW=$(git diff --cached --name-only)
+          if [ "$(echo "$NEW" | wc -l)" -ne 1 ]; then
+            echo "::error::Expected one new file: $NEW"
+            exit 1
+          fi
+          python scripts/build_daily_cache.py --may-write
+          git commit -m "daily cache $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::warning::Left uncommitted: $(git status --porcelain | tr '\n' ' ')"
+            git stash push --include-untracked -m "cache run ${GITHUB_RUN_ID}: stray changes"
+          fi
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main || true
+            if git cat-file -e "origin/main:$NEW" 2>/dev/null; then
+              echo "Another run or a person put $NEW on main first; it is not rewritten."
+              exit 0
+            fi
+            if git pull --rebase origin main && python scripts/build_daily_cache.py --may-write \
+                && git push; then
+              echo "Pushed the cache [attempt ${attempt}]"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $(( attempt * 5 ))
+          done
+          echo "::error::Could not push the cache."
+          exit 1
+
+      # Any failure whose email the build did not send itself: packages that did not
+      # install, a build cut off, a commit or push that failed or came too late.
+      - name: Alert if the build did not
+        if: failure() && steps.build.outputs.alerted != 'true'
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          ALERT_RECIPIENTS: ${{ secrets.ALERT_RECIPIENTS }}
+        run: |
+          python -c "import dotenv" 2>/dev/null || pip install python-dotenv || true
+          python scripts/daily_cache_alert.py "The Daily Cache job failed, build step ${{ steps.build.outcome || 'not reached' }}: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

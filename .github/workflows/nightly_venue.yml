@@ -5,7 +5,9 @@ name: Nightly Venue Record
 # account's fees and fills (H-RES-126 section 1, condition 1).
 # scripts/nightly_venue_record.py says what each does and writes.
 #
-# WHEN. 02:45 UTC, Tuesday to Saturday, is 21:45 ET (22:45 in summer) on Monday
+# WHEN. The main start is external: cron-job.org sends repository_dispatch
+# `nightly-kick` at 21:45 ET, Monday to Friday, because GitHub's own schedule has
+# run hours late (H-OPS-223/224). The schedule is the backup. 02:45 UTC, Tuesday to Saturday, is 21:45 ET (22:45 in summer) on Monday
 # to Friday. The venue posts the day's fees at 20:06-20:16 ET, and the end-of-day
 # commit has landed by then. 08:15 UTC is the backup: GitHub drops scheduled runs
 # at times. Both runs always execute; the capture appends only what is not yet
@@ -22,6 +24,8 @@ on:
     - cron: "45 2 * * 2-6"
     - cron: "15 8 * * 2-6"
   workflow_dispatch: {}
+  repository_dispatch:
+    types: [nightly-kick]
 
 permissions:
   contents: write
