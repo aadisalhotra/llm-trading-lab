@@ -5385,6 +5385,63 @@
         "account_cash": "Hub H-OPS-245, which replaces the last sentence of read_back. The live account holds $10,500.00 with five books or with four. The Go record states the cash outside the books: 500.00 for five, 2500.00 for four (the $500 reserve and $2,000 idle). Each is accepted only with its own number of books. Any other account total stops the first live run before an order. No book can trade the idle cash, it is in no return denominator, and the cycle reconciliation records it as idle_cash, apart from the reserve.",
         "past_windows": "The research metrics list every book with a record, ended or not, so no past figure changes on 2027-01-04. The nightly venue record reads each session in that session's own mode.",
         "to_be_recorded_later": "The Go or No-Go, and on a Go the closing values and the fresh books, are ledgered with the transition's own commit."
+      },
+      {
+        "id": "aapl_sentiment_zero_2026_11_23",
+        "date": "2026-11-23",
+        "type": "data_error_disclosure",
+        "scope": "the AAPL news sentiment shown in the prompts of one tick, cycle 20261123T193309Z (the 14:30 ET slot)",
+        "authority": "Hub H-OPS-245 item 6.",
+        "what_happened": "The six rows of the cycle record, and the prompts showed, an AAPL sentiment of 0.00. The score of the headlines in that prompt is +0.2571. The other 59 scores in each row are correct.",
+        "rows": [
+          {
+            "book": "claude",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "claude_opus",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "HOLD, 0 shares, no order"
+          },
+          {
+            "book": "deepseek",
+            "row_timestamp": "2026-11-23T19:34:29",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "gemini",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "gpt",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "grok",
+            "row_timestamp": "2026-11-23T19:35:02",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          }
+        ],
+        "no_trade": "None of the six traded AAPL. claude_opus held AAPL and kept it (HOLD), and its summary cites 'neutral sentiment', which is the wrong figure. The other five made no AAPL decision and held none.",
+        "cause": "One of the three AAPL headlines scored 0 instead of +0.7713; the other two score 0. src/data/sentiment.py returns 0.0 when a headline cannot be scored, and AAPL's first headline is the first one a tick scores. The most likely reason is that the tick's first download of the VADER word list failed and the next one worked. This is not proven: the lab has no access to the run's log.",
+        "how_found": "Every row since 2026-04-23 was scored again from the headlines saved at its commit: 14085 rows, 14079 identical, these 6 different.",
+        "rows_kept": "The six rows stand as written; this entry explains them.",
+        "fix": "The word list is bundled in the repo and nothing is downloaded (branch review/vader-lexicon-2026-12-24)."
       }
     ]
   }

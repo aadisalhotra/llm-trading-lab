@@ -129,7 +129,7 @@ the run started in. It is live only if both hold:
 | No record | Paper. The run log says "no Go record, staying on paper". |
 | A valid record and the fresh live books | Live. |
 | A record or `go_live` block that cannot be used | Paper, with a CRITICAL each day. |
-| The record without the books, or the books without the record | The run stops before any order: the books' epoch does not match the mode. |
+| The record without the books, or the books without the record | No live book runs or orders, with a CRITICAL for each book: its epoch does not match the mode. DeepSeek's paper book goes on, and the end-of-day pass fails. |
 
 The four fallbacks and `cb_argon` end at the same slot (`models.<key>.ends_at_slot`),
 with or without a Go. An ended book still counts in the paper account's
