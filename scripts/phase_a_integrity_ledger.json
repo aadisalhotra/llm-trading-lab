@@ -5304,6 +5304,43 @@
         "reconciliation": "Clean (cycle 20261218T232646Z; broker cash minus expected -$0.2242, as at the 15:00 cycle). All 13 of the day's reconciliation rows are clean.",
         "marks": "Equity, the drawdown check and the end-of-day stop sweep used one price set: the Close of each ticker's last daily bar from yfinance, as on a punctual pass. The run does not record the bar's time. For all 40 held tickers and SPY the stored mark was confirmed as the daily-bar close of 2026-12-18 by a second read of yfinance that evening. yfinance's daily bars come from Yahoo, so this confirms which value the pass read, not the price itself. No mark was a later last trade, so no row is affected.",
         "drawdown_halt": "The first evaluation under the halt fix: 11 books, no trigger, peaks stored, none set by this pass. See regime_boundaries.drawdown_halt_every_cycle_2026_12_18."
+      },
+      {
+        "id": "yahoo_missing_daily_bar_2026_12_22_fallback",
+        "date": "2026-12-23",
+        "type": "operational_incident",
+        "scope": "session 2026-12-23, all 13 slots, all 11 arms: the prompts' price frame",
+        "status": "Closed. The first tick of 2026-12-24 read the daily frame on all 11 arms.",
+        "authority": "docs/ops/research_rulings files, landing with the daily-cache lane: h_res_142_missing_daily_bar_ruling_2026-12-23.md (sha256 099ead86eb42c82e28208f8687ca93348ffd756aa6ca3cd0936238176ef9d8db), as corrected by h_res_144_daily_fill_build_ruling_2026-12-23.md (sha256 f3c923fe985027aab3938acd7c3470a2e6fb69dcff2c3ab3b250004cadccee53); h_res_143_daily_frame_gate_checklist_2026-12-23.md (sha256 a25cc4b79e9bcc48267eec9e82dcb056da29393f9145a0826d16252416d978fd). Hub H-OPS-218 to H-OPS-222, H-OPS-228 to H-OPS-232.",
+        "what_happened": "Yahoo's daily history returned the 2026-12-22 row with every field null for all 80 symbols. The daily frame needs the 30 completed sessions through 2026-12-22, failed its validity check, and every prompt of the day was built on the session-only 30-minute frame.",
+        "fallback": {
+          "slots": 13,
+          "decision_rows": 143,
+          "first_cycle": "20261223T143342Z (slot 2026-12-23T09:30)",
+          "last_cycle": "20261223T203336Z (slot 2026-12-23T15:30)",
+          "row_fields": "prompt_frame 'intraday_fallback'; prompt_frame_fallback_reason 'DailyFrameError: 80 daily-bar problem(s)', the same on all 143 rows."
+        },
+        "end": {
+          "first_daily_cycle": "20261224T143350Z (slot 2026-12-24T09:30), tick commit d23be313c46f9ec194902890757d44209120f2fa: prompt_frame 'daily' and no fallback reason on all 11 arms.",
+          "cache": "data/market/daily/2026-12-24.json (sha256 bc53ef8a6854f83e4406ece59dabde3cc04febcacb3ec04ca7a843a6e2074e0b, 196,328 bytes), fetched from Yahoo by that tick."
+        },
+        "no_session_was_filled": "No cache on main holds a bar from a second source. Two caches with SIP bars were prepared for 2026-12-24 (159313683, 12-22 and 12-23; f916fbe4b, 12-22) and neither was landed. Both branches are kept as evidence, with the acceptance test of the second source (2,320 pairs, largest close difference 0.022%).",
+        "vendor_recovery": {
+          "2026-12-22": "Null for every symbol at 14:24 ET on 12-23; complete in every read from 20:18 ET on.",
+          "2026-12-23": "Open, high, low and volume were present with a null close for 80 symbols at 20:18 and 21:32 ET, and for two (ABBV, META) from 22:20 ET to 01:21 ET. Complete in every read from 01:52 ET to 09:20 ET on 12-24.",
+          "log": {
+            "path": "docs/ops/ledger_evidence_2026-12/yahoo_overnight_log_2026-12-23.txt",
+            "sha256": "734492bd3332551b8749ba707b4369ab72d6c9fc02406175045d49fe745eb557",
+            "covers": "20 reads, every 30 minutes, 22:20 ET on 12-23 to 07:58 ET on 12-24. Each counts, over 83 symbols (the 79 of the universe, SPY and three indexes), those with all fields present and those with a null field. The reads outside those hours are in Operations' evidence folder."
+          },
+          "against_sip": "Yahoo's closes against the consolidated (SIP) closes, all 80 symbols: 2026-12-22 within 0.003%; 2026-12-23 equal to the cent."
+        },
+        "side_effect_two_day_moves": {
+          "what": "With 12-22 missing, the daily report of 2026-12-23, and the dashboard's market brief and ticker tape that evening, show moves from the 2026-12-21 close to the 2026-12-23 close as the day's moves: the index, sector, top-name and breadth figures. The summary email's index line reads the same source; the email itself was not checked.",
+          "examples": "S&P 500 shown +0.40%; SPY moved +0.79% on the day and +0.40% over the two. Best name shown CMCSA +3.32%, on the day NVDA +4.36%. Worst shown AMD -3.43%, on the day USO -3.59%. Names higher shown 61 of 79, on the day 71.",
+          "not_affected": "The books. The end-of-day marks of 2026-12-23 matched SIP's closes for all 11 books, and each book's daily figure is taken against its own previous row.",
+          "correction": "None made. The published report stands as generated; this entry is the correction of record."
+        }
       }
     ]
   }
