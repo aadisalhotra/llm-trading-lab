@@ -138,6 +138,9 @@ reconciliation, because its shares and cash are still there.
 The first live run reads the account back before any order and writes
 `data/state/live_baseline.json`. "Live account is not as registered" means it
 stopped and placed nothing: correct the account, and the next run tries again.
+The account must hold exactly $10,500.00: $2,000 a book, the $500 reserve and,
+with four books, $2,000 idle. No book can trade the idle cash, it is in no
+return, and it is recorded apart from the reserve (`idle_cash`).
 
 Never delete the Go record to stop trading: the runs would then fail on the live
 books, and nothing would watch their stops.

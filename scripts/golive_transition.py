@@ -62,7 +62,8 @@ def closing_books(settings: dict) -> dict[str, tuple[str, str]]:
 
 def go_record(settings: dict, books: int, decided_on: str, authority: str) -> dict[str, Any]:
     block = settings["go_live"]
-    record = {"decision": "GO", "from_slot": block["from_slot"], "decided_on": decided_on, "authority": authority}
+    record = {"decision": "GO", "from_slot": block["from_slot"], "decided_on": decided_on, "authority": authority,
+              "cash_outside_books_usd": cl.CASH_OUTSIDE_BOOKS_USD[books]}
     if books == 4:                       # five is the block's lineup and needs no naming
         record["cohort"] = [k for k in block["cohort"] if k not in block["may_leave_out"]]
     return record
@@ -177,10 +178,12 @@ def run(root: Path, repo: Path, *, books: int, decided_on: str, authority: str, 
         verify = {"active_books": active, "live_books": lineup,
                   "live_cash": sum(loaded[b].cash for b in lineup),
                   "registered_capital_base": cl.registered_capital_base(live),
+                  "reserve": cl.reserve_master(live), "idle_cash": live["capital_structure"]["idle_cash_usd"],
                   "epochs": {b: loaded[b].inception_epoch for b in active},
                   "mode_one_slot_earlier": as_live(settings, record_path,
                                                    slot.replace(hour=9, minute=0))["mode"]}
-        if (verify["live_cash"] != verify["registered_capital_base"] or set(active) != {*lineup, "deepseek"}
+        if (verify["live_cash"] != verify["registered_capital_base"]
+                or verify["live_cash"] + verify["reserve"] + verify["idle_cash"] != 10_500 or set(active) != {*lineup, "deepseek"}
                 or any(loaded[b].holdings for b in lineup) or verify["mode_one_slot_earlier"] != "broker_paper"):
             raise RuntimeError(f"verification failed: {verify}")
     except BaseException:

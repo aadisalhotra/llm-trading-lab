@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from src.config_loader import (  # noqa: E402
-    force_utf8_console, load_env, load_settings, reserve_master, starting_capital)
+    force_utf8_console, live_cash_outside_books, load_env, load_settings, starting_capital)
 
 LIVE_ENDPOINT = "https://api.alpaca.markets"
 CREDENTIALS = ("ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET")
@@ -54,7 +54,7 @@ def getter(key: str, secret: str, opener):
 
 def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    ap.add_argument("--books", type=int, choices=(4, 5), default=5, help="live books (sets the expected cash)")
+    ap.add_argument("--books", type=int, choices=(4, 5), default=5, help="live books (sets how the $10,500.00 divides)")
     args = ap.parse_args(argv)
     force_utf8_console()
     load_env()
@@ -74,14 +74,15 @@ def main(argv: list[str] | None = None, opener=urllib.request.urlopen) -> int:
         # The class only: nothing from the response leaves.
         sys.stderr.write(f"the live account could not be read: {type(e).__name__}\n")
         return 3
-    result = baseline.evaluate(reading, args.books * starting_capital(settings, "live") + reserve_master(settings))
+    reserve, idle = live_cash_outside_books(args.books, settings)
+    result = baseline.evaluate(reading, books_cash=args.books * starting_capital(settings, "live"),
+                               reserve=reserve, idle=idle)
     problems = result["blocking"] + result["noted"]
     if not pin.matches(number, want):
         problems.insert(0, f"the live keys reach {pin.tail(number)}, not {pin.env_name('live')} {pin.tail(want)}")
-    if result["cash_difference_usd"] not in (None, "0.00"):
-        problems.append(f"cash is {reading['account']['cash']}, expected {result['expected_cash_usd']} "
-                        f"for {args.books} books (difference {result['cash_difference_usd']})")
     sys.stdout.write(f"account {pin.tail(number)}\n{json.dumps(reading, indent=2)}\n")
+    sys.stdout.write(f"expected cash {result['expected_cash_usd']}: {args.books} books {result['books_cash_usd']}, "
+                     f"reserve {result['reserve_usd']}, idle {result['idle_cash_usd']}\n")
     sys.stdout.write("ALL MATCH\n" if not problems else "DIFFERS:\n" + "".join(f"- {p}\n" for p in problems))
     return 1 if problems else 0
 

@@ -16,6 +16,8 @@ NUMBER = "987654321"
 FIVE = ["cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "gemini"]
 SETTINGS = {"mode": "live", "starting_capital": {"live": 2000},
             "capital_structure": {"live_cohort_book_count": 5, "live_cohort_keys": FIVE, "reserve_master_usd": 500}}
+FOUR = SETTINGS | {"capital_structure": {"live_cohort_book_count": 4, "live_cohort_keys": FIVE[:4],
+                                         "reserve_master_usd": 500, "idle_cash_usd": 2000.0}}
 
 
 def venue(**changes):
@@ -74,7 +76,8 @@ def test_a_registered_account_is_recorded_once_without_an_identifier():
     {"positions": [{"symbol": "AAPL"}]}, {"orders": [{"id": "o"}]}, {"multiplier": "2"}, {"multiplier": None},
     {"shorting_enabled": True}, {"no_shorting": False}, {"no_shorting": None}, {"fractional_trading": False},
     {"status": "ACCOUNT_UPDATED"}, {"trading_blocked": True}, {"account_blocked": True}, {"cash": None},
-    {"trade_suspended_by_user": True}, {"suspend_trade": True}, {"positions": {"message": "x"}}], ids=str)
+    {"trade_suspended_by_user": True}, {"suspend_trade": True}, {"positions": {"message": "x"}},
+    {"cash": "10499.99"}, {"cash": "10500.01"}, {"cash": "8500"}, {"cash": "10000"}, {"cash": "12500"}], ids=str)
 def test_anything_else_stops_the_run_before_an_order(change):
     out, alerts, _ = gate(venue(**change))
     assert isinstance(out, lb.LiveBaselineError) and not lb.RECORD.exists()
@@ -93,11 +96,18 @@ def test_an_unreadable_account_stops_the_run():
     assert isinstance(out, OSError) and len(alerts) == 1 and not lb.RECORD.exists()
 
 
-@pytest.mark.parametrize("cash, diff", [("10499.99", "-0.01"), ("10500.01", "0.01"), ("10510", "10.00")])
-def test_a_cash_difference_is_recorded_to_the_cent_and_paged(cash, diff):
-    out, alerts, _ = gate(venue(cash=cash))
-    assert out["cash_difference_usd"] == diff and lb.RECORD.exists()
-    assert len(alerts) == 1 and alerts[0][0][0] == "CRITICAL" and diff in alerts[0][0][1]
+@pytest.mark.parametrize("settings, books, idle", [(SETTINGS, "10000.00", "0.00"), (FOUR, "8000.00", "2000.00")])
+def test_the_account_holds_10500_with_five_books_or_four(settings, books, idle):
+    out, alerts, _ = gate(venue(), settings)
+    assert not alerts and lb.RECORD.exists() and out["expected_cash_usd"] == "10500.00"
+    assert (out["books_cash_usd"], out["reserve_usd"], out["idle_cash_usd"]) == (books, "500.00", idle)
+
+
+@pytest.mark.parametrize("cash, diff", [("8500", "-2000.00"), ("10500.01", "0.01"), ("10510", "10.00")])
+def test_any_other_total_stops_four_books_too_and_names_the_difference(cash, diff):
+    out, alerts, _ = gate(venue(cash=cash), FOUR)
+    assert isinstance(out, lb.LiveBaselineError) and not lb.RECORD.exists()
+    assert len(alerts) == 1 and f"difference {diff}" in alerts[0][0][2] and "idle 2000.00" in alerts[0][0][2]
 
 
 @pytest.mark.parametrize("mode", ["paper", "broker_paper"])
@@ -142,7 +152,8 @@ def test_the_check_reads_only_the_live_endpoint(monkeypatch, capsys):
 
 @pytest.mark.parametrize("answers, args, number, code, text", [
     (venue(multiplier="2"), (), NUMBER, 1, "multiplier"), (venue(cash="10500.02"), (), NUMBER, 1, "0.02"),
-    (venue(), ("--books", "4"), NUMBER, 1, "2000.00"), (venue(cash="8500"), ("--books", "4"), NUMBER, 0, "MATCH"),
+    (venue(), ("--books", "4"), NUMBER, 0, "reserve 500.00, idle 2000.00"), (venue(), (), NUMBER, 0, "idle 0.00"),
+    (venue(cash="8500"), ("--books", "4"), NUMBER, 1, "-2000.00"),
     (venue(), (), "111112222", 1, "...2222"), (OSError("x"), (), NUMBER, 3, "OSError")])
 def test_what_differs_is_named(monkeypatch, capsys, answers, args, number, code, text):
     assert run_check(monkeypatch, answers, *args, number=number)[0] == code

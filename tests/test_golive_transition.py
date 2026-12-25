@@ -80,6 +80,8 @@ def test_the_whole_transition(world, books, lineup):
     assert changed == set(out["paths_to_commit"])
     record = json.loads(after["data/state/go_live.json"])
     assert record.get("cohort") == (None if books == 5 else FIVE[:4])
+    assert record["cash_outside_books_usd"] == {5: "500.00", 4: "2500.00"}[books]
+    assert (out["verify"]["reserve"], out["verify"]["idle_cash"]) == (500, {5: 0, 4: 2000}[books])
     assert out["verify"]["live_cash"] == 2000.0 * books
     closes = [s for s in out["steps"] if s["kind"] == "series_close"]
     assert len(closes) == 10 and all(s["result"]["terminal_equity"] == 2001.25 for s in closes)

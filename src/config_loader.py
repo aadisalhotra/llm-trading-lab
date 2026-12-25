@@ -100,7 +100,11 @@ def load_env() -> None:
 GO_LIVE_RECORD = STATE_DIR / "go_live.json"
 _SLOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T(09:30|1[0-5]:[03]0)")
 _GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "may_leave_out"}
-_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority"}
+_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "cash_outside_books_usd"}
+# The live account holds $10,500.00 whichever lineup trades (hub H-OPS-245). What
+# no book owns, by the number of live books: the reserve, plus $2,000 that stays
+# idle when four trade. The Go record states the figure, and only these are accepted.
+CASH_OUTSIDE_BOOKS_USD = {5: "500.00", 4: "2500.00"}
 
 _run_instant: datetime | None = None
 
@@ -146,6 +150,18 @@ def _go_cohort(block: dict[str, Any], record: dict[str, Any],
     return named
 
 
+def live_cash_outside_books(books: int, settings: dict[str, Any]) -> tuple[float, float]:
+    """(reserve, idle cash) in dollars for a lineup of `books`. Two figures, never
+    one: idle cash is not reserve, no book can trade it, and like the reserve it
+    is in no return denominator."""
+    reserve = reserve_master(settings)
+    idle = float(CASH_OUTSIDE_BOOKS_USD[books]) - reserve
+    if idle != (max(CASH_OUTSIDE_BOOKS_USD) - books) * starting_capital(settings, "live"):
+        raise ValueError(f"{books} books: ${CASH_OUTSIDE_BOOKS_USD[books]} outside the books does not agree "
+                         "with the registered reserve and book capital")
+    return reserve, idle
+
+
 def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
     """`settings` as they stand for a run that started at `at`."""
     block = settings.get("go_live")
@@ -171,6 +187,10 @@ def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
         if not ((settings.get("venue_account") or {}).get("live") or {}).get("since"):
             raise ValueError("venue_account.live.since is not set: the live account would go unchecked")
         cohort = _go_cohort(block, record, settings)
+        if record["cash_outside_books_usd"] != CASH_OUTSIDE_BOOKS_USD.get(len(cohort)):
+            raise ValueError(f"cash_outside_books_usd {record['cash_outside_books_usd']!r} is not the "
+                             f"registered figure for {len(cohort)} books")
+        _, idle = live_cash_outside_books(len(cohort), settings)
     except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
         status["problem"] = f"{type(e).__name__}: {e}"
         settings["_go_live"] = status
@@ -179,6 +199,7 @@ def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
     settings["phase"] = block["phase"]
     settings["capital_structure"]["live_cohort_keys"] = cohort
     settings["capital_structure"]["live_cohort_book_count"] = len(cohort)
+    settings["capital_structure"]["idle_cash_usd"] = idle
     for k in cohort:
         settings["models"][k]["cohort"] = "refreshed"      # one peer group: the live arms
     for k in block["cohort"]:
@@ -616,7 +637,8 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
 
     Returns `cash_tolerance_usd`, `position_tolerance_usd` and
     `unallocated_cash_usd`. For `live` the
-    unallocated cash is `reserve_master()` by construction; for `broker_paper`
+    unallocated cash is `reserve_master()` by construction, and a four-book Go
+    adds `idle_cash_usd` as a term of its own; for `broker_paper`
     it must be set explicitly in `reconciliation.unallocated_cash_usd`, else
     `PendingReconciliationBaselineError`.
     """
@@ -629,8 +651,10 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
     if "position_tolerance_usd" not in rec:
         raise PendingReconciliationBaselineError(
             "reconciliation.position_tolerance_usd is not set in config/settings.json")
+    idle = 0.0
     if mode == "live":
         unallocated = reserve_master(settings)
+        idle = float((settings.get("capital_structure") or {}).get("idle_cash_usd", 0.0))
     else:
         configured = (rec.get("unallocated_cash_usd") or {}).get(mode)
         if configured is None:
@@ -642,7 +666,7 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
         unallocated = float(configured)
     return {"cash_tolerance_usd": float(rec["cash_tolerance_usd"]),
             "position_tolerance_usd": float(rec["position_tolerance_usd"]),
-            "unallocated_cash_usd": float(unallocated)}
+            "unallocated_cash_usd": float(unallocated)} | ({"idle_cash_usd": idle} if idle else {})
 
 
 def book_aggregate_bound_usd(settings: dict[str, Any] | None = None) -> float:

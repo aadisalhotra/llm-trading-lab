@@ -15,7 +15,9 @@ SLOT = "2027-01-04T09:30"
 FIVE = ["cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "gemini"]
 FOUR = FIVE[:4]
 ENDED = {"claude", "claude_opus", "gpt", "grok", "cb_argon"}
-GO = {"decision": "GO", "from_slot": SLOT, "decided_on": "2027-01-02", "authority": "test"}
+GO = {"decision": "GO", "from_slot": SLOT, "decided_on": "2027-01-02", "authority": "test",
+      "cash_outside_books_usd": "500.00"}
+GO4 = GO | {"cohort": FOUR, "cash_outside_books_usd": "2500.00"}
 REAL_LOAD = [cl.load_settings]          # in a list: conftest replaces a plain binding with the simulator's
 RAW = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
 
@@ -74,7 +76,7 @@ def test_from_the_slot_without_a_go_the_lab_stays_on_paper(at):
 
 
 def test_the_record_alone_selects_four():
-    s = load(AFTER[0], GO | {"cohort": FOUR})
+    s = load(AFTER[0], GO4)
     assert s["mode"] == "live" and cl.live_cohort_keys(s) == FOUR
     assert cl.registered_capital_base(s) == 8000
     assert set(cl.active_model_keys(s, AFTER[0])) == set(FOUR) | {"deepseek"}
@@ -92,6 +94,11 @@ def test_the_record_alone_selects_four():
     json.dumps(GO | {"cohort": [*FIVE, "deepseek"]}), json.dumps(GO | {"cohort": []}),
     json.dumps(GO | {"cohort": FOUR + ["cb_grok"]}), json.dumps(GO | {"cohort": None}),
     json.dumps(GO | {"cohort": "gemini"}),
+    # Each figure only with its own lineup, and no other figure (H-OPS-245 item 2).
+    json.dumps(GO | {"cohort": FOUR}), json.dumps(GO | {"cash_outside_books_usd": "2500.00"}),
+    json.dumps(GO4 | {"cash_outside_books_usd": "2000.00"}), json.dumps(GO | {"cash_outside_books_usd": 500.0}),
+    json.dumps(GO | {"cash_outside_books_usd": "500.01"}), json.dumps(GO | {"cash_outside_books_usd": None}),
+    json.dumps({k: v for k, v in GO.items() if k != "cash_outside_books_usd"}),
 ])
 def test_an_invalid_record_stays_on_paper_and_says_so(record):
     s = load(AFTER[0], record)
@@ -114,6 +121,22 @@ def test_live_is_refused_with_the_account_unpinned():
     load(AFTER[0], GO)
     s = cl._apply_go_live(settings, AFTER[0].replace(tzinfo=ET))
     assert s["mode"] == "broker_paper" and "unchecked" in problem(s)
+
+
+def test_idle_cash_is_apart_from_the_reserve_and_in_no_denominator():
+    five, four = load(AFTER[0], GO), load(AFTER[0], GO4)
+    for s, base, idle in ((five, 10000, 0), (four, 8000, 2000)):
+        assert cl.live_cash_outside_books(cl.live_cohort_book_count(s), s) == (500, idle)
+        assert cl.registered_capital_base(s) == base and cl.reserve_master(s) == 500
+        assert base + 500 + idle == 10500
+        assert cl.reconciliation_params(s)["unallocated_cash_usd"] == 500
+    assert "idle_cash_usd" not in cl.reconciliation_params(five)
+    assert cl.reconciliation_params(four)["idle_cash_usd"] == 2000
+    assert "idle_cash_usd" not in cl.reconciliation_params(RAW)                 # paper: unchanged
+    with pytest.raises(KeyError):
+        cl.live_cash_outside_books(3, five)
+    with pytest.raises(ValueError):                                            # the registered figures must agree
+        cl.live_cash_outside_books(5, five | {"capital_structure": five["capital_structure"] | {"reserve_master_usd": 600}})
 
 
 def test_the_committed_block_is_the_registered_one():
@@ -168,7 +191,7 @@ def test_a_bare_date_reads_as_its_first_slot():
 
 
 @pytest.mark.parametrize("now", [BEFORE[0], AFTER[0], AFTER[-1]], ids=str)
-@pytest.mark.parametrize("record", [None, GO, GO | {"cohort": FOUR}], ids=["no-go", "go5", "go4"])
+@pytest.mark.parametrize("record", [None, GO, GO4], ids=["no-go", "go5", "go4"])
 def test_the_research_metrics_keep_every_book(monkeypatch, now, record):
     """A past month's figures must not change on the day a book stops."""
     from src.analytics import research_metrics as rm

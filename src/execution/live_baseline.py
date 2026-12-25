@@ -6,12 +6,10 @@ any book can place an order.
 
 BLOCKING (no live book trades; the run fails): a position or an open order in the
 account, an account that is not active or is blocked, anything that extends credit
-or allows a short (the registered live account is a cash account), or fractional
-trading off.
-
-NOT BLOCKING: cash that differs from books x capital + the reserve. The
-difference is written to the cent and sent as a CRITICAL, for a ledger entry that
-day. Beyond $1.00, level 2 halts the books as registered.
+or allows a short (the registered live account is a cash account), fractional
+trading off, or cash that is not $10,500.00 to the cent (hub H-OPS-245): the
+books' capital, the reserve, and with four books $2,000 idle. The three are
+recorded apart.
 
 The record, data/state/live_baseline.json, is written once and committed by that
 run. While it exists nothing is read. If a run trades and its record is lost, the
@@ -57,8 +55,8 @@ def read_live_account(get: Callable[..., Any]) -> dict[str, Any]:
             "positions": len(positions), "open_orders": len(orders)}
 
 
-def evaluate(reading: dict[str, Any], expected_cash: float) -> dict[str, Any]:
-    """{"blocking": [...], "noted": [...], "cash_difference_usd": "..."}. A field the venue does
+def evaluate(reading: dict[str, Any], *, books_cash: float, reserve: float, idle: float) -> dict[str, Any]:
+    """{"blocking": [...], "noted": [...], the cash figures}. A field the venue does
     not return is not a pass."""
     a, c = reading["account"], reading["configurations"]
     want = [
@@ -80,12 +78,17 @@ def evaluate(reading: dict[str, Any], expected_cash: float) -> dict[str, Any]:
     noted = [f"{name} is {got!r}, registered {exp!r}" for name, got, exp in (
         ("account.options_trading_level", a["options_trading_level"], 0),
         ("configurations.max_margin_multiplier", str(c["max_margin_multiplier"]), "1")) if got != exp]
-    difference = None
+    difference, expected = None, books_cash + reserve + idle
     if a["cash"] is None:
         blocking.append("account.cash is not returned")
     else:
-        difference = str((Decimal(str(a["cash"])) - Decimal(str(expected_cash))).quantize(Decimal("0.01")))
-    return {"blocking": blocking, "noted": noted, "expected_cash_usd": f"{expected_cash:.2f}",
+        exact = Decimal(str(a["cash"])) - Decimal(str(expected))
+        difference = str(exact.quantize(Decimal("0.01")))
+        if exact:
+            blocking.append(f"account.cash is {a['cash']}, registered {expected:.2f} (books {books_cash:.2f}, "
+                            f"reserve {reserve:.2f}, idle {idle:.2f}; difference {difference})")
+    return {"blocking": blocking, "noted": noted, "expected_cash_usd": f"{expected:.2f}",
+            "books_cash_usd": f"{books_cash:.2f}", "reserve_usd": f"{reserve:.2f}", "idle_cash_usd": f"{idle:.2f}",
             "cash_difference_usd": difference}
 
 
@@ -96,10 +99,11 @@ def require_baseline(broker: Any, settings: dict[str, Any], alert: Callable[...,
     registered state. Does nothing in any other mode or once the record exists."""
     if settings.get("mode") != "live" or RECORD.exists():
         return None
-    from ..config_loader import registered_capital_base, reserve_master
+    from ..config_loader import live_cash_outside_books, live_cohort_book_count, registered_capital_base
     try:
         reading = read_live_account(lambda path, params: broker._request("GET", path, params=params))
-        result = evaluate(reading, registered_capital_base(settings) + reserve_master(settings))
+        reserve, idle = live_cash_outside_books(live_cohort_book_count(settings), settings)
+        result = evaluate(reading, books_cash=registered_capital_base(settings), reserve=reserve, idle=idle)
         if result["blocking"]:
             raise LiveBaselineError("; ".join(result["blocking"]))
     except Exception as e:
@@ -110,10 +114,6 @@ def require_baseline(broker: Any, settings: dict[str, Any], alert: Callable[...,
     record = {"read_at": datetime.now(timezone.utc).isoformat(), "slot": slot,
               "books": settings["capital_structure"]["live_cohort_keys"], **reading, **result}
     RECORD.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8", newline="\n")
-    logger.info("Live baseline recorded: cash difference %s", result["cash_difference_usd"])
-    if Decimal(result["cash_difference_usd"]) != 0:
-        alert("CRITICAL", f"Live account cash differs from the registered figure by ${result['cash_difference_usd']}",
-              f"Expected ${result['expected_cash_usd']}, the account holds ${reading['account']['cash']}. "
-              "Trading goes on; beyond $1.00 the cycle's reconciliation halts the books. A ledger entry is "
-              "owed today.", {"slot": slot}, kind="live_baseline", dedup_key="live_baseline_cash")
+    logger.info("Live baseline recorded: cash %s (books %s, reserve %s, idle %s)", result["expected_cash_usd"],
+                result["books_cash_usd"], result["reserve_usd"], result["idle_cash_usd"])
     return record
