@@ -114,6 +114,9 @@ class ReconciliationResult:
     # Cash the venue holds that no book owns: the registered baseline
     # (config reconciliation.unallocated_cash_usd; live: the master reserve).
     unallocated_cash: float = 0.0
+    # The capital of a live book the Go left out (H-RES-151). Not reserve, and
+    # no book's: its own term, in the record only when there is any.
+    idle_cash: float = 0.0
     # Residual cash left by administrative probe orders
     # (src/execution/administrative.py). Its own term, folded into neither of
     # the others, so a divergence can be attributed.
@@ -130,8 +133,8 @@ class ReconciliationResult:
 
     @property
     def expected_cash(self) -> float:
-        """What the venue should hold: the three cash terms, summed explicitly."""
-        return self.book_cash + self.unallocated_cash + self.probe_cash
+        """What the venue should hold: the cash terms, summed explicitly."""
+        return self.book_cash + self.unallocated_cash + self.idle_cash + self.probe_cash
 
     @property
     def expected_positions(self) -> dict[str, float]:
@@ -151,6 +154,7 @@ class ReconciliationResult:
             "cycle_id": self.cycle_id, "timestamp": self.timestamp,
             "books": self.books, "clean": self.clean,
             "book_cash": self.book_cash, "unallocated_cash": self.unallocated_cash,
+            **({"idle_cash": self.idle_cash} if self.idle_cash else {}),
             "probe_cash": self.probe_cash, "expected_cash": self.expected_cash,
             "broker_cash": self.broker_cash,
             "book_positions": self.book_positions, "probe_positions": self.probe_positions,
@@ -184,6 +188,7 @@ def reconcile(portfolios: list[Portfolio], broker: BrokerClient,
              cycle_id: str, *, cash_tolerance_usd: float,
              unallocated_cash_usd: float,
              position_tolerance_usd: float,
+             idle_cash_usd: float = 0.0,
              probe_cash_usd: float = 0.0,
              probe_positions: dict[str, float] | None = None,
              ) -> ReconciliationResult:
@@ -244,7 +249,7 @@ def reconcile(portfolios: list[Portfolio], broker: BrokerClient,
         book_cash=sum(p.cash for p in portfolios),
         broker_cash=float(account.get("cash") or 0.0),
         book_positions=_dust(book_positions), broker_positions=broker_positions,
-        unallocated_cash=unallocated_cash_usd, probe_cash=probe_cash_usd,
+        unallocated_cash=unallocated_cash_usd, idle_cash=idle_cash_usd, probe_cash=probe_cash_usd,
         probe_positions=dict(probe_positions or {}),
     )
 

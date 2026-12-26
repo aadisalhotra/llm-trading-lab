@@ -104,6 +104,7 @@ def eod(monkeypatch):
         sp(pipeline, "CycleBarrier", lambda **k: None)
         sp(pipeline, "rotation_tick", lambda *_: 0)
         sp(pipeline, "venue_book_keys", lambda keys, s: keys)
+        sp(pipeline, "account_book_keys", lambda s, on=None: [])
         sp(pipeline, "run_post_cycle_reconciliation", lambda *a: calls["recon"].append(a[1]))
         sp(pipeline, "write_session_descriptor", lambda *a: calls["descriptor"].append(a[0]))
         sp(pipeline, "record_data_availability", lambda **k: calls["availability"].append(k))

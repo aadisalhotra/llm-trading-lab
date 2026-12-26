@@ -1,0 +1,78 @@
+name: Live account check
+
+# Go/No-Go item 3: after the PI sets ALPACA_LIVE_KEY, ALPACA_LIVE_SECRET and
+# VENUE_ACCOUNT_LIVE, this reads the live account back against the registered
+# settings, before the first live session.
+#
+# READ-ONLY. scripts/live_account_check.py makes GET requests with the standard
+# library and imports neither the broker client nor the executor. Dispatch only,
+# never scheduled. contents: read; it commits nothing and changes no mode.
+on:
+  workflow_dispatch:
+    inputs:
+      sonnet_arm:
+        description: "Claude Sonnet arm"
+        type: choice
+        options: ["cb_sonnet", "claude", "excluded"]
+        default: "cb_sonnet"
+      opus_arm:
+        description: "Claude Opus arm"
+        type: choice
+        options: ["cb_opus", "claude_opus", "excluded"]
+        default: "cb_opus"
+      openai_arm:
+        description: "OpenAI arm"
+        type: choice
+        options: ["cb_astra", "gpt", "excluded"]
+        default: "cb_astra"
+      xai_arm:
+        description: "xAI arm"
+        type: choice
+        options: ["cb_grok", "grok", "excluded"]
+        default: "cb_grok"
+      google_arm:
+        description: "Google arm"
+        type: choice
+        options: ["gemini", "excluded"]
+        default: "gemini"
+      idle_cash:
+        description: "Idle cash, as the Go record will state it (2000.00 for each arm excluded and funded)"
+        type: choice
+        options: ["0.00", "2000.00", "4000.00"]
+        default: "0.00"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          # The production lock, exactly as intraday.yml installs it.
+          python -m pip install "pip==26.2.2"
+          pip install --no-deps -r requirements.txt
+          pip check
+
+      - name: Read the live account back
+        env:
+          ALPACA_LIVE_KEY: ${{ secrets.ALPACA_LIVE_KEY }}
+          ALPACA_LIVE_SECRET: ${{ secrets.ALPACA_LIVE_SECRET }}
+          VENUE_ACCOUNT_LIVE: ${{ secrets.VENUE_ACCOUNT_LIVE }}
+          LINEUP: ${{ inputs.sonnet_arm }},${{ inputs.opus_arm }},${{ inputs.openai_arm }},${{ inputs.xai_arm }},${{ inputs.google_arm }}
+          IDLE_CASH: ${{ inputs.idle_cash }}
+        run: python scripts/live_account_check.py --lineup "$LINEUP" --idle-cash "$IDLE_CASH"

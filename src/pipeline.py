@@ -57,6 +57,10 @@ from .config_loader import (
     ensure_dirs,
     load_env,
     load_settings,
+    account_book_keys,
+    barrier_seats,
+    set_run_instant,
+    slot_label,
     load_universe,
     active_model_keys,
     handover_rules_apply,
@@ -67,6 +71,7 @@ from .config_loader import (
 )
 from .dashboard import build_dashboard_payload
 from .execution.account_pin import VenueAccountMismatch
+from .execution.live_baseline import require_baseline
 from .data import (
     fetch_index_data,
     fetch_intraday_data,
@@ -1287,8 +1292,9 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     load_env()
     ensure_dirs()
     logger = configure_logging()
-    settings = load_settings()
     run_date = datetime.now(EASTERN)
+    set_run_instant(run_date)       # the slot that decides paper or live (config_loader, go-live)
+    settings = load_settings()
     is_eod = (mode == "end-of-day")
 
     # force_trade implies force
@@ -1315,6 +1321,19 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
     # run -> chain self-chain. This CRITICAL line is the second line of defence
     # and the one that lands in the committed pipeline log.
     alert_preflight(channels=(preflight.DAILY,), settings=settings, strict=False)
+
+    go_live = settings.get("_go_live") or {}
+    if go_live.get("problem"):
+        logger.error("GO-LIVE block or record invalid; running in %s: %s", settings["mode"], go_live["problem"])
+        send_alert("CRITICAL", "Go-live record or settings invalid: the lab is on paper",
+                   f"The run's slot is at or after the go-live slot, but the go_live block or "
+                   f"data/state/go_live.json cannot be used ({go_live['problem']}). No live order is "
+                   f"placed. If live books already exist, they are refused until this is repaired and "
+                   f"their positions are not watched by the stops.",
+                   {"slot": go_live["slot"]}, kind="go_live_invalid", dedup_key="go_live_invalid")
+    elif go_live:
+        logger.info("Go-live slot reached: %s", f"LIVE with {go_live['cohort']}" if go_live["live"]
+                    else "no Go record, staying on paper")
 
     # Market-hours guard. Only --force-trade bypasses this — bare --force
     # used to bypass it but that let weekend/holiday "force" runs execute
@@ -1524,7 +1543,9 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
         _v_slot = venue_slot_identifier(_v_boundary)
         _v_enforced = venue_check_enforced(settings, _v_slot)
         try:
-            _vbooks = venue_book_keys(active_model_keys(settings, run_date), settings)
+            # Every book in the account, an ended one included: the check sums
+            # them against the venue. Only active books are ever withheld.
+            _vbooks = account_book_keys(settings, run_date)
             _v_rows = run_shadow_check(
                 settings, _vbooks, datetime.now(timezone.utc),
                 scope=_v_scope, boundary=_v_boundary)
@@ -1537,7 +1558,8 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                 raise
             logger.exception("(V) shadow check could not start: %s", e)
             _v_rows = []
-        v_withheld = withheld_books(_v_rows)
+        v_withheld = {b: c for b, c in withheld_books(_v_rows).items()
+                      if b in active_model_keys(settings, run_date)}
         for _cls in sorted(set(v_withheld.values())):
             _cls_books = sorted(b for b, c in v_withheld.items() if c == _cls)
             logger.error("(V) ENFORCING: %s withheld (%s)", ", ".join(_cls_books), _cls)
@@ -1668,6 +1690,9 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
                    kind="venue_account_mismatch",
                    dedup_key=f"venue_account_mismatch:{run_date.strftime('%Y-%m-%d')}")
         raise
+    # The first live run reads the account back before any book can order. It
+    # raises, and the tick fails, when the account is not as registered.
+    require_baseline(executor.broker, settings, send_alert, slot=slot_label(run_date))
 
     # Randomize universe ticker order ONCE per pipeline run — all models see
     # the same shuffled order for fairness, but the order differs across runs
@@ -1718,6 +1743,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
             t=rotation_tick(run_date),
             registration_timeout=float(exec_cfg.get("barrier_registration_timeout_seconds", 300.0)),
             release_timeout=float(exec_cfg.get("barrier_release_timeout_seconds", 120.0)),
+            seats=barrier_seats(executor.settings),
         )
 
     def _run_model_threadsafe(model_key: str, cfg: dict) -> dict:
@@ -1787,7 +1813,7 @@ def run_pipeline(mode: str = "intraday", force: bool = False,
         try:
             run_post_cycle_reconciliation(
                 executor.broker, executor.cycle_id,
-                venue_book_keys([mk for mk, _ in enabled_models], executor.settings))
+                account_book_keys(executor.settings, run_date))
         except Exception as e:
             logger.exception("Reconciliation failed to run: %s", e)
             send_alert("CRITICAL", "G-BOOK reconciliation could not run",

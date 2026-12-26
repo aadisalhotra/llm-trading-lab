@@ -255,7 +255,10 @@ def test_the_workflow_is_dispatch_only_read_only_and_runs_both_environments():
     assert runs[0]["if"] is None and runs[1]["if"] == "${{ always() }}"
     install = next(s["run"] for s in steps if s["name"] == "Install dependencies")
     assert "pip install --no-deps -r requirements.txt" in install and "pip check" in install
-    assert set(runs[0]["env"]) == _venue_env("intraday.yml", "Run pipeline")
+    # The paper half of the pipeline's: the live half is live_account_check.yml's.
+    live = {"ALPACA_LIVE_KEY", "ALPACA_LIVE_SECRET", "VENUE_ACCOUNT_LIVE"}
+    assert _venue_env("intraday.yml", "Run pipeline") - set(runs[0]["env"]) == live
+    assert set(runs[0]["env"]) == _venue_env("intraday.yml", "Run pipeline") - live
     assert set(runs[1]["env"]) == _venue_env("barrier_probe.yml", "Run barrier probe")
     # Every env value is a secret reference, by its own name.
     for s in runs:

@@ -79,7 +79,7 @@ from scripts import order_id_set_difference as b5  # noqa: E402
 from scripts.export_venue_history import (  # noqa: E402
     assert_no_secret, fetch_activities, fetch_orders, flatten_orders, scrub)
 from src import nyse_calendar  # noqa: E402
-from src.config_loader import force_utf8_console, load_env, load_settings  # noqa: E402
+from src.config_loader import force_utf8_console, load_env, load_settings, set_run_instant  # noqa: E402
 from src.execution import account_pin  # noqa: E402
 from src.execution.broker import BrokerAPIError, BrokerClient, book_from_order_id  # noqa: E402
 
@@ -313,13 +313,17 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     load_env()
+    # The session's own mode, not the clock's: a late run for 2026-12-31 that
+    # starts after the go-live slot still reads the paper account.
+    now = datetime.now(timezone.utc)
+    session = last_finished_session(now)
+    set_run_instant(datetime.combine(session, time(15, 30), EASTERN))
     settings = load_settings()
     mode = settings["mode"]
     if mode not in b5.VENUE_MODES:
         logger.error("mode is %r; there is no venue account to read", mode)
         return 2
-    now = datetime.now(timezone.utc)
-    session, out, stamp = last_finished_session(now), args.out / mode, now.isoformat()
+    out, stamp = args.out / mode, now.isoformat()
     code, lines = 0, []
     try:
         client = Reader(BrokerClient(mode))

@@ -116,6 +116,52 @@ the tail of a tick (it never blocks trading; the tick is already complete).
   `is_market_open_now()`. Complements this watchdog; does not replace it (it runs
   on GitHub, so it can't survive a GitHub-wide outage the way this can).
 
+## The go-live switch (2027-01-04)
+
+`src/config_loader.py` decides paper or live for the whole run, from the slot
+the run started in. It is live only if both hold:
+
+1. the slot is at or after `go_live.from_slot` in `config/settings.json`;
+2. a valid Go record is committed at `data/state/go_live.json`.
+
+| On `main` | From the go-live slot |
+|---|---|
+| No record | Paper. The run log says "no Go record, staying on paper". |
+| A valid record and the fresh live books | Live. |
+| A record or `go_live` block that cannot be used | Paper, with a CRITICAL each day. |
+| The record without the books, or the books without the record | The run stops before any order: the books' epoch does not match the mode. |
+
+**The lineup** is five books, one an arm: `cb_sonnet`, `cb_opus`, `cb_astra`,
+`cb_grok` and `gemini`. The gates decide it (H-RES-152). The Go record states all
+nine books' results (`gates`) and the lineup (`cohort`), and the lab works the
+lineup out again: an arm's target if it passed, else its registered fallback
+(`claude`, `claude_opus`, `gpt`, `grok`, in that order) if that passed, else the
+arm is left out. A record whose lineup is anything else cannot be used, nor can
+one with fewer than three arms. The Google arm has only `gemini`. A live fallback
+takes its target's place in the barrier's rotation.
+
+The four fallbacks and `cb_argon` end at the same slot (`models.<key>.ends_at_slot`),
+except a fallback the Go record chose: its December book is closed and archived
+like the rest, and it starts a fresh $2,000 live book. A target not chosen ends
+at the slot too. An ended book still counts in the paper account's
+reconciliation, because its shares and cash are still there.
+
+The first live run reads the account back before any order and writes
+`data/state/live_baseline.json`. "Live account is not as registered" means it
+stopped and placed nothing: correct the account, and the next run tries again.
+The account must hold exactly $2,000 a live book, the $500 reserve and the idle
+cash the Go record states: "0.00" with five books, and "2000.00" for each arm
+left out, less any the account was never funded for. One cent off stops it. No book can trade the idle
+cash, it is in no return, and it is recorded apart from the reserve (`idle_cash`).
+If the owner withdraws it: outside market hours, with a ledger entry and the Go
+record's figure changed the same evening (H-RES-151).
+
+Never delete the Go record to stop trading: the runs would then fail on the live
+books, and nothing would watch their stops.
+
+The books and the record are written by `scripts/golive_transition.py`, after a
+Go and only on the hub's sign-off.
+
 ## Known blind spot — data completeness is not deploy freshness
 
 **Logged 2026-08-10 for the mid-month batch. Not fixed; scoped here so the next

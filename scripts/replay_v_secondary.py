@@ -139,7 +139,7 @@ def main() -> int:
         for k, v in dpos.items():
             broker_pos[k] = broker_pos.get(k, 0.0) + v
         broker_pos = {k: v for k, v in broker_pos.items() if abs(v) > NO_POSITION}
-        exp_cash = t["book_cash"] + t1["unallocated_cash"] + t1["probe_cash"]
+        exp_cash = t["book_cash"] + t1["unallocated_cash"] + t1.get("idle_cash", 0.0) + t1["probe_cash"]
         exp_pos = dict(_dict(t["book_positions"]))
         for k, v in _dict(t1["probe_positions"]).items():
             exp_pos[k] = exp_pos.get(k, 0.0) + v

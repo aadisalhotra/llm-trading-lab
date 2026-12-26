@@ -407,6 +407,7 @@ def tick(monkeypatch, tmp_path):
             "CycleBarrier": lambda **k: calls["barrier"].append(sorted(k["expected_books"])),
             "rotation_tick": lambda *_: 0,
             "venue_book_keys": lambda keys, s: [k for k in keys if k in VENUE],
+            "account_book_keys": lambda s, on=None: list(VENUE),
             "effective_mode": lambda mk, s=None: "broker_paper" if mk in VENUE else "paper",
             "run_post_cycle_reconciliation": lambda *a: None,
             "write_session_descriptor": lambda *a: None,
@@ -489,26 +490,26 @@ def test_enforced_eod_suspends_only_the_withheld_books_stop_sweep(tick):
 
 
 def _first_call_fails():
-    """venue_book_keys raising on its first call, the one (V) makes, and
-    answering normally after (the barrier asks it again later)."""
+    """account_book_keys raising on its first call, the one (V) makes, and
+    answering normally after (the reconciliation asks it again later)."""
     seen = {"n": 0}
 
-    def f(keys, s):
+    def f(s, on=None):
         seen["n"] += 1
         if seen["n"] == 1:
             raise RuntimeError("cannot list books")
-        return [k for k in keys if k in VENUE]
+        return list(VENUE)
     return f
 
 
 def test_enforced_check_that_cannot_start_fails_the_tick(tick):
     with pytest.raises(RuntimeError, match="cannot list books"):
-        tick(INTRADAY, "intraday", [], True, overrides={"venue_book_keys": _first_call_fails()})
+        tick(INTRADAY, "intraday", [], True, overrides={"account_book_keys": _first_call_fails()})
 
 
 def test_shadow_check_that_cannot_start_costs_nothing(tick):
     rc, calls = tick(INTRADAY, "intraday", [], None,
-                     overrides={"venue_book_keys": _first_call_fails()})
+                     overrides={"account_book_keys": _first_call_fails()})
     assert rc == 0 and sorted(mk for mk, _ in calls["models"]) == list(BOOKS)
     assert calls["withholds"] == []
 
@@ -521,8 +522,8 @@ def test_a_check_that_cannot_start_fails_before_any_possible_order(tick):
     Executor and every book's run when the check starts."""
     seen = []
 
-    def fail_first(keys, s):
-        seen.append("venue_book_keys")
+    def fail_first(s, on=None):
+        seen.append("account_book_keys")
         raise RuntimeError("cannot list books")
 
     def executor():
@@ -535,8 +536,8 @@ def test_a_check_that_cannot_start_fails_before_any_possible_order(tick):
 
     with pytest.raises(RuntimeError, match="cannot list books"):
         tick(INTRADAY, "intraday", [], True, overrides={
-            "venue_book_keys": fail_first, "Executor": executor, "run_one_model": one_model})
-    assert seen == ["venue_book_keys"]                   # no Executor, no book run, no stop sweep
+            "account_book_keys": fail_first, "Executor": executor, "run_one_model": one_model})
+    assert seen == ["account_book_keys"]                 # no Executor, no book run, no stop sweep
 
     seen.clear()
     rc, calls = tick(INTRADAY, "intraday", [], True)     # control: the same tick, check starts
@@ -551,7 +552,7 @@ def test_the_check_precedes_the_stop_sweep_in_the_source():
     run_one_model's first possible order is _position_stop_sweep."""
     import inspect
     src = inspect.getsource(pipeline.run_pipeline)
-    check = src.index("_vbooks = venue_book_keys(")
+    check = src.index("_vbooks = account_book_keys(")
     reraise = src.index("raise", src.index("if _v_enforced:"))
     assert check < reraise < src.index("executor = Executor()") < src.index("run_one_model(")
     one = inspect.getsource(pipeline.run_one_model)

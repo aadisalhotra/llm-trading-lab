@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -77,9 +78,228 @@ def load_env() -> None:
         load_dotenv(env_path)
 
 
+# ------------------------------------------------------------------ go-live
+# The switch from broker_paper to live money (hub H-OPS-206/207/210).
+#
+# Two conditions, both required: the run's slot is at or after
+# settings.go_live.from_slot, and a valid Go record is committed at
+# data/state/go_live.json. Everything reads the settings through
+# load_settings(), so the whole process switches at one place.
+#
+# DEFAULT IS PAPER. Before the slot nothing here changes a byte of the settings.
+# From the slot on, no record means a No-Go and the lab stays on paper; a block
+# or record that is present and invalid also stays on paper, and is named in
+# settings["_go_live"]["problem"], which the pipeline sends as a CRITICAL.
+# After a Go, a record that disappears cannot put the live books on the
+# simulator: their state files are of the `live` epoch, and the epoch guard
+# (portfolio._assert_epoch) refuses them in any other mode.
+#
+# The slot is the run's, not the clock's: it is read from the instant the run
+# started (set_run_instant, or the process's first load_settings call), so a run
+# cannot change mode partway.
+GO_LIVE_RECORD = STATE_DIR / "go_live.json"
+_SLOT_RE = re.compile(r"\d{4}-\d{2}-\d{2}T(09:30|1[0-5]:[03]0)")
+_GO_LIVE_BLOCK_KEYS = {"from_slot", "phase", "cohort", "fallbacks"}
+EXCLUDED = "excluded"
+_GO_RECORD_KEYS = {"decision", "from_slot", "decided_on", "authority", "idle_cash_usd", "cohort", "gates"}
+# The gates decide each arm's book; nobody chooses (H-RES-152, on
+# docs/registrations/cohort_refresh_ruling.md sections 3 and 4).
+GO_MIN_ARMS = 3
+GO_MIN_SESSIONS = 15
+_SNAPSHOT_GATES = {"slots_decided": int, "slots_scheduled": int, "book_uncorrupted": bool, "identity_stable": bool}
+_TARGET_GATES = _SNAPSHOT_GATES | {"validated_sessions": int, "execution_integrity": bool}
+
+_run_instant: datetime | None = None
+
+
+def set_run_instant(at: datetime) -> None:
+    """Fix the instant this process's run started. The pipeline calls it first."""
+    global _run_instant
+    if at.tzinfo is None:
+        raise ValueError("the run instant must be timezone-aware")
+    _run_instant = at
+
+
+def run_instant() -> datetime:
+    """The run's start; fixed at the first call if nothing set it."""
+    global _run_instant
+    if _run_instant is None:
+        _run_instant = datetime.now(EASTERN)
+    return _run_instant
+
+
+def slot_label(at: datetime) -> str:
+    """The 30-minute ET slot `at` falls in, "YYYY-MM-DDTHH:MM". On the session
+    grid this is the slot identifier the boundary ledger, the spacing guard and
+    (V) use; labels compare as text in time order."""
+    et = at.replace(tzinfo=EASTERN) if at.tzinfo is None else at.astimezone(EASTERN)
+    return f"{et:%Y-%m-%dT%H}:{0 if et.minute < 30 else 30:02d}"
+
+
+def arm_books(block: dict[str, Any]) -> list[tuple[str, ...]]:
+    """For each arm, in the registered order, the books it may enter on: its
+    default, then its registered fallback if it has one (hub H-OPS-248). The
+    Google arm's default already is its fallback, so it has one book."""
+    five, fallbacks = list(block["cohort"]), dict(block["fallbacks"])
+    books = [(k, fallbacks[k]) if k in fallbacks else (k,) for k in five]
+    if not five or set(fallbacks) - set(five) or len({b for arm in books for b in arm}) != len(five) + len(fallbacks):
+        raise ValueError("settings.go_live names a book twice, or a fallback for no arm")
+    return books
+
+
+def _gates_pass(book: str, row: Any, target: bool) -> bool:
+    """Whether `book` passed its gates. A target: 15 validated sessions,
+    completeness of at least 0.80, an uncorrupted book, stable identity and
+    execution integrity. A snapshot: the middle three. A result that is missing
+    or of another type is an error, never a failed gate."""
+    kinds = _TARGET_GATES if target else _SNAPSHOT_GATES
+    if not isinstance(row, dict) or set(row) != set(kinds) or any(type(row[k]) is not t for k, t in kinds.items()):
+        raise ValueError(f"gates.{book} does not state exactly {sorted(kinds)}")
+    decided, scheduled = row["slots_decided"], row["slots_scheduled"]
+    if not 0 <= decided <= scheduled or scheduled == 0 or row.get("validated_sessions", 0) < 0:
+        raise ValueError(f"gates.{book} holds an impossible count")
+    return (100 * decided >= 80 * scheduled and row["book_uncorrupted"] and row["identity_stable"]
+            and (not target or (row["validated_sessions"] >= GO_MIN_SESSIONS and row["execution_integrity"])))
+
+
+def go_gates_lineup(gates: Any, block: dict[str, Any]) -> list[str]:
+    """The lineup the gate results give: each arm's target if it passed, else its
+    fallback if that passed, else nothing. All nine books' results are required,
+    whether or not a fallback is needed (H-RES-152 section 2). The Google arm's
+    target, cb_argon, has already failed identity: its one book is a snapshot."""
+    arms = arm_books(block)
+    if not isinstance(gates, dict) or set(gates) != {b for arm in arms for b in arm}:
+        raise ValueError(f"gates does not state every book's results: {[b for arm in arms for b in arm]}")
+    passed = {b: _gates_pass(b, gates[b], b in block["fallbacks"]) for arm in arms for b in arm}
+    return [next(b for b in arm if passed[b]) for arm in arms if any(passed[b] for b in arm)]
+
+
+def _enough_arms(named: list[str]) -> None:
+    if len(named) < GO_MIN_ARMS:
+        raise ValueError(f"{len(named)} arms: a Go with fewer than {GO_MIN_ARMS} needs a Research ruling "
+                         f"and an amendment row first (H-RES-152 section 1.3)")
+
+
+def go_agreed(named: Any, gates: Any, block: dict[str, Any]) -> None:
+    """Raise unless `named` is the lineup the gates give, and long enough."""
+    derived = go_gates_lineup(gates, block)
+    if named != derived:
+        raise ValueError(f"cohort {named} is not what the gate results give: {derived}")
+    _enough_arms(derived)
+
+
+def _go_cohort(block: dict[str, Any], record: dict[str, Any],
+               settings: dict[str, Any]) -> list[str]:
+    """The live lineup: the one the Go record names, which must be the one its own
+    gate results give (H-RES-152 section 1.1)."""
+    named = record["cohort"]
+    go_agreed(named, record["gates"], block)
+    for k in named:
+        cfg = (settings.get("models") or {}).get(k) or {}
+        # A fallback ends at this slot unless the Go chooses it. No other end is allowed.
+        end = block["from_slot"] if k in block["fallbacks"].values() else None
+        if not cfg.get("enabled") or cfg.get("ends_at_slot") != end:
+            raise ValueError(f"cohort names {k}, which is not enabled or has another end")
+    return named
+
+
+def go_lineup(choices: str, settings: dict[str, Any]) -> list[str]:
+    """The lineup from one choice for each arm, in order, comma-separated: a book
+    of that arm or "excluded". For the scripts; the run reads the Go record."""
+    arms = arm_books(settings["go_live"])
+    picked = [c.strip() for c in choices.split(",")]
+    if len(picked) != len(arms) or any(c != EXCLUDED and c not in arm for c, arm in zip(picked, arms)):
+        raise ValueError(f"lineup {choices!r} is not one choice for each arm, in order: "
+                         + ", ".join("|".join((*arm, EXCLUDED)) for arm in arms))
+    named = [c for c in picked if c != EXCLUDED]
+    _enough_arms(named)
+    return named
+
+
+def barrier_seats(settings: dict[str, Any]) -> dict[str, str]:
+    """{fallback: its target} for the fallbacks that are live: each takes its
+    target's place in the barrier's rotation (H-RES-152 section 1.4 item 3).
+    Empty on paper, and with every target in."""
+    if settings.get("mode") != "live":
+        return {}
+    live = live_cohort_keys(settings)
+    return {f: t for t, f in ((settings.get("go_live") or {}).get("fallbacks") or {}).items() if f in live}
+
+
+def go_idle_cash(stated: Any, books: int, settings: dict[str, Any]) -> float:
+    """The idle cash a Go record states, in dollars (H-RES-151 section 2).
+
+    Idle cash is the capital of a book the Go left out, still in the account. No
+    book owns it or can trade it; it is not reserve, and it is in no return
+    denominator. The record states it: for each arm left out, its registered
+    capital, or nothing if the account was never funded for it. So "0.00" with
+    five books, and "0.00", "2000.00" or "4000.00" with three. Anything else is
+    refused."""
+    left_out = len(settings["go_live"]["cohort"]) - books
+    accepted = [f"{n * starting_capital(settings, 'live'):.2f}" for n in range(left_out + 1)]
+    if not isinstance(stated, str) or stated not in accepted:
+        raise ValueError(f"idle_cash_usd {stated!r} with {books} books is none of {accepted}")
+    return float(stated)
+
+
+def idle_cash(settings: dict[str, Any]) -> float:
+    """What the Go record stated, in live mode; 0 otherwise."""
+    return float((settings.get("capital_structure") or {}).get("idle_cash_usd", 0.0))
+
+
+def _apply_go_live(settings: dict[str, Any], at: datetime) -> dict[str, Any]:
+    """`settings` as they stand for a run that started at `at`."""
+    block = settings.get("go_live")
+    if block is None:
+        return settings
+    status: dict[str, Any] = {"live": False, "problem": None, "slot": slot_label(at)}
+    try:
+        block = {k: v for k, v in block.items() if not k.startswith("_")}
+        if set(block) != _GO_LIVE_BLOCK_KEYS or not _SLOT_RE.fullmatch(str(block["from_slot"])):
+            raise ValueError("settings.go_live is malformed")
+        if status["slot"] < block["from_slot"]:
+            return settings
+        if not GO_LIVE_RECORD.exists():
+            settings["_go_live"] = status
+            return settings
+        record = json.loads(GO_LIVE_RECORD.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or not _GO_RECORD_KEYS <= set(record) <= _GO_RECORD_KEYS | {"cohort"}:
+            raise ValueError("the Go record does not hold exactly the registered fields")
+        if record["decision"] != "GO" or record["from_slot"] != block["from_slot"]:
+            raise ValueError("the Go record is not a GO for this slot")
+        if not (str(record["authority"]).strip() and date.fromisoformat(record["decided_on"])):
+            raise ValueError("the Go record names no authority")
+        if not ((settings.get("venue_account") or {}).get("live") or {}).get("since"):
+            raise ValueError("venue_account.live.since is not set: the live account would go unchecked")
+        cohort = _go_cohort(block, record, settings)
+        idle = go_idle_cash(record["idle_cash_usd"], len(cohort), settings)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+        status["problem"] = f"{type(e).__name__}: {e}"
+        settings["_go_live"] = status
+        return settings
+    settings["mode"] = "live"
+    settings["phase"] = block["phase"]
+    settings["capital_structure"]["live_cohort_keys"] = cohort
+    settings["capital_structure"]["live_cohort_book_count"] = len(cohort)
+    settings["capital_structure"]["idle_cash_usd"] = idle
+    for k in cohort:
+        settings["models"][k]["cohort"] = "refreshed"      # one peer group: the live arms
+        # A chosen fallback goes on, as a fresh live book: its December series was
+        # closed and archived by the transition, and the epoch guard refuses the old one.
+        settings["models"][k].pop("ends_at_slot", None)
+    for k in block["cohort"]:
+        if k not in cohort:
+            # Ended, not disabled: its record stays in every past window.
+            settings["models"][k]["ends_at_slot"] = block["from_slot"]
+    settings["_go_live"] = status | {"live": True, "record": record, "cohort": cohort}
+    return settings
+
+
 def load_settings() -> dict[str, Any]:
+    """config/settings.json as it stands for this process's run (see go-live above)."""
     with open(CONFIG_DIR / "settings.json", "r", encoding="utf-8") as f:
-        return json.load(f)
+        settings = json.load(f)
+    return _apply_go_live(settings, run_instant())
 
 
 class PendingCapitalError(RuntimeError):
@@ -298,7 +518,7 @@ def tick_deadline_seconds(settings: dict[str, Any] | None = None) -> float | Non
 # ---------------------------------------------------------------- December
 # plumbing (a)/(c), cohort_refresh_ruling.md rev. 2 sections 3 and 4.
 #
-# Three dates govern a book, each read here and nowhere else:
+# Four settings govern a book, each read here and nowhere else:
 #   models.<key>.active_from  ET date of the book's first session. Before it the
 #       book is not run, valued, reconciled, reported or watched: it does not
 #       exist yet. The refreshed arms' shakedown starts 2026-12-01 (section 3
@@ -307,6 +527,10 @@ def tick_deadline_seconds(settings: dict[str, Any] | None = None) -> float | Non
 #       public surface (dashboard, leaderboard, daily report). Hub H-OPS-07
 #       ruling 1: no cb_* book is public before the open of 2026-12-07; the
 #       shakedown books never are. Absent: public whenever active.
+#   models.<key>.ends_at_slot  the first slot the book is absent from (hub
+#       H-OPS-210/237: the four fallbacks and cb_argon, 2027-01-04T09:30). In
+#       live mode a fallback the Go record chose has no end, and a target it did
+#       not choose ends at that slot (hub H-OPS-248).
 #   handover.date             ET date from which the snapshots and DeepSeek
 #       come under the tick deadline D and the finish-reason rule (H-OPS-14),
 #       as the refreshed arms are from their first session. The venue cohort
@@ -335,13 +559,30 @@ def book_active_from(model_key: str, settings: dict[str, Any] | None = None) -> 
     return date.fromisoformat(raw) if raw else None
 
 
+def book_ended(model_key: str, settings: dict[str, Any] | None = None,
+               on: datetime | date | None = None) -> bool:
+    """True once `on` (default: now) is at or after the book's end,
+    models.<key>.ends_at_slot. The end is a slot, never a clock time: the book
+    runs through every slot and end-of-day pass before it and is absent from it.
+    A date without a time is read as that day's first slot."""
+    settings = settings if settings is not None else load_settings()
+    end = _model_cfg(model_key, settings).get("ends_at_slot")
+    if end is None:
+        return False
+    if not _SLOT_RE.fullmatch(str(end)):
+        raise ValueError(f"models.{model_key}.ends_at_slot is {end!r}, not a slot (YYYY-MM-DDTHH:MM)")
+    if isinstance(on, date) and not isinstance(on, datetime):
+        return f"{on.isoformat()}T09:30" >= end
+    return slot_label(on or datetime.now(EASTERN)) >= end
+
+
 def book_active(model_key: str, settings: dict[str, Any] | None = None,
                 on: datetime | date | None = None) -> bool:
-    """True if `model_key` is enabled and its first session (active_from) is
-    on or before the ET date of `on` (default: now)."""
+    """True if `model_key` is enabled, its first session (active_from) is on or
+    before the ET date of `on` (default: now), and it has not ended."""
     settings = settings if settings is not None else load_settings()
     cfg = _model_cfg(model_key, settings)
-    if not cfg.get("enabled", True):
+    if not cfg.get("enabled", True) or book_ended(model_key, settings, on):
         return False
     start = book_active_from(model_key, settings)
     return start is None or _et_date(on) >= start
@@ -438,6 +679,22 @@ def venue_book_keys(enabled_keys: list[str],
             if effective_mode(k, settings) in _VENUE_MODES]
 
 
+def account_book_keys(settings: dict[str, Any] | None = None,
+                      on: datetime | date | None = None) -> list[str]:
+    """Every book whose cash and positions are in the venue account at `on`: the
+    set that must be summed to compare the books with the account.
+
+    Wider than venue_book_keys(active books), which says who trades: a venue book
+    that has ended still owns what it holds there, and so does one (V) left out
+    of the tick. Leaving either out of the sum makes its cash and positions look
+    unexplained, and halts every venue book."""
+    settings = settings if settings is not None else load_settings()
+    if settings.get("mode", "paper") not in _VENUE_MODES:
+        return []
+    return [k for k in live_cohort_keys(settings)
+            if book_active(k, settings, on) or book_ended(k, settings, on)]
+
+
 def registered_capital_base(settings: dict[str, Any] | None = None,
                             mode: str | None = None) -> float:
     """Total registered capital for `mode` — the ONLY valid return denominator.
@@ -467,7 +724,8 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
 
     Returns `cash_tolerance_usd`, `position_tolerance_usd` and
     `unallocated_cash_usd`. For `live` the
-    unallocated cash is `reserve_master()` by construction; for `broker_paper`
+    unallocated cash is `reserve_master()` by construction, and a four-book Go
+    adds `idle_cash_usd` as a term of its own; for `broker_paper`
     it must be set explicitly in `reconciliation.unallocated_cash_usd`, else
     `PendingReconciliationBaselineError`.
     """
@@ -480,8 +738,10 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
     if "position_tolerance_usd" not in rec:
         raise PendingReconciliationBaselineError(
             "reconciliation.position_tolerance_usd is not set in config/settings.json")
+    idle = 0.0
     if mode == "live":
         unallocated = reserve_master(settings)
+        idle = idle_cash(settings)
     else:
         configured = (rec.get("unallocated_cash_usd") or {}).get(mode)
         if configured is None:
@@ -493,7 +753,7 @@ def reconciliation_params(settings: dict[str, Any] | None = None,
         unallocated = float(configured)
     return {"cash_tolerance_usd": float(rec["cash_tolerance_usd"]),
             "position_tolerance_usd": float(rec["position_tolerance_usd"]),
-            "unallocated_cash_usd": float(unallocated)}
+            "unallocated_cash_usd": float(unallocated)} | ({"idle_cash_usd": idle} if idle else {})
 
 
 def book_aggregate_bound_usd(settings: dict[str, Any] | None = None) -> float:

@@ -183,6 +183,15 @@ def test_live_baseline_is_derived_from_the_reserve_not_configurable():
     assert config_loader.reconciliation_params(s)["unallocated_cash_usd"] == 500.0
 
 
+def test_idle_cash_is_its_own_term_and_only_there_when_there_is_any(monkeypatch):
+    kw = dict(cash_tolerance_usd=1.0, unallocated_cash_usd=500.0, position_tolerance_usd=1.0)
+    r = rec.reconcile([book("a", 8000.0)], FakeBroker(10500.0), "c", idle_cash_usd=2000.0, **kw)
+    assert r.clean and (r.unallocated_cash, r.idle_cash, r.expected_cash) == (500.0, 2000.0, 10500.0)
+    assert r.to_dict()["idle_cash"] == 2000.0
+    without = rec.reconcile([book("a", 8000.0)], FakeBroker(10500.0), "c", **kw)
+    assert not without.clean and "idle_cash" not in without.to_dict()
+
+
 def test_shipped_settings_resolve_for_live():
     p = config_loader.reconciliation_params(config_loader.load_settings(), "live")
     assert p == {"cash_tolerance_usd": 1.0, "position_tolerance_usd": 1.0,

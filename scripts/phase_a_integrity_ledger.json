@@ -5358,6 +5358,36 @@
         "row": "Kept. The third row of data/venue_nightly/broker_paper/set_difference_2026-12.jsonl stands as written; this entry explains it.",
         "capture": "The same run credited nothing of 12-24 to 12-23: the session's fills by book and its fees are the same in the second and third capture rows, and its ten new activity rows are dated 2026-12-24. Only account_cash moved, 92280.48 to 92280.3, because the account had traded again. For 2026-12-23 the second row's cash is the session's.",
         "fix": "This commit. A session's comparison counts orders up to the end of its ET date, on both sides. A run that starts between 09:00 ET and that day's end-of-day commit on a session day compares nothing and records not_run; from 20:30 ET it always compares. Later orders are compared on their own night. account_cash is null once the account has later activity."
+      },
+      {
+        "id": "go_live_switch_and_book_ends_2026_12_28",
+        "date": "2026-12-28",
+        "type": "registered_change",
+        "scope": "the change from broker paper to live money at the 2027-01-04 09:30 ET slot, and the end of five books at that slot",
+        "authority": "Hub H-OPS-206, H-OPS-207, H-OPS-210 and H-OPS-237. H-RES-126 section 1.3 (the first-tick read-back).",
+        "nothing_changes_before_the_slot": "Before slot 2027-01-04T09:30 the settings every reader receives are exactly the committed file's, whatever Go record exists (tests/test_go_live_switch.py).",
+        "switch": "src/config_loader.py. A run is live only if its slot is at or after settings.go_live.from_slot and a valid Go record is committed at data/state/go_live.json. The slot is that of the run's start, so no run changes mode partway. An invalid block or record leaves the lab on paper and sends a CRITICAL.",
+        "lineup": "cb_sonnet, cb_opus, cb_astra, cb_grok and gemini. The Go record may name the first four alone. It cannot name cb_argon.",
+        "book_ends": {
+          "books": [
+            "claude",
+            "claude_opus",
+            "gpt",
+            "grok",
+            "cb_argon"
+          ],
+          "last_pass": "The end-of-day pass of 2026-12-31.",
+          "setting": "models.<key>.ends_at_slot = 2027-01-04T09:30. It applies with or without a Go.",
+          "cb_argon_on_a_no_go": "Its positions and cash stay in the paper account, so it stays in the sum that (V) and the cycle reconciliation compare with the account."
+        },
+        "account_sum": "The cycle reconciliation used to sum only the books that ran in the tick. A venue book withheld by (V), or ended, would have left its shares unexplained and halted every venue book. It never occurred: (V) has been in shadow and no venue book has ended with shares still in the account. Both checks now sum every book in the account.",
+        "read_back": "The first live run reads the account before any order (src/execution/live_baseline.py): status, multiplier 1, shorting off, not blocked, fractional trading on, no position, no open order. Any difference stops the run. A cash difference is recorded to the cent and sent as a CRITICAL.",
+        "account_cash": "Hub H-OPS-245, which replaces the last sentence of read_back. The live account holds $10,500.00 with five books or with four. The Go record states the cash outside the books: 500.00 for five, 2500.00 for four (the $500 reserve and $2,000 idle). Each is accepted only with its own number of books. Any other account total stops the first live run before an order. No book can trade the idle cash, it is in no return denominator, and the cycle reconciliation records it as idle_cash, apart from the reserve.",
+        "idle_cash": "H-RES-151 section 2 and hub H-OPS-247, which replace the record's figure in account_cash. The Go record states the idle cash itself (idle_cash_usd), not a sum with the reserve: 0.00 with five books; with four, 2000.00, or 0.00 if the account was never funded for the fifth book, and then the account must hold $8,500.00. Anything else is refused.",
+        "arm_choices": "Hub H-OPS-248, which replaces lineup and widens book_ends and idle_cash. The Go record chooses one book for each arm, in the registered order: its target, its registered fallback (cb_sonnet: claude, cb_opus: claude_opus, cb_astra: gpt, cb_grok: grok) or none; the Google arm has only gemini. The default is still cb_sonnet, cb_opus, cb_astra, cb_grok and gemini. Any other book, both books of an arm, or another order is refused, and the lab stays on paper with a CRITICAL. A chosen fallback's December book is closed at the 2026-12-31 end-of-day pass and archived, and it starts a fresh $2,000 live book; it does not end at the slot. A target not chosen ends at the slot. Idle cash is 2000.00 for each arm left out, less any the account was never funded for.",
+        "gates_decide": "H-RES-152 (sha256 c9eae8b770febf01bd3aca0edd756b4e3c833a77d7f9d8543bdcb469c8208b76) and hub H-OPS-249, which narrow arm_choices: the gates decide and nobody chooses. The Go record states nine books' gate results and the lineup, and the lab derives the lineup again from the results. A target passes with at least 15 validated sessions, completeness of at least 0.80, an uncorrupted book, stable identity and execution integrity; a snapshot (claude, claude_opus, gpt, grok, gemini) with completeness, book and identity. An arm runs its target if it passed, else its fallback if that passed, else it is excluded. A record with another lineup, with a result missing, or with fewer than three arms cannot be used, and the lab stays on paper with a CRITICAL; fewer than three needs a Research ruling and an amendment row first. A live fallback takes its target's place in the barrier's rotation, so the other books keep theirs. The rotation is unchanged on paper and with every target in.",
+        "past_windows": "The research metrics list every book with a record, ended or not, so no past figure changes on 2027-01-04. The nightly venue record reads each session in that session's own mode.",
+        "to_be_recorded_later": "The Go or No-Go, and on a Go the closing values and the fresh books, are ledgered with the transition's own commit."
       }
     ]
   }
