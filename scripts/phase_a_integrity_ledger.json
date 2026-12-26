@@ -5388,6 +5388,63 @@
         "gates_decide": "H-RES-152 (sha256 c9eae8b770febf01bd3aca0edd756b4e3c833a77d7f9d8543bdcb469c8208b76) and hub H-OPS-249, which narrow arm_choices: the gates decide and nobody chooses. The Go record states nine books' gate results and the lineup, and the lab derives the lineup again from the results. A target passes with at least 15 validated sessions, completeness of at least 0.80, an uncorrupted book, stable identity and execution integrity; a snapshot (claude, claude_opus, gpt, grok, gemini) with completeness, book and identity. An arm runs its target if it passed, else its fallback if that passed, else it is excluded. A record with another lineup, with a result missing, or with fewer than three arms cannot be used, and the lab stays on paper with a CRITICAL; fewer than three needs a Research ruling and an amendment row first. A live fallback takes its target's place in the barrier's rotation, so the other books keep theirs. The rotation is unchanged on paper and with every target in.",
         "past_windows": "The research metrics list every book with a record, ended or not, so no past figure changes on 2027-01-04. The nightly venue record reads each session in that session's own mode.",
         "to_be_recorded_later": "The Go or No-Go, and on a Go the closing values and the fresh books, are ledgered with the transition's own commit."
+      },
+      {
+        "id": "aapl_sentiment_zero_2026_11_23",
+        "date": "2026-11-23",
+        "type": "data_error_disclosure",
+        "scope": "the AAPL news sentiment shown in the prompts of one tick, cycle 20261123T193309Z (the 14:30 ET slot)",
+        "authority": "Hub H-OPS-245 item 6.",
+        "what_happened": "The six rows of the cycle record, and the prompts showed, an AAPL sentiment of 0.00. The score of the headlines in that prompt is +0.2571. The other 59 scores in each row are correct.",
+        "rows": [
+          {
+            "book": "claude",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "claude_opus",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "HOLD, 0 shares, no order"
+          },
+          {
+            "book": "deepseek",
+            "row_timestamp": "2026-11-23T19:34:29",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "gemini",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "gpt",
+            "row_timestamp": "2026-11-23T19:34:59",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          },
+          {
+            "book": "grok",
+            "row_timestamp": "2026-11-23T19:35:02",
+            "shown": 0.0,
+            "correct": 0.2571,
+            "aapl_action": "none"
+          }
+        ],
+        "no_trade": "None of the six traded AAPL. claude_opus held AAPL and kept it (HOLD), and its summary cites 'neutral sentiment', which is the wrong figure. The other five made no AAPL decision and held none.",
+        "cause": "One of the three AAPL headlines scored 0 instead of +0.7713; the other two score 0. src/data/sentiment.py returns 0.0 when a headline cannot be scored, and AAPL's first headline is the first one a tick scores. The most likely reason is that the tick's first download of the VADER word list failed and the next one worked. This is not proven: the lab has no access to the run's log.",
+        "how_found": "Every row since 2026-04-23 was scored again from the headlines saved at its commit: 14085 rows, 14079 identical, these 6 different.",
+        "rows_kept": "The six rows stand as written; this entry explains them.",
+        "fix": "The word list is bundled in the repo and nothing is downloaded (landed on main in merge 7e52ae39f)."
       }
     ]
   }
