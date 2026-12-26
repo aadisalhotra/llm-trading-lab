@@ -10,6 +10,7 @@
 | 3 | Live account settings read back | Before 2027-01-04 | Open |
 | 4 | cron-job.org expiry, both jobs | 2027-04-14 | Open |
 | 5 | Venue fees modelled or reconciled | Before the cumulative drift can reach the $1.00 tolerance in Phase B (projected March 2027) | Open: design next week |
+| 6 | Every live book decided at the first live slot | 2027-01-04, after the 09:30 ET slot | Open |
 
 ## 1. The dashboard build runs inside the trading tick
 
@@ -96,3 +97,15 @@ Research rules on the design before anything is built.
 **Deadline.** Landed before the Go/No-Go.
 
 **Closes when.** The design is ruled and landed, the replay from 12-07 meets the principles' tolerances, and a Phase B-shaped reconciliation shows no cumulative drift from fees or rounding.
+
+## 6. Every live book decided at the first live slot
+
+**What.** After the 09:30 ET slot of 2027-01-04, confirm for every book in the Go record's `cohort` (hub H-OPS-260 item 3):
+- its decision log on `main` (`data/trades/<book>_2027-01.jsonl`) has a decision record for the slot `2027-01-04T09:30`, with `execution_mode` `live` and `api_success` true;
+- it has no withheld row for that slot (`record_class` `ADMINISTRATIVE`, with an `admin_class` that begins `TICK_WITHHELD_`).
+
+**Do not rely on the number of alerts.** With (V) enforcing, one CRITICAL can cover several withheld books.
+
+**Deadline.** 2027-01-04, once the tick is on `main`. The result goes to the hub at once if any book fails either check.
+
+**Closes when.** Both checks are read from the committed decision logs and hold for every live book.

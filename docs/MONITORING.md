@@ -129,7 +129,7 @@ the run started in. It is live only if both hold:
 | No record | Paper. The run log says "no Go record, staying on paper". |
 | A valid record and the fresh live books | Live. |
 | A record or `go_live` block that cannot be used | Paper, with a CRITICAL each day. |
-| The record without the books, or the books without the record | No live book runs or orders, with a CRITICAL for each book: its epoch does not match the mode. DeepSeek's paper book goes on, and the end-of-day pass fails. |
+| The record without the books, or the books without the record | No live book runs or orders. With (V) enforcing, one CRITICAL covers the withheld books ("(V) check did not run"); any other live book raises its own. With (V) in shadow, each live book raises its own. DeepSeek's paper book goes on, and the end-of-day pass fails. |
 
 **The lineup** is five books, one an arm: `cb_sonnet`, `cb_opus`, `cb_astra`,
 `cb_grok` and `gemini`. The gates decide it (H-RES-152). The Go record states all
