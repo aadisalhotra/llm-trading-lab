@@ -5442,7 +5442,7 @@
         "cause": "One of the three AAPL headlines scored 0 instead of +0.7713; the other two score 0. src/data/sentiment.py returns 0.0 when a headline cannot be scored, and AAPL's first headline is the first one a tick scores. The most likely reason is that the tick's first download of the VADER word list failed and the next one worked. This is not proven: the lab has no access to the run's log.",
         "how_found": "Every row since 2026-04-23 was scored again from the headlines saved at its commit: 14085 rows, 14079 identical, these 6 different.",
         "rows_kept": "The six rows stand as written; this entry explains them.",
-        "fix": "The word list is bundled in the repo and nothing is downloaded (branch review/vader-lexicon-2026-12-24)."
+        "fix": "The word list is bundled in the repo and nothing is downloaded (landed on main in merge 7e52ae39f)."
       }
     ]
   }
