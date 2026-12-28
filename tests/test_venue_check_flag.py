@@ -6,8 +6,9 @@ recorded in the ledger". Until now `shadow` and `enforced` were hard-coded
 (build sweep B4), so there was nothing to flip. Pinned here:
 
   * SHADOW IS THE DEFAULT: no block, no key, `false`, or any value that is not
-    the JSON literal `true` is shadow; the committed config/settings.json is
-    shadow; and in shadow a would-withhold changes nothing about the tick.
+    the JSON literal `true` is shadow; and in shadow a would-withhold changes
+    nothing about the tick. The committed config/settings.json enforces from
+    2027-01-04T09:30 and no earlier, or is reverted to shadow.
   * ENFORCED WITHHOLDS, at the registered scope: an intraday withhold leaves
     the book out of the tick (no model call, so no stop sweep and no order);
     at end of day only that book's stop sweep is suspended; each class is
@@ -156,9 +157,20 @@ def test_a_flag_problem_is_recorded_once_a_day_and_the_check_stays_shadow(monkey
     assert sent == [("WARN", "(V) flag not applied: staying in shadow", "venue_check_flag:2027-01-05")]
 
 
-def test_the_committed_configuration_is_shadow():
+def test_the_committed_configuration_enforces_from_the_first_live_slot_only():
+    """The switch-on (ledger v_switch_on_2026_12_29). Its revert is `enforced`
+    false; the committed file is one of those two states and nothing else."""
     settings = json.loads((ROOT / "config" / "settings.json").read_text(encoding="utf-8"))
-    assert vc.enforcement_state(settings, "2027-01-05T10:00") == (False, None)
+    enforced = settings["venue_check"]["enforced"]
+    assert enforced in (True, False) and isinstance(enforced, bool)
+    assert settings["venue_check"]["enforced_from"] == "2027-01-04T09:30"
+    slots = [f"{h:02d}:{m:02d}" for h in range(9, 16) for m in (0, 30) if (h, m) >= (9, 30)]
+    assert len(slots) == 13
+    for day in ("2026-12-29", "2026-12-30", "2026-12-31"):
+        for slot in [f"{day}T{s}" for s in slots] + [f"{day}TEOD"]:
+            assert vc.enforcement_state(settings, slot) == (False, None), slot
+    for slot in [f"2027-01-04T{s}" for s in slots] + ["2027-01-04TEOD", "2027-01-05T10:00"]:
+        assert vc.enforcement_state(settings, slot) == (enforced, None), slot
 
 
 # ============================================================ the check rows
