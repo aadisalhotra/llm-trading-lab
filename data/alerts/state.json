@@ -44,15 +44,19 @@
   },
   "daily": {
     "date": "2026-12-28",
-    "sent_count": 3,
+    "sent_count": 7,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-28",
       "api_failure:cb_argon",
-      "macro_event:Geopolitical shock"
+      "macro_event:Geopolitical shock",
+      "completeness:cb_argon:2026-12-28",
+      "ath:cb_sonnet",
+      "news:CSCO:8283bbb75a",
+      "news:GE:20a4d50731"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "identity_mismatch",
@@ -85,6 +89,38 @@
         },
         "disposition": "sent",
         "dispatch_id": "5beb988533a1"
+      },
+      {
+        "kind": "completeness",
+        "severity": "CRITICAL",
+        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
+        "timestamp": "2026-12-28T22:08:51.416957+00:00",
+        "disposition": "sent",
+        "dispatch_id": "5060eedc9fdd"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "Claude Sonnet 5.5 hit a new all-time high",
+        "timestamp": "2026-12-28T22:08:51.913601+00:00",
+        "disposition": "sent",
+        "dispatch_id": "529cd043cd5d"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on CSCO (held by 9)",
+        "timestamp": "2026-12-28T22:08:51.966758+00:00",
+        "disposition": "sent",
+        "dispatch_id": "8641e3c3cb3b"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on GE (held by 6)",
+        "timestamp": "2026-12-28T22:08:51.968396+00:00",
+        "disposition": "sent",
+        "dispatch_id": "2d3991d1ae72"
       }
     ]
   },
