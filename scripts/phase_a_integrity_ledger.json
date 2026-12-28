@@ -5445,6 +5445,35 @@
         "how_found": "Every row since 2026-04-23 was scored again from the headlines saved at its commit: 14085 rows, 14079 identical, these 6 different.",
         "rows_kept": "The six rows stand as written; this entry explains them.",
         "fix": "The word list is bundled in the repo and nothing is downloaded (landed on main in merge 7e52ae39f)."
+      },
+      {
+        "id": "v_switch_on_2026_12_29",
+        "date": "2026-12-29",
+        "type": "registered_change",
+        "scope": "The pre-trade venue check (V), src/logging/venue_check.py: from shadow to enforcing, for every venue book, from the 2027-01-04 09:30 ET slot.",
+        "authority": "docs/registrations/tick_admission_guards_ruling.md section 3. H-RES-126 section 4.3; H-RES-132 and H-RES-133 section 1 (docs/ops/research_rulings/h_res_132_133_rulings_2026-12-20.md); H-RES-155 (sha256 b43783fa957578794021852604ab7041c1b9d0b6fc3494eaca9541c8c467594b). Hub H-OPS-269 and H-OPS-278.",
+        "change": "config/settings.json gains venue_check: enforced true, enforced_from 2027-01-04T09:30. It is a configuration change; no code changes.",
+        "nothing_changes_before_the_slot": "Every slot before 2027-01-04T09:30, the 2026-12-31 end-of-day pass included, stays in shadow: verdicts are recorded and nothing is withheld.",
+        "criteria": {
+          "a_every_verdict_emitted": "Holds. Shadow ran from 2026-11-20 through the 2026-12-24 end-of-day pass, 24 sessions: 1,600 verdicts, 1,480 intraday and 120 at end of day, none with a check error.",
+          "b_no_unexplained_withhold": "Holds. All 1,600 verdicts are proceed.",
+          "c_positive_controls": "Holds. Demonstrations (iii) and (iv) were rerun against the code that will enforce, with none of its test functions replaced. Both passed, 11 of 11 and 6 of 6 checks."
+        },
+        "rerun_of_record": {
+          "when": "2026-12-28, 09:43:17 to 09:43:54 ET, launched once. H-RES-155 moved it from 2026-12-29, before any launch. No spare day was used.",
+          "where": "The test account (ending 4J77), never a validation book. No order that day before the launch, and flat afterwards.",
+          "record": "docs/ops/demos_2026-12-28/ at commit b1a02d948acae40150623eb539cca8474645fa77 on review/v-reruns-2026-12-23. test_iii_iv.json sha256 39bb7dff8ecd52e121be7837507b95ac7dc0162778f74e68ef08e8ae7a917b2c.",
+          "commit_under_test": "3b82516d09898842ae392b1575c735ce4d6a35e6",
+          "harness": "scripts/demos/venue_check_reruns.py at 1bde9cd68f70aedc5ad3799646012735b3dce37c",
+          "venue_check_sha256": "c0f60c8074ebd6e1c7fea3a737b7058b13117a3b70b3508cb5491101c8593ea2",
+          "pipeline_sha256": "7692eef46a83f6fda508fa7d2918aa484f14200ee26c71fc1123bf674bb4c31f",
+          "live_baseline_sha256": "d0ecc267a5c18e8867dd114cc0a28de254ca4b4d4d8d6f776194aea447f68255"
+        },
+        "code_freeze": "The 38 source files the rerun loaded, pipeline.py and live_baseline.py do not change from the rerun's launch to 2027-01-04. Their hashes on main are compared with the rerun's before that day's open. A change to the check's code voids the rerun.",
+        "load_order": "H-RES-133 section 1.2 item 2. src/pipeline.py imports the check at lines 116 to 118 and calls it at line 1549. The Executor is built at line 1684 and the books' threads start at line 1772. A book's first possible order is its pre-prompt stop sweep, inside those threads. So a check that cannot start fails the tick before any order.",
+        "new_class": "TICK_WITHHELD_VENUE_CHECK_ERROR is registered by the PRE section 5 row dated 2026-12-22, which lands with this change.",
+        "gate_b": "Met by (V) enforcing from the first live tick, if all 13 slots of 2026-12-31 carry shadow verdicts and none enforces. If any slot enforces, this change is reverted before the Go/No-Go.",
+        "revert": "venue_check.enforced set to false."
       }
     ]
   }
