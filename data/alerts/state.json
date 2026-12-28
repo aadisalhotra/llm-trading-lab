@@ -44,10 +44,11 @@
   },
   "daily": {
     "date": "2026-12-28",
-    "sent_count": 2,
+    "sent_count": 3,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-28",
-      "api_failure:cb_argon"
+      "api_failure:cb_argon",
+      "macro_event:Geopolitical shock"
     ],
     "overflow": [],
     "continuing": [],
@@ -68,6 +69,22 @@
         "timestamp": "2026-12-28T14:34:23.965626+00:00",
         "disposition": "sent",
         "dispatch_id": "18e32dfd7209"
+      },
+      {
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-28T20:03:46.114520+00:00",
+        "trigger": {
+          "headline": "Cuba strikes spur Democrats to seek limits on Trump's war powers - Reuters",
+          "source": "Reuters",
+          "headline_time": "2026-12-28T18:30:05+00:00",
+          "category": "Geopolitical shock",
+          "matched_term": "war",
+          "score": -0.9186
+        },
+        "disposition": "sent",
+        "dispatch_id": "5beb988533a1"
       }
     ]
   },
