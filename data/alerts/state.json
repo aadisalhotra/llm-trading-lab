@@ -44,15 +44,17 @@
   },
   "daily": {
     "date": "2026-12-29",
-    "sent_count": 3,
+    "sent_count": 5,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-29",
       "api_failure:cb_argon",
-      "macro_event:Geopolitical shock"
+      "macro_event:Geopolitical shock",
+      "completeness:cb_argon:2026-12-29",
+      "ath:deepseek"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "identity_mismatch",
@@ -85,6 +87,22 @@
         },
         "disposition": "sent",
         "dispatch_id": "6631bd753ce5"
+      },
+      {
+        "kind": "completeness",
+        "severity": "CRITICAL",
+        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
+        "timestamp": "2026-12-29T22:09:01.651621+00:00",
+        "disposition": "sent",
+        "dispatch_id": "30de2370fd30"
+      },
+      {
+        "kind": "ath",
+        "severity": "INFO",
+        "title": "DeepSeek V4 Pro hit a new all-time high",
+        "timestamp": "2026-12-29T22:09:02.170245+00:00",
+        "disposition": "sent",
+        "dispatch_id": "54292cb18acb"
       }
     ]
   },
