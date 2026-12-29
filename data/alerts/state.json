@@ -43,84 +43,31 @@
     ]
   },
   "daily": {
-    "date": "2026-12-28",
-    "sent_count": 7,
+    "date": "2026-12-29",
+    "sent_count": 2,
     "dedup_keys": [
-      "identity_mismatch:cb_argon:2026-12-28",
-      "api_failure:cb_argon",
-      "macro_event:Geopolitical shock",
-      "completeness:cb_argon:2026-12-28",
-      "ath:cb_sonnet",
-      "news:CSCO:8283bbb75a",
-      "news:GE:20a4d50731"
+      "identity_mismatch:cb_argon:2026-12-29",
+      "api_failure:cb_argon"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
         "kind": "identity_mismatch",
         "severity": "WARN",
         "title": "Candidate identity event: cb_argon",
-        "timestamp": "2026-12-28T14:34:23.812245+00:00",
+        "timestamp": "2026-12-29T14:33:46.499805+00:00",
         "disposition": "sent",
-        "dispatch_id": "2b28e8180e28"
+        "dispatch_id": "63060e2cb307"
       },
       {
         "kind": "api_failure",
         "severity": "WARN",
         "title": "Model cb_argon failed",
-        "timestamp": "2026-12-28T14:34:23.965626+00:00",
+        "timestamp": "2026-12-29T14:33:46.619161+00:00",
         "disposition": "sent",
-        "dispatch_id": "18e32dfd7209"
-      },
-      {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-28T20:03:46.114520+00:00",
-        "trigger": {
-          "headline": "Cuba strikes spur Democrats to seek limits on Trump's war powers - Reuters",
-          "source": "Reuters",
-          "headline_time": "2026-12-28T18:30:05+00:00",
-          "category": "Geopolitical shock",
-          "matched_term": "war",
-          "score": -0.9186
-        },
-        "disposition": "sent",
-        "dispatch_id": "5beb988533a1"
-      },
-      {
-        "kind": "completeness",
-        "severity": "CRITICAL",
-        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
-        "timestamp": "2026-12-28T22:08:51.416957+00:00",
-        "disposition": "sent",
-        "dispatch_id": "5060eedc9fdd"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "Claude Sonnet 5.5 hit a new all-time high",
-        "timestamp": "2026-12-28T22:08:51.913601+00:00",
-        "disposition": "sent",
-        "dispatch_id": "529cd043cd5d"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on CSCO (held by 9)",
-        "timestamp": "2026-12-28T22:08:51.966758+00:00",
-        "disposition": "sent",
-        "dispatch_id": "8641e3c3cb3b"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on GE (held by 6)",
-        "timestamp": "2026-12-28T22:08:51.968396+00:00",
-        "disposition": "sent",
-        "dispatch_id": "2d3991d1ae72"
+        "dispatch_id": "e9201a8cb87a"
       }
     ]
   },
