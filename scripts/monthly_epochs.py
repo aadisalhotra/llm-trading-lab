@@ -57,6 +57,10 @@ CONFIRMATORY_ARMS = ("cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "cb_argon")
 SNAPSHOTS = ("claude", "claude_opus", "gpt", "gemini", "grok")
 EXPLORATORY_ARMS = ("deepseek",)
 
+# The go-live transition (scripts/golive_transition.py, its ENDPOINT) archives the
+# December books' state files; data/state then holds the live books.
+GO_LIVE_ENDPOINT = "2026-12-31"
+
 GROUP_CONFIRMATORY = "Confirmatory arms"
 GROUP_FALLBACK = "Registered fallbacks"
 GROUP_PILOT = "Pilot arms"
@@ -172,6 +176,15 @@ def _state(path: Path) -> dict[str, Any] | None:
         return None
 
 
+def _december_state(data: Path, ep: Epoch) -> Path:
+    """Where a December book's state file is: archived once the go-live transition
+    has run, else current. The archive's folders are that script's: the venue
+    books in venue_epoch_<endpoint>, the internal-paper books in paper_epoch_<endpoint>."""
+    folder = f"{'venue' if ep.mode == 'broker_paper' else 'paper'}_epoch_{GO_LIVE_ENDPOINT}"
+    archived = data / "state_archive" / folder / f"{ep.book}.json"
+    return archived if archived.exists() else data / "state" / f"{ep.book}.json"
+
+
 def _check_state(ep: Epoch, path: Path) -> None:
     """The book's state file for this epoch must agree with the ledger."""
     st = _state(path)
@@ -232,11 +245,11 @@ def book_epochs(ledger: dict[str, Any], settings: dict[str, Any],
         ]
         _check_state(out[b][0], data / "state_archive" / f"paper_epoch_{paper_end}" / f"{b}.json")
         _check_state(out[b][1], data / "state_archive" / f"venue_epoch_{venue_end}" / f"{b}.json")
-        _check_state(out[b][2], data / "state" / f"{b}.json")
+        _check_state(out[b][2], _december_state(data, out[b][2]))
     for b in CONFIRMATORY_ARMS:
         out[b] = [Epoch(b, GROUP_CONFIRMATORY, "validation month", VENUE_BROKER, "broker_paper",
                         venue_cap, fresh_start, None)]
-        _check_state(out[b][0], data / "state" / f"{b}.json")
+        _check_state(out[b][0], _december_state(data, out[b][0]))
     for b in EXPLORATORY_ARMS:
         out[b] = [Epoch(b, GROUP_EXPLORATORY, "exploratory", VENUE_INTERNAL, "paper", paper_cap,
                         start, None)]
