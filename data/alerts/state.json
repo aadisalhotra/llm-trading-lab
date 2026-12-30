@@ -43,66 +43,31 @@
     ]
   },
   "daily": {
-    "date": "2026-12-29",
-    "sent_count": 5,
+    "date": "2026-12-30",
+    "sent_count": 2,
     "dedup_keys": [
-      "identity_mismatch:cb_argon:2026-12-29",
-      "api_failure:cb_argon",
-      "macro_event:Geopolitical shock",
-      "completeness:cb_argon:2026-12-29",
-      "ath:deepseek"
+      "identity_mismatch:cb_argon:2026-12-30",
+      "api_failure:cb_argon"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
       {
         "kind": "identity_mismatch",
         "severity": "WARN",
         "title": "Candidate identity event: cb_argon",
-        "timestamp": "2026-12-29T14:33:46.499805+00:00",
+        "timestamp": "2026-12-30T14:34:01.513051+00:00",
         "disposition": "sent",
-        "dispatch_id": "63060e2cb307"
+        "dispatch_id": "4fb2a501729e"
       },
       {
         "kind": "api_failure",
         "severity": "WARN",
         "title": "Model cb_argon failed",
-        "timestamp": "2026-12-29T14:33:46.619161+00:00",
+        "timestamp": "2026-12-30T14:34:01.685075+00:00",
         "disposition": "sent",
-        "dispatch_id": "e9201a8cb87a"
-      },
-      {
-        "kind": "macro_event",
-        "severity": "CRITICAL",
-        "title": "Major Market Event Detected",
-        "timestamp": "2026-12-29T16:03:38.316259+00:00",
-        "trigger": {
-          "headline": "Stocks hit after strikes on Cuba, US chip export ban - Yahoo Finance",
-          "source": "Yahoo Entertainment",
-          "headline_time": "2026-12-28T12:21:22Z",
-          "category": "Geopolitical shock",
-          "matched_term": "airstrikes",
-          "score": -0.8402
-        },
-        "disposition": "sent",
-        "dispatch_id": "6631bd753ce5"
-      },
-      {
-        "kind": "completeness",
-        "severity": "CRITICAL",
-        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
-        "timestamp": "2026-12-29T22:09:01.651621+00:00",
-        "disposition": "sent",
-        "dispatch_id": "30de2370fd30"
-      },
-      {
-        "kind": "ath",
-        "severity": "INFO",
-        "title": "DeepSeek V4 Pro hit a new all-time high",
-        "timestamp": "2026-12-29T22:09:02.170245+00:00",
-        "disposition": "sent",
-        "dispatch_id": "54292cb18acb"
+        "dispatch_id": "621caa4383e2"
       }
     ]
   },
