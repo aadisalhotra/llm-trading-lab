@@ -10,6 +10,7 @@
 | 3 | Live account settings read back | Before 2027-01-04 | Open |
 | 4 | cron-job.org expiry, both jobs | 2027-04-14 | Open |
 | 5 | Venue fees modelled or reconciled | Before the cumulative drift can reach the $1.00 tolerance in Phase B (projected March 2027) | Open: design next week |
+| 6 | Every live book decided at the first live slot | 2027-01-04, after the 09:30 ET slot | Open |
 
 ## 1. The dashboard build runs inside the trading tick
 
@@ -44,6 +45,10 @@ Each must match what is registered for Phase B. The venue pin for the live mode 
 **Deadline.** Before the open of 2027-01-04.
 
 **How.** Actions, "Live account check", run by hand on `main` after the PI has set `ALPACA_LIVE_KEY`, `ALPACA_LIVE_SECRET` and `VENUE_ACCOUNT_LIVE` (`scripts/live_account_check.py`; it only reads). Its choices are the Go record's: a book or "excluded" for each arm (at least three books), and the idle cash. **It is run on 2027-01-03 and again before 09:00 ET on 2027-01-04** (hub H-OPS-248), because the first live run stops if the cash is off by one cent. The first live run makes the same checks again before any order (`src/execution/live_baseline.py`). The account must hold exactly $10,500.00: $2,000 a live book, the $500 reserve, and $2,000 idle for each arm left out. The Go record states the idle cash. For an arm the account was never funded for, both the idle cash and the total are $2,000 lower (H-RES-151).
+
+**First read-back, 2026-12-26.** The PI set the three secrets and ran the check on `main` with the default five books and idle cash 0.00. Every blocking field matched, including cash 10500, `multiplier` 1, `shorting_enabled` false, `no_shorting` true, 0 positions and 0 open orders. One noted difference: `account.options_trading_level` is None, registered 0. `options_approved_level` and `max_options_trading_level` are also null. The hub accepted null as no options approval (H-OPS-262), and the PI confirmed it in the live dashboard the same day: Options "Disabled", Shorting Enabled off, Fractional Trading on, Trades Suspended off. **From now on the check is expected to exit 1 with exactly that one line; any other line is a real problem and goes to the hub.** The item stays open until the 2027-01-03 and 2027-01-04 rechecks.
+
+**Reading the rechecks.** Read the printed lines, not the red mark: the run shows as failed even when all is well. Under `DIFFERS:` there must be exactly `- account.options_trading_level is None, registered 0`. "ALL MATCH" is also a change and goes to the hub. The check prints `options_approved_level` and `max_options_trading_level` but doesn't compare them, so confirm by eye that both still read `null`.
 
 **Closes when.** The read-back is recorded with each field's value and the registered value it was checked against, and the pin check has passed against the live account.
 
@@ -96,3 +101,15 @@ Research rules on the design before anything is built.
 **Deadline.** Landed before the Go/No-Go.
 
 **Closes when.** The design is ruled and landed, the replay from 12-07 meets the principles' tolerances, and a Phase B-shaped reconciliation shows no cumulative drift from fees or rounding.
+
+## 6. Every live book decided at the first live slot
+
+**What.** After the 09:30 ET slot of 2027-01-04, confirm for every book in the Go record's `cohort` (hub H-OPS-260 item 3):
+- its decision log on `main` (`data/trades/<book>_2027-01.jsonl`) has a decision record for the slot `2027-01-04T09:30`, with `execution_mode` `live` and `api_success` true;
+- it has no withheld row for that slot (`record_class` `ADMINISTRATIVE`, with an `admin_class` that begins `TICK_WITHHELD_`).
+
+**Do not rely on the number of alerts.** With (V) enforcing, one CRITICAL can cover several withheld books.
+
+**Deadline.** 2027-01-04, once the tick is on `main`. The result goes to the hub at once if any book fails either check.
+
+**Closes when.** Both checks are read from the committed decision logs and hold for every live book.
