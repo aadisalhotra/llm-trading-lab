@@ -44,10 +44,11 @@
   },
   "daily": {
     "date": "2026-12-30",
-    "sent_count": 2,
+    "sent_count": 3,
     "dedup_keys": [
       "identity_mismatch:cb_argon:2026-12-30",
-      "api_failure:cb_argon"
+      "api_failure:cb_argon",
+      "api_failure:grok"
     ],
     "overflow": [],
     "continuing": [],
@@ -68,6 +69,14 @@
         "timestamp": "2026-12-30T14:34:01.685075+00:00",
         "disposition": "sent",
         "dispatch_id": "621caa4383e2"
+      },
+      {
+        "kind": "api_failure",
+        "severity": "WARN",
+        "title": "Model grok failed",
+        "timestamp": "2026-12-30T17:34:42.643817+00:00",
+        "disposition": "sent",
+        "dispatch_id": "b61978e8cd2b"
       }
     ]
   },
