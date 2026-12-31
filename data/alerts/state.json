@@ -44,11 +44,12 @@
   },
   "daily": {
     "date": "2026-12-31",
-    "sent_count": 3,
+    "sent_count": 4,
     "dedup_keys": [
       "macro_event:Geopolitical shock",
       "identity_mismatch:cb_argon:2026-12-31",
-      "api_failure:cb_argon"
+      "api_failure:cb_argon",
+      "macro_event:Systemic event"
     ],
     "overflow": [],
     "continuing": [],
@@ -85,6 +86,22 @@
         "timestamp": "2026-12-31T14:33:50.114336+00:00",
         "disposition": "sent",
         "dispatch_id": "0a00ee3c37bb"
+      },
+      {
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-31T19:04:14.427043+00:00",
+        "trigger": {
+          "headline": "Oil surges 7% as Trump weighs resuming Iran strikes - Reuters",
+          "source": "Reuters",
+          "headline_time": "2026-12-31T16:58:36+00:00",
+          "category": "Systemic event",
+          "matched_term": "Oil surges",
+          "score": -0.8481
+        },
+        "disposition": "sent",
+        "dispatch_id": "00c87af11d42"
       }
     ]
   },
