@@ -44,16 +44,21 @@
   },
   "daily": {
     "date": "2026-12-31",
-    "sent_count": 4,
+    "sent_count": 9,
     "dedup_keys": [
       "macro_event:Geopolitical shock",
       "identity_mismatch:cb_argon:2026-12-31",
       "api_failure:cb_argon",
-      "macro_event:Systemic event"
+      "macro_event:Systemic event",
+      "completeness:cb_argon:2026-12-31",
+      "negative:claude",
+      "news:XOM:cf2c1dae0c",
+      "news:V:290d375ec6",
+      "news:MA:290d375ec6"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": false,
+    "digest_sent": true,
     "fired_log": [
       {
         "kind": "macro_event",
@@ -102,6 +107,46 @@
         },
         "disposition": "sent",
         "dispatch_id": "00c87af11d42"
+      },
+      {
+        "kind": "completeness",
+        "severity": "CRITICAL",
+        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
+        "timestamp": "2026-12-31T22:08:52.874527+00:00",
+        "disposition": "sent",
+        "dispatch_id": "ece90453b353"
+      },
+      {
+        "kind": "negative_return",
+        "severity": "WARN",
+        "title": "Claude Sonnet 4.6 went negative",
+        "timestamp": "2026-12-31T22:08:53.394241+00:00",
+        "disposition": "sent",
+        "dispatch_id": "b67894903afd"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Positive news on XOM (held by 5)",
+        "timestamp": "2026-12-31T22:08:53.490699+00:00",
+        "disposition": "sent",
+        "dispatch_id": "baa32414a83c"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Negative news on V (held by 5)",
+        "timestamp": "2026-12-31T22:08:53.492512+00:00",
+        "disposition": "sent",
+        "dispatch_id": "8e0f1c448398"
+      },
+      {
+        "kind": "news_impact",
+        "severity": "WARN",
+        "title": "Very Negative news on MA (held by 7)",
+        "timestamp": "2026-12-31T22:08:53.493998+00:00",
+        "disposition": "sent",
+        "dispatch_id": "7237ffb4d02a"
       }
     ]
   },
