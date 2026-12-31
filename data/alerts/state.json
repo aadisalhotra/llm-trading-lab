@@ -43,67 +43,48 @@
     ]
   },
   "daily": {
-    "date": "2026-12-30",
-    "sent_count": 6,
+    "date": "2026-12-31",
+    "sent_count": 3,
     "dedup_keys": [
-      "identity_mismatch:cb_argon:2026-12-30",
-      "api_failure:cb_argon",
-      "api_failure:grok",
-      "completeness:cb_argon:2026-12-30",
-      "news:CMCSA:230febb40a",
-      "news:ABT:dc2e4b42c9"
+      "macro_event:Geopolitical shock",
+      "identity_mismatch:cb_argon:2026-12-31",
+      "api_failure:cb_argon"
     ],
     "overflow": [],
     "continuing": [],
-    "digest_sent": true,
+    "digest_sent": false,
     "fired_log": [
+      {
+        "kind": "macro_event",
+        "severity": "CRITICAL",
+        "title": "Major Market Event Detected",
+        "timestamp": "2026-12-31T14:33:14.093586+00:00",
+        "trigger": {
+          "headline": "Iran warns it is ready for return to war as Trump said to mull resuming strikes - Reuters",
+          "source": "Reuters",
+          "headline_time": "2026-12-31T13:03:17+00:00",
+          "category": "Geopolitical shock",
+          "matched_term": "war",
+          "score": -0.8689
+        },
+        "disposition": "sent",
+        "dispatch_id": "de48cb974472"
+      },
       {
         "kind": "identity_mismatch",
         "severity": "WARN",
         "title": "Candidate identity event: cb_argon",
-        "timestamp": "2026-12-30T14:34:01.513051+00:00",
+        "timestamp": "2026-12-31T14:33:50.025142+00:00",
         "disposition": "sent",
-        "dispatch_id": "4fb2a501729e"
+        "dispatch_id": "9bf5cb785936"
       },
       {
         "kind": "api_failure",
         "severity": "WARN",
         "title": "Model cb_argon failed",
-        "timestamp": "2026-12-30T14:34:01.685075+00:00",
+        "timestamp": "2026-12-31T14:33:50.114336+00:00",
         "disposition": "sent",
-        "dispatch_id": "621caa4383e2"
-      },
-      {
-        "kind": "api_failure",
-        "severity": "WARN",
-        "title": "Model grok failed",
-        "timestamp": "2026-12-30T17:34:42.643817+00:00",
-        "disposition": "sent",
-        "dispatch_id": "b61978e8cd2b"
-      },
-      {
-        "kind": "completeness",
-        "severity": "CRITICAL",
-        "title": "Gemini 4 Argon completeness 0% today (13/13 cycles failed)",
-        "timestamp": "2026-12-30T22:09:13.285725+00:00",
-        "disposition": "sent",
-        "dispatch_id": "ba6937a41796"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Negative news on CMCSA (held by 5)",
-        "timestamp": "2026-12-30T22:09:13.811745+00:00",
-        "disposition": "sent",
-        "dispatch_id": "16f81d607a2a"
-      },
-      {
-        "kind": "news_impact",
-        "severity": "WARN",
-        "title": "Very Positive news on ABT (held by 7)",
-        "timestamp": "2026-12-30T22:09:13.813785+00:00",
-        "disposition": "sent",
-        "dispatch_id": "7e88be79b60c"
+        "dispatch_id": "0a00ee3c37bb"
       }
     ]
   },
