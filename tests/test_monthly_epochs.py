@@ -137,6 +137,38 @@ def test_a_state_file_that_disagrees_with_the_ledger_raises(tmp_path):
         me.book_epochs(ledger(), load_settings(), tmp_path)
 
 
+def test_the_december_books_are_found_before_and_after_the_go_live_transition(tmp_path):
+    """The transition archives their state files and puts live books in their place
+    (scripts/golive_transition.py). The epochs are the same on both sides of it."""
+    import shutil
+    from scripts import golive_transition as gt
+    assert me.GO_LIVE_ENDPOINT == gt.ENDPOINT
+    december = {b: folder for b, (_, folder) in gt.closing_books(load_settings()).items()}
+    assert set(december) == set(me.SNAPSHOTS) | set(me.CONFIRMATORY_ARMS)
+    shutil.copytree(ROOT / "data" / "state_archive", tmp_path / "state_archive")
+    (tmp_path / "state").mkdir()
+    shutil.copy(ROOT / "data" / "state" / "deepseek.json", tmp_path / "state")
+    for b, folder in december.items():                       # before: every book current
+        done = ROOT / "data" / "state_archive" / folder / f"{b}.json"
+        shutil.copy(done if done.exists() else ROOT / "data" / "state" / f"{b}.json", tmp_path / "state" / f"{b}.json")
+        (tmp_path / "state_archive" / folder / f"{b}.json").unlink(missing_ok=True)
+    before = me.book_epochs(ledger(), load_settings(), tmp_path)
+
+    for b, folder in december.items():                       # after: archived, live or absent
+        src, dest = tmp_path / "state" / f"{b}.json", tmp_path / "state_archive" / folder / f"{b}.json"
+        dest.parent.mkdir(exist_ok=True)
+        st = json.loads(src.read_text(encoding="utf-8"))
+        shutil.move(src, dest)
+        if b in ("cb_sonnet", "cb_opus", "cb_astra", "cb_grok", "gemini"):
+            src.write_text(json.dumps(st | {"inception_date": "2027-01-04", "inception_epoch": "live"}), encoding="utf-8")
+    assert me.book_epochs(ledger(), load_settings(), tmp_path) == before
+
+    p = tmp_path / "state_archive" / december["cb_opus"] / "cb_opus.json"      # still checked there
+    p.write_text(json.dumps(json.loads(p.read_text(encoding="utf-8")) | {"inception_value": 1.0}), encoding="utf-8")
+    with pytest.raises(ValueError, match="cb_opus"):
+        me.book_epochs(ledger(), load_settings(), tmp_path)
+
+
 def test_the_role_mapping_is_checked_against_the_ledger():
     led = copy.deepcopy(ledger())
     hand = next(e for e in led["operational_events"]["2026-12"]
