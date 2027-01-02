@@ -1,0 +1,471 @@
+{
+  "kind": "go_live_transition",
+  "endpoint": "2026-12-31",
+  "from_slot": "2027-01-04T09:30",
+  "run_at": "2027-01-02T13:12:32.702143+00:00",
+  "mode": "execute",
+  "head": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11",
+  "notes": [],
+  "verify": {
+    "active_books": [
+      "gemini",
+      "deepseek",
+      "cb_sonnet",
+      "cb_opus",
+      "cb_astra",
+      "cb_grok"
+    ],
+    "live_books": [
+      "cb_sonnet",
+      "cb_opus",
+      "cb_astra",
+      "cb_grok",
+      "gemini"
+    ],
+    "live_cash": 10000.0,
+    "registered_capital_base": 10000.0,
+    "reserve": 500.0,
+    "idle_cash": 0.0,
+    "epochs": {
+      "gemini": "live",
+      "deepseek": "paper",
+      "cb_sonnet": "live",
+      "cb_opus": "live",
+      "cb_astra": "live",
+      "cb_grok": "live"
+    },
+    "mode_one_slot_earlier": "broker_paper",
+    "account_cash_expected": 10500.0
+  },
+  "steps": [
+    {
+      "n": 1,
+      "kind": "series_close",
+      "book": "cb_sonnet",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2013.9261931936376,
+        "terminal_cash": 887.6066847952002,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 2,
+      "kind": "series_close",
+      "book": "cb_opus",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2022.3970494370096,
+        "terminal_cash": 123.71745739999987,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 3,
+      "kind": "series_close",
+      "book": "cb_astra",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2000.8795014023924,
+        "terminal_cash": 825.8824751999999,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 4,
+      "kind": "series_close",
+      "book": "cb_grok",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2024.1893635019712,
+        "terminal_cash": 282.5295282,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 5,
+      "kind": "series_close",
+      "book": "cb_argon",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2069.5512547313674,
+        "terminal_cash": 1.4185684000001402,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 6,
+      "kind": "series_close",
+      "book": "claude",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 1995.5450350265505,
+        "terminal_cash": 1.40935648040791,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 7,
+      "kind": "series_close",
+      "book": "claude_opus",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2031.8722498552322,
+        "terminal_cash": 5.380241432762048,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 8,
+      "kind": "series_close",
+      "book": "gpt",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2008.5625550727846,
+        "terminal_cash": 47.812360973358146,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 9,
+      "kind": "series_close",
+      "book": "gemini",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2013.5908015113832,
+        "terminal_cash": 905.1266216060642,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 10,
+      "kind": "series_close",
+      "book": "grok",
+      "detail": "terminal equity at the 2026-12-31 close",
+      "done": true,
+      "result": {
+        "terminal_equity": 2002.406228199005,
+        "terminal_cash": 735.7746324737548,
+        "inception_date": "2026-12-07",
+        "inception_value": 2000.0
+      }
+    },
+    {
+      "n": 11,
+      "kind": "archive",
+      "book": "cb_sonnet",
+      "detail": "data/state/cb_sonnet.json -> data/state_archive/venue_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/venue_epoch_2026-12-31/cb_sonnet.json",
+        "sha256": "3cdfbb7a3f8b555e248fc065a1ef988e0e720621cc504920c4395366530ac905",
+        "git_blob": "b5bb779395fb4ce67a873d704bba7d24f3d922ec",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 12,
+      "kind": "archive",
+      "book": "cb_opus",
+      "detail": "data/state/cb_opus.json -> data/state_archive/venue_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/venue_epoch_2026-12-31/cb_opus.json",
+        "sha256": "b5bd4ea63ef8b5e3c41f6ccb69e12dea1f1bc1c79f6c6635b391891bd87b93b0",
+        "git_blob": "f3aa625c9e3e411202379d6cf64d4ab0039d0055",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 13,
+      "kind": "archive",
+      "book": "cb_astra",
+      "detail": "data/state/cb_astra.json -> data/state_archive/venue_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/venue_epoch_2026-12-31/cb_astra.json",
+        "sha256": "ba27c94d1971c89bf0e841ffe84b34bec937928a34139606c94816dbe196f581",
+        "git_blob": "c3574e674b97f43326e1f2745b3d16168486b5e8",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 14,
+      "kind": "archive",
+      "book": "cb_grok",
+      "detail": "data/state/cb_grok.json -> data/state_archive/venue_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/venue_epoch_2026-12-31/cb_grok.json",
+        "sha256": "bdeb16c1e91b9eaa40b0d0fa9386933985192e6869003d915bf02b3297cc5149",
+        "git_blob": "e0c25b9df94c87b9ee6f5699306be8fd48ca6487",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 15,
+      "kind": "archive",
+      "book": "cb_argon",
+      "detail": "data/state/cb_argon.json -> data/state_archive/venue_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/venue_epoch_2026-12-31/cb_argon.json",
+        "sha256": "678fbe6cc188822eb07905a73e7164f61d0c1ae673890c661164355c811e1339",
+        "git_blob": "23d67cdd4f0277f58cae93ca2d9733559bef917c",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 16,
+      "kind": "archive",
+      "book": "claude",
+      "detail": "data/state/claude.json -> data/state_archive/paper_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/paper_epoch_2026-12-31/claude.json",
+        "sha256": "ddd03ccf838435d70fcfbf6365b2f5b4d77cd784924e0f2fc56a0c50e9740b53",
+        "git_blob": "cdaeff5c78fe9047bd440ce5583fbf3074e9946b",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 17,
+      "kind": "archive",
+      "book": "claude_opus",
+      "detail": "data/state/claude_opus.json -> data/state_archive/paper_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/paper_epoch_2026-12-31/claude_opus.json",
+        "sha256": "b7499cf238304b1e448b74d961fe2afc6000beff7c9123985fd4296a3e18b27c",
+        "git_blob": "4451450b59c07893cb0eaa0ee4c3bfcafd46fc7b",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 18,
+      "kind": "archive",
+      "book": "gpt",
+      "detail": "data/state/gpt.json -> data/state_archive/paper_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/paper_epoch_2026-12-31/gpt.json",
+        "sha256": "c16e2cd40c6423de38bc4370be2ec70c15552c5a90e253a1e5b74a037f278d05",
+        "git_blob": "30d01089b20a6cb0794ef4e14f86661a8d851fba",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 19,
+      "kind": "archive",
+      "book": "gemini",
+      "detail": "data/state/gemini.json -> data/state_archive/paper_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/paper_epoch_2026-12-31/gemini.json",
+        "sha256": "fadc881bf67f8bc94dcc41adf9f508946c5d3c5dbeab3419703c17aefe04ffb8",
+        "git_blob": "fbffcf288aa57e4d72602b5d4f431ef7e56ec449",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 20,
+      "kind": "archive",
+      "book": "grok",
+      "detail": "data/state/grok.json -> data/state_archive/paper_epoch_2026-12-31/",
+      "done": true,
+      "result": {
+        "archived_to": "data/state_archive/paper_epoch_2026-12-31/grok.json",
+        "sha256": "f419a9863f6bac0f9e9e57a6f40273a332827d05fa899fb076c8fffb875aa29a",
+        "git_blob": "fa12ee0edd6d5d17d15a9a86151c0b63fcf0683a",
+        "pinned_to_commit": "a4a44bee75b220f0b9a2fa45ccdd6ba061781c11"
+      }
+    },
+    {
+      "n": 21,
+      "kind": "inception",
+      "book": "cb_sonnet",
+      "detail": "fresh live book",
+      "done": true,
+      "result": {
+        "epoch": "live",
+        "capital": 2000.0,
+        "inception_date": "2027-01-04"
+      }
+    },
+    {
+      "n": 22,
+      "kind": "inception",
+      "book": "cb_opus",
+      "detail": "fresh live book",
+      "done": true,
+      "result": {
+        "epoch": "live",
+        "capital": 2000.0,
+        "inception_date": "2027-01-04"
+      }
+    },
+    {
+      "n": 23,
+      "kind": "inception",
+      "book": "cb_astra",
+      "detail": "fresh live book",
+      "done": true,
+      "result": {
+        "epoch": "live",
+        "capital": 2000.0,
+        "inception_date": "2027-01-04"
+      }
+    },
+    {
+      "n": 24,
+      "kind": "inception",
+      "book": "cb_grok",
+      "detail": "fresh live book",
+      "done": true,
+      "result": {
+        "epoch": "live",
+        "capital": 2000.0,
+        "inception_date": "2027-01-04"
+      }
+    },
+    {
+      "n": 25,
+      "kind": "inception",
+      "book": "gemini",
+      "detail": "fresh live book",
+      "done": true,
+      "result": {
+        "epoch": "live",
+        "capital": 2000.0,
+        "inception_date": "2027-01-04"
+      }
+    },
+    {
+      "n": 26,
+      "kind": "go_record",
+      "book": null,
+      "detail": "data/state/go_live.json",
+      "done": true,
+      "result": {
+        "decision": "GO",
+        "from_slot": "2027-01-04T09:30",
+        "decided_on": "2027-01-02",
+        "authority": "the PI's Go of 2027-01-02; H-OPS-293; H-RES-152, 154, 155, 157 and 158",
+        "cohort": [
+          "cb_sonnet",
+          "cb_opus",
+          "cb_astra",
+          "cb_grok",
+          "gemini"
+        ],
+        "idle_cash_usd": "0.00",
+        "gates": {
+          "cb_sonnet": {
+            "slots_decided": 227,
+            "slots_scheduled": 228,
+            "book_uncorrupted": true,
+            "identity_stable": true,
+            "validated_sessions": 18,
+            "execution_integrity": true
+          },
+          "cb_opus": {
+            "slots_decided": 227,
+            "slots_scheduled": 228,
+            "book_uncorrupted": true,
+            "identity_stable": true,
+            "validated_sessions": 18,
+            "execution_integrity": true
+          },
+          "cb_astra": {
+            "slots_decided": 227,
+            "slots_scheduled": 228,
+            "book_uncorrupted": true,
+            "identity_stable": true,
+            "validated_sessions": 18,
+            "execution_integrity": true
+          },
+          "cb_grok": {
+            "slots_decided": 227,
+            "slots_scheduled": 228,
+            "book_uncorrupted": true,
+            "identity_stable": true,
+            "validated_sessions": 18,
+            "execution_integrity": true
+          },
+          "claude": {
+            "slots_decided": 276,
+            "slots_scheduled": 280,
+            "book_uncorrupted": true,
+            "identity_stable": true
+          },
+          "claude_opus": {
+            "slots_decided": 276,
+            "slots_scheduled": 280,
+            "book_uncorrupted": true,
+            "identity_stable": true
+          },
+          "gpt": {
+            "slots_decided": 276,
+            "slots_scheduled": 280,
+            "book_uncorrupted": true,
+            "identity_stable": true
+          },
+          "grok": {
+            "slots_decided": 275,
+            "slots_scheduled": 280,
+            "book_uncorrupted": true,
+            "identity_stable": true
+          },
+          "gemini": {
+            "slots_decided": 276,
+            "slots_scheduled": 280,
+            "book_uncorrupted": true,
+            "identity_stable": true
+          }
+        }
+      }
+    }
+  ],
+  "paths_to_commit": [
+    "data/state/cb_argon.json",
+    "data/state/cb_astra.json",
+    "data/state/cb_grok.json",
+    "data/state/cb_opus.json",
+    "data/state/cb_sonnet.json",
+    "data/state/claude.json",
+    "data/state/claude_opus.json",
+    "data/state/gemini.json",
+    "data/state/go_live.json",
+    "data/state/gpt.json",
+    "data/state/grok.json",
+    "data/state_archive/go_live_2026-12-31.json",
+    "data/state_archive/paper_epoch_2026-12-31/claude.json",
+    "data/state_archive/paper_epoch_2026-12-31/claude_opus.json",
+    "data/state_archive/paper_epoch_2026-12-31/gemini.json",
+    "data/state_archive/paper_epoch_2026-12-31/gpt.json",
+    "data/state_archive/paper_epoch_2026-12-31/grok.json",
+    "data/state_archive/venue_epoch_2026-12-31/cb_argon.json",
+    "data/state_archive/venue_epoch_2026-12-31/cb_astra.json",
+    "data/state_archive/venue_epoch_2026-12-31/cb_grok.json",
+    "data/state_archive/venue_epoch_2026-12-31/cb_opus.json",
+    "data/state_archive/venue_epoch_2026-12-31/cb_sonnet.json"
+  ]
+}
