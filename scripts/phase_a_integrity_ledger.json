@@ -5475,6 +5475,223 @@
         "gate_b": "Met by (V) enforcing from the first live tick, if all 13 slots of 2026-12-31 carry shadow verdicts and none enforces. If any slot enforces, this change is reverted before the Go/No-Go.",
         "revert": "venue_check.enforced set to false."
       }
+    ],
+    "2027-01": [
+      {
+        "id": "go_no_go_2027_01_02",
+        "date": "2027-01-02",
+        "type": "epoch_boundary",
+        "scope": "the Go for live money from the 2027-01-04 09:30 ET slot, the close of the ten December books, and the fresh live books",
+        "authority": "the PI's Go of 2027-01-02; H-OPS-293; H-RES-152, 154, 155, 157 and 158",
+        "decision": "GO. Live books, in arm order: cb_sonnet, cb_opus, cb_astra, cb_grok, gemini. Idle cash 0.00.",
+        "gates": "The nine books' results are in data/state/go_live.json and in gate_results below. The lab derived this lineup from them again (H-RES-152).",
+        "gate_results": {
+          "ruling": "docs/ops/research_rulings/h_res_158_go_no_go_rulings_2027-01-01.md (H-RES-158 of 2027-01-01, sha256 e7ee1a88ed61eb71a1ed2e7b10c229a78fafc54712bae4f149a70920dfe486af), section 1.",
+          "windows": "Slots, completeness and model names: the four cb_ targets from 2026-12-07, the five snapshots from 2026-12-01, all to 2026-12-31. Fills are those replayed since 2026-12-07; no book has a replay difference from 2026-12-01 on.",
+          "books": {
+            "cb_sonnet": {
+              "slots": "227 of 228",
+              "completeness": 0.9956,
+              "fills_replayed": 9,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 454",
+              "validated_sessions": 18,
+              "venue_orders_filled": "9 of 9",
+              "result": "pass"
+            },
+            "cb_opus": {
+              "slots": "227 of 228",
+              "completeness": 0.9956,
+              "fills_replayed": 33,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 454",
+              "validated_sessions": 18,
+              "venue_orders_filled": "33 of 33",
+              "result": "pass"
+            },
+            "cb_astra": {
+              "slots": "227 of 228",
+              "completeness": 0.9956,
+              "fills_replayed": 7,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 454",
+              "validated_sessions": 18,
+              "venue_orders_filled": "7 of 7",
+              "result": "pass"
+            },
+            "cb_grok": {
+              "slots": "227 of 228",
+              "completeness": 0.9956,
+              "fills_replayed": 25,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 454",
+              "validated_sessions": 18,
+              "venue_orders_filled": "25 of 25",
+              "result": "pass"
+            },
+            "claude": {
+              "slots": "276 of 280",
+              "completeness": 0.9857,
+              "fills_replayed": 81,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 552",
+              "result": "pass"
+            },
+            "claude_opus": {
+              "slots": "276 of 280",
+              "completeness": 0.9857,
+              "fills_replayed": 55,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 552",
+              "result": "pass"
+            },
+            "gpt": {
+              "slots": "276 of 280",
+              "completeness": 0.9857,
+              "fills_replayed": 39,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 552",
+              "result": "pass"
+            },
+            "grok": {
+              "slots": "275 of 280",
+              "completeness": 0.9821,
+              "fills_replayed": 139,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 550",
+              "result": "pass"
+            },
+            "gemini": {
+              "slots": "276 of 280",
+              "completeness": 0.9857,
+              "fills_replayed": 114,
+              "replay_differences": 0,
+              "responses_naming_another_model": "0 of 552",
+              "result": "pass"
+            }
+          },
+          "execution": "Targets only: 74 of 74 venue orders filled in full, and 245 of 245 reconciliation rows clean.",
+          "grok_failed_call": "One slot, 2026-12-30 12:30 ET: an xAI 503. It returned no response, so it is a missed decision and not an identity event.",
+          "book_integrity": "Read under H-RES-154. The lines that ruling asks for on gpt, claude and claude_opus are in book_integrity_notes.",
+          "evidence": "gate_evidence_2026-12-31_rev2.md, sha256 d6aabc474a9a64eef88bef68559f23c80c96e68d05a438295e7617802a3cc85d (Operations), recounted by Research from main at 1c19924b4."
+        },
+        "daily_frame_gate": {
+          "result": "Met. The confirmatory phase begins on the daily frame.",
+          "ruling": "docs/ops/research_rulings/h_res_158_go_no_go_rulings_2027-01-01.md, section 2. Gate: docs/registrations/market_data_window_ruling.md section 6.",
+          "window": "2026-11-23 to 2026-12-31: 27 sessions, 335 ticks, 322 of them on the daily frame, in 26 sessions.",
+          "condition_1_window_check": "26 of 26 daily files valid: exact sessions, 80 symbols, 30 bars. No tick has mixed inputs. Read as every daily-frame row (H-RES-143).",
+          "condition_2_fallback": "One session, 2026-12-23, all 13 ticks: the primary vendor lacked the 2026-12-22 bar for all 80 symbols, a cause outside the pipeline. The limit is fewer than two sessions.",
+          "condition_3_standing_gates": "Met for every venue book: 0.9730 (108 of 111) for each of the five from 2026-11-23 to 2026-12-04, and 0.9956 (227 of 228) for each of the four targets from 2026-12-07. No parse failure. cb_argon is read in two parts (H-RES-143): 86 of 87 before its retirement on 2026-12-15, and 0 of 141 after it, not counted against the frame. Fetch to last decision, median: 134.7 s before (2026-11-06 to 2026-11-20) and 147.8 s after, Operations' figures.",
+          "condition_4_full_sessions": "22 full regular sessions with all 13 slots on the daily frame. The minimum is three.",
+          "filled_from_sip": "No session."
+        },
+        "record": "data/state_archive/go_live_2026-12-31.json, written by scripts/golive_transition.py --execute at 2027-01-02T13:12:32.702143+00:00 on main a4a44bee75b220f0b9a2fa45ccdd6ba061781c11: 26 steps, no note. Committed with the Go record and the live books in 924b9a9113078fe19ae0008d6d10ec385bfaded0.",
+        "endpoint_and_first_session": "The ten books' final session is 2026-12-31. The live books' first session is 2027-01-04. DeepSeek's paper book is not touched.",
+        "series_close_usd": {
+          "cb_sonnet": {
+            "total": 2013.9261931936376,
+            "cash": 887.6066847952002
+          },
+          "cb_opus": {
+            "total": 2022.3970494370096,
+            "cash": 123.71745739999987
+          },
+          "cb_astra": {
+            "total": 2000.8795014023924,
+            "cash": 825.8824751999999
+          },
+          "cb_grok": {
+            "total": 2024.1893635019712,
+            "cash": 282.5295282
+          },
+          "cb_argon": {
+            "total": 2069.5512547313674,
+            "cash": 1.4185684000001402
+          },
+          "claude": {
+            "total": 1995.5450350265505,
+            "cash": 1.40935648040791
+          },
+          "claude_opus": {
+            "total": 2031.8722498552322,
+            "cash": 5.380241432762048
+          },
+          "gpt": {
+            "total": 2008.5625550727846,
+            "cash": 47.812360973358146
+          },
+          "gemini": {
+            "total": 2013.5908015113832,
+            "cash": 905.1266216060642
+          },
+          "grok": {
+            "total": 2002.406228199005,
+            "cash": 735.7746324737548
+          }
+        },
+        "archives": "Each state file is copied read-only, byte for byte. git_blob and sha256 are those of the committed file.",
+        "archive_files": {
+          "data/state_archive/venue_epoch_2026-12-31/cb_sonnet.json": {
+            "git_blob": "b5bb779395fb4ce67a873d704bba7d24f3d922ec",
+            "sha256": "3cdfbb7a3f8b555e248fc065a1ef988e0e720621cc504920c4395366530ac905"
+          },
+          "data/state_archive/venue_epoch_2026-12-31/cb_opus.json": {
+            "git_blob": "f3aa625c9e3e411202379d6cf64d4ab0039d0055",
+            "sha256": "b5bd4ea63ef8b5e3c41f6ccb69e12dea1f1bc1c79f6c6635b391891bd87b93b0"
+          },
+          "data/state_archive/venue_epoch_2026-12-31/cb_astra.json": {
+            "git_blob": "c3574e674b97f43326e1f2745b3d16168486b5e8",
+            "sha256": "ba27c94d1971c89bf0e841ffe84b34bec937928a34139606c94816dbe196f581"
+          },
+          "data/state_archive/venue_epoch_2026-12-31/cb_grok.json": {
+            "git_blob": "e0c25b9df94c87b9ee6f5699306be8fd48ca6487",
+            "sha256": "bdeb16c1e91b9eaa40b0d0fa9386933985192e6869003d915bf02b3297cc5149"
+          },
+          "data/state_archive/venue_epoch_2026-12-31/cb_argon.json": {
+            "git_blob": "23d67cdd4f0277f58cae93ca2d9733559bef917c",
+            "sha256": "678fbe6cc188822eb07905a73e7164f61d0c1ae673890c661164355c811e1339"
+          },
+          "data/state_archive/paper_epoch_2026-12-31/claude.json": {
+            "git_blob": "cdaeff5c78fe9047bd440ce5583fbf3074e9946b",
+            "sha256": "ddd03ccf838435d70fcfbf6365b2f5b4d77cd784924e0f2fc56a0c50e9740b53"
+          },
+          "data/state_archive/paper_epoch_2026-12-31/claude_opus.json": {
+            "git_blob": "4451450b59c07893cb0eaa0ee4c3bfcafd46fc7b",
+            "sha256": "b7499cf238304b1e448b74d961fe2afc6000beff7c9123985fd4296a3e18b27c"
+          },
+          "data/state_archive/paper_epoch_2026-12-31/gpt.json": {
+            "git_blob": "30d01089b20a6cb0794ef4e14f86661a8d851fba",
+            "sha256": "c16e2cd40c6423de38bc4370be2ec70c15552c5a90e253a1e5b74a037f278d05"
+          },
+          "data/state_archive/paper_epoch_2026-12-31/gemini.json": {
+            "git_blob": "fbffcf288aa57e4d72602b5d4f431ef7e56ec449",
+            "sha256": "fadc881bf67f8bc94dcc41adf9f508946c5d3c5dbeab3419703c17aefe04ffb8"
+          },
+          "data/state_archive/paper_epoch_2026-12-31/grok.json": {
+            "git_blob": "fa12ee0edd6d5d17d15a9a86151c0b63fcf0683a",
+            "sha256": "f419a9863f6bac0f9e9e57a6f40273a332827d05fa899fb076c8fffb875aa29a"
+          }
+        },
+        "fresh_books": "5 live books, each $2,000.00, inception 2027-01-04. Reserve $500.00. The live account must hold $10,500.00.",
+        "fail_stop_reconciler": "If the workflow fail-stop fires on 2027-01-04, the person who reconciles the books to the venue is the PI, after school, on the home PC. Trading stays off until then. Hub H-OPS-290 item 4. As registered (docs/registrations/tick_admission_guards_ruling.md), the intraday workflow stays disabled until that is done and the re-enable is ledgered.",
+        "fail_stop_stop_loss_gap": "While the fail-stop holds trading off, stop sweeps do not run, because each tick runs them. Live positions are not protected by a stop-loss until the PI has reconciled and trading is back on. Hub H-OPS-291 item 4. The PI accepted this gap on 2027-01-01 (hub H-OPS-292 item 2).",
+        "book_integrity_notes": {
+          "rule": "H-RES-154 section 2 (sha256 aee009e6c7c2537bb01da289171b6b3b4b043928a4a6cc5115ade7e06055401b): an overrun that fill prices explain does not fail the gate.",
+          "how_to_read": "`portfolio_after.settled_cash` in the decision logs is floored at zero, so it shows 0.00 on these ticks. The settled balance is `cash` minus `unsettled_cash`.",
+          "claude_overrun": "2026-12-04 10:00 ET, venue book closed 2026-12-04: $0.1151 below zero, logged WARNING and explained. Cause: UNH, 0.2117 share at 364.91 against 364.0716. The settled balance stayed there for the book's last 12 ticks. Its book from 2026-12-07 has no overrun.",
+          "gpt_overrun": "2026-11-27, venue book closed 2026-12-04: $0.2863 below zero, logged WARNING and explained. Never restored: the settled balance was below zero at all 49 ticks from 2026-12-01 to 2026-12-04. gpt passes because the overrun is explained, not because of its date. Its book from 2026-12-07 has no overrun.",
+          "claude_april_status": "persistent_model_status for claude (non_estimable, uncorrupted_book, scope phase_a) records the April 2026 launch-window corruption of books that closed at the venue cutover; it does not apply to this gate (cohort_refresh_ruling.md section 4 item 4) and is not edited.",
+          "claude_opus_april_status": "persistent_model_status for claude_opus (non_estimable, uncorrupted_book, scope phase_a) records the April 2026 launch-window corruption of books that closed at the venue cutover; it does not apply to this gate (cohort_refresh_ruling.md section 4 item 4) and is not edited."
+        },
+        "live_account_readback": {
+          "run": "2026-12-26, by the PI, on main (Actions, Live account check), with the default five books and idle cash 0.00.",
+          "result": "Every blocking field matched its registered value, including cash 10500, multiplier 1, shorting_enabled false, no_shorting true, 0 positions and 0 open orders.",
+          "noted_difference": "account.options_trading_level is None, registered 0. account.options_approved_level and configurations.max_options_trading_level were also null.",
+          "ruling": "Hub H-OPS-262: null is accepted as no options approval. The PI confirmed it in the live dashboard on 2026-12-26: Options Disabled, Shorting Enabled off, Fractional Trading on, Trades Suspended off. The field is noted, not blocking, so the first live run continues. src/execution/live_baseline.py and the check are frozen and were not changed.",
+          "expected_from_now_on": "The check exits 1 with exactly one line, 'account.options_trading_level is None, registered 0'. Any other line is a real problem and goes to the hub."
+        },
+        "venue_check_month_crossing": "The shadow check crossed from 11-30 into 12-01. At the 12-01 9:30 AM slot it found the prior month's last cycle and returned proceed for all five books."
+      }
     ]
   }
 }
